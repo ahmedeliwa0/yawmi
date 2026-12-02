@@ -1,0 +1,68 @@
+(function(){
+var C=self.YAWMI, box;
+function sd(t,bad){
+  if(!document.body) return;
+  if(!box){box=document.createElement('div'); document.body.appendChild(box)}
+  box.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:100;font:11px monospace;padding:3px 6px;direction:ltr;pointer-events:none;color:#fff;background:'+(bad?'#7a1f2b':'rgba(11,16,32,.85)');
+  box.textContent=t;
+}
+window.addEventListener('error',function(e){sd('err: '+e.message,1)});
+var fb, auth, fs, ready=new Promise(function(ok){
+  try{
+    fb=firebase; fb.initializeApp(C.firebase); auth=fb.auth(); fs=fb.firestore();
+    try{fs.settings({experimentalForceLongPolling:true,merge:true})}catch(e){sd('settings: '+e.message,1)}
+    sd('auth: wait');
+    auth.onAuthStateChanged(function(u){
+      var l=document.getElementById('lg');
+      if(u){
+        if(l) l.remove(); sd('auth: ok '+u.uid.slice(0,6));
+        fs.collection('data/users/'+u.uid).limit(1).get().then(function(){sd('auth: ok '+u.uid.slice(0,6)+' | db: ok')}).catch(function(e){sd('db: '+(e.code||e.message),1)});
+        ok(u); return;
+      }
+      sd('auth: none'); if(l) return;
+      l=document.createElement('div'); l.id='lg';
+      l.style.cssText='position:fixed;inset:0;z-index:99;background:#0b1020;display:grid;place-items:center;direction:rtl;font-family:inherit';
+      var I='width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #26304d;background:#0f1730;color:#fff;font:inherit;font-size:16px;direction:ltr;text-align:left',
+          B='padding:14px;border-radius:12px;border:0;font:inherit;font-size:16px;';
+      l.innerHTML='<div style="width:min(86vw,340px);display:grid;gap:10px"><div style="font-size:26px;color:#fff;margin-bottom:6px">يومي</div>'
+        +'<input id="lgE" type="email" autocomplete="username" placeholder="البريد الإلكتروني" style="'+I+'">'
+        +'<input id="lgP" type="password" autocomplete="current-password" placeholder="كلمة السر" style="'+I+'">'
+        +'<div id="lgM" style="min-height:18px;color:#ff7b8a;font-size:13px"></div>'
+        +'<button id="lgI" style="'+B+'background:#4fcdb5;color:#06201b">دخول</button>'
+        +'<button id="lgN" style="'+B+'background:#16213d;color:#cfd6e6">إنشاء حساب جديد</button></div>';
+      document.body.appendChild(l);
+      var M={'auth/invalid-credential':'البريد أو كلمة السر غلط','auth/wrong-password':'كلمة السر غلط','auth/user-not-found':'الحساب مش موجود','auth/invalid-email':'البريد غير صحيح','auth/email-already-in-use':'الحساب موجود، اضغط دخول','auth/weak-password':'كلمة السر لازم 6 حروف أو أكتر','auth/missing-password':'اكتب كلمة السر','auth/operation-not-allowed':'تسجيل الدخول بالبريد مش مفعّل في Firebase','auth/network-request-failed':'مفيش اتصال بالنت'};
+      function go(create){
+        var m=document.getElementById('lgM'), e=document.getElementById('lgE').value.trim(), p=document.getElementById('lgP').value;
+        m.textContent='...';
+        (create?auth.createUserWithEmailAndPassword(e,p):auth.signInWithEmailAndPassword(e,p)).catch(function(x){m.textContent=M[x.code]||x.code||x.message; sd('login: '+(x.code||x.message),1)});
+      }
+      document.getElementById('lgI').onclick=function(){go(false)};
+      document.getElementById('lgN').onclick=function(){go(true)};
+    });
+  }catch(e){ sd('init: '+e.message,1) }
+});
+window.claude={use:function(n){
+  if(n==='db') return Promise.resolve({collection:function(p){return fs.collection(p)}});
+  if(n==='user') return Promise.resolve({id:function(){return ready.then(function(u){return u.uid})}});
+  if(n==='downloads') return Promise.resolve({save:function(o){
+    var b=new Blob([o.data],{type:'application/json'}), a=document.createElement('a');
+    a.href=URL.createObjectURL(b); a.download=o.filename; document.body.appendChild(a); a.click();
+    setTimeout(function(){a.remove(); URL.revokeObjectURL(a.href)},1000); return Promise.resolve()}});
+  return Promise.resolve(null);
+}};
+function u8(b){var s=atob((b+'='.repeat((4-b.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
+window.yawmiPush=function(){
+  Notification.requestPermission().then(function(p){if(p!=='granted') throw 0; return navigator.serviceWorker.ready})
+  .then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(C.vapid)})})})
+  .then(function(s){return fetch(C.worker+'/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(s)})})
+  .then(function(){alert('تم تفعيل الإشعارات')}).catch(function(){alert('تعذّر تفعيل الإشعارات')});
+};
+if('serviceWorker' in navigator){
+  var had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(function(r){
+    document.addEventListener('visibilitychange',function(){if(!document.hidden) r.update()});
+  });
+  navigator.serviceWorker.addEventListener('controllerchange',function(){if(had) location.reload()});
+}
+})();
