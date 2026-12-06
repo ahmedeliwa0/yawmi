@@ -53,8 +53,16 @@ window.claude={use:function(n){
 }};
 function u8(b){var s=atob((b+'='.repeat((4-b.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
 
-function b64buf(buf){var b=new Uint8Array(buf||new ArrayBuffer(0)),t='';for(var i=0;i<b.length;i++)t+=String.fromCharCode(b[i]);return btoa(t).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}window.yawmiPush=function(){
-  Notification.requestPermission().then(function(p){if(p!=='granted') throw 0; return navigator.serviceWorker.ready})
+function b64buf(buf){var b=new Uint8Array(buf||new ArrayBuffer(0)),t='';for(var i=0;i<b.length;i++)t+=String.fromCharCode(b[i]);return btoa(t).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}function sendSub(s,tk){
+  var hd={'content-type':'application/json'};
+  if(tk) hd.Authorization='Bearer '+tk;
+  return fetch(C.worker+'/subscribe',{method:'POST',headers:hd,body:JSON.stringify(s)}).then(function(res){
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    return res;
+  });
+}
+window.yawmiPush=function(){
+  Notification.requestPermission().then(function(p){if(p!=='granted') throw new Error('permission '+p); return navigator.serviceWorker.ready})
   .then(function(r){return r.pushManager.getSubscription().then(function(s){
     var cur=null; try{ cur=(s&&s.options&&s.options.applicationServerKey)?b64buf(s.options.applicationServerKey):null }catch(e){ cur=null }
     if(s&&cur===C.vapid) return s;
@@ -62,9 +70,19 @@ function b64buf(buf){var b=new Uint8Array(buf||new ArrayBuffer(0)),t='';for(var 
       return r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(C.vapid)})
     });
   })})
-  .then(function(s){return Promise.resolve().then(function(){try{return firebase.auth().currentUser.getIdToken()}catch(e){return null}}).then(function(tk){var hd={'content-type':'application/json'}; if(tk) hd.Authorization='Bearer '+tk; return fetch(C.worker+'/subscribe',{method:'POST',headers:hd,body:JSON.stringify(s)}).then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res })})})
-  .then(function(){alert('تم تفعيل الإشعارات')}).catch(function(e){alert('تعذّر تفعيل الإشعارات: '+((e&&(e.message||e.name))||e))});
+  .then(function(s){
+    var u=null; try{ u=firebase.auth().currentUser }catch(e){ u=null }
+    if(!u) return sendSub(s,null);
+    return u.getIdToken().then(function(tk){ return sendSub(s,tk) });
+  })
+  .then(function(){alert('تم تفعيل الإشعارات')})
+  .catch(function(e){
+    var msg=(e&&(e.message||e.name))||String(e);
+    try{ fetch(C.worker+'/subfail',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({m:msg})}) }catch(x){}
+    alert('تعذّر تفعيل الإشعارات: '+msg);
+  });
 };
+
 if('serviceWorker' in navigator){
   var had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){
