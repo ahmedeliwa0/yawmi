@@ -12,6 +12,7 @@
   var SHELL = P.YawmiShell;
   var SEC = P.YawmiSecure;      // Android Keystore backed password store
   var TRK = P.YawmiTrack;       // foreground-service trip tracking
+  var CAL = P.YawmiCalendar;    // the phone's own calendar (CalendarContract)
   var CHANNEL = 'yawmi-reminders';
   var HORIZON = 30;                 // days of prayer + wird reminders kept scheduled
   var K_IDS = 'yawmi.nid';
@@ -49,6 +50,21 @@
       reset: function () { return TRK.reset().catch(function () {}); }
     };
   }
+  /* ---- the phone's calendar, for the التقويم tab --------------------------- */
+
+  if (CAL) {
+    window.YawmiCal = {
+      status: function () { return CAL.status().then(function (r) { return r || {}; }).catch(function () { return { granted: false }; }); },
+      request: function () { return CAL.request().then(function (r) { return r || {}; }).catch(function () { return { granted: false }; }); },
+      calendars: function () { return CAL.calendars().then(function (r) { return r || {}; }).catch(function () { return { calendars: [] }; }); },
+      events: function (from, to) {
+        return CAL.events({ from: from, to: to }).then(function (r) { return r || {}; })
+          .catch(function (e) { return { events: [], err: (e && (e.message || e)) || 'تعذّر قراءة التقويم' }; });
+      },
+      add: function (o) { return CAL.addEvent(o).then(function (r) { return r || {}; }); }
+    };
+  }
+
   function log() { try { console.log.apply(console, ['[yawmi-native]'].concat([].slice.call(arguments))); } catch (e) {} }
 
   /* 'YYYY-MM-DD' + 'HH:MM' in device-local time */

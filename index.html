@@ -553,6 +553,25 @@ label.btn{display:inline-block; cursor:pointer}
 .prl input.wrt.has{border-color:color-mix(in srgb,var(--pc) 55%,var(--line)); background:color-mix(in srgb,var(--pc) 12%,var(--surface)); color:var(--ink)}
 .prl input.wrt:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
 
+
+/* ---------- التقويم tab ---------- */
+.calcard{padding:14px}
+.calwd{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin:12px 0 4px}
+.calwd span{font-size:11px; color:var(--muted); text-align:center}
+.calgrid{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px}
+.calc{position:relative; border:1px solid transparent; background:var(--sunk); border-radius:10px; min-height:47px; padding:6px 0 5px; display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--ink); font-size:14px; min-width:0}
+.calc .d{font-weight:600; line-height:1.05}
+.calc.off{opacity:.4}
+.calc.today{border-color:color-mix(in srgb,var(--accent) 55%,transparent); color:var(--accent); font-weight:700}
+.calc.sel{background:var(--accent-soft); border-color:var(--accent)}
+.calc .dots{display:flex; gap:2px; height:6px; align-items:center}
+.calc .dots i{width:5px; height:5px; border-radius:50%; display:block}
+.calnote{font-size:12px; color:var(--muted); margin-top:10px; line-height:1.5}
+.calev li{align-items:flex-start}
+.calev .cdot{width:8px; height:8px; border-radius:50%; margin-top:7px; flex:none}
+.calev .tx{display:flex; flex-direction:column; font-size:15px; font-weight:600; line-height:1.35}
+.calev .tx small{font-size:12px; color:var(--muted); font-weight:400; margin-top:2px}
+.own-h{font-size:12px; color:var(--muted); margin:16px 0 2px}
 </style>
 
 <div class="wrap" id="app" dir="rtl" lang="ar">
@@ -580,6 +599,7 @@ label.btn{display:inline-block; cursor:pointer}
           <button data-act="gospend">المصروفات</button>
           <button data-act="gomoments">لحظات مثيرة</button>
           <button data-act="gofun">الرحلات</button>
+          <button data-act="tab" data-arg="cal">التقويم</button>
           <button class="themeb" data-act="theme"><span>المظهر</span><b id="themeL"></b></button>
         </div>
       </div>
@@ -632,6 +652,7 @@ var moms={}, gone={};
 var ui={
   tab:'day', dayKey:todayKey(),
   mY:new Date().getFullYear(), mM:new Date().getMonth(), sel:{},
+  cY:new Date().getFullYear(), cM:new Date().getMonth(), cSel:todayKey(),
   cs:{}, eMode:'week', eAnchor:todayKey(), gMode:'week', gAnchor:todayKey(), dsub:'pray'
 };
 var col=null, synced=false, dirty={}, ver={}, timers={}, chain={}, loadTimer=null;
@@ -2178,11 +2199,145 @@ function edOpen(kind,id){
   document.body.appendChild(box);
   var fe=box.querySelector('textarea,input'); if(fe){fe.focus(); try{var n=fe.value.length; fe.setSelectionRange(n,n)}catch(e){}}
 }
+/* ---------- التقويم: the phone's own calendar (inside the APK) + يومي's own times ---------- */
+var CAL_KEY='yawmi.cal';
+var CAL={granted:null, canWrite:false, cals:[], primary:'', ev:[], err:'', busy:false, loadedFor:'', asked:false, add:false, saving:false, dur:60, pick:''};
+try{CAL.pick=localStorage.getItem(CAL_KEY)||''}catch(e){}
+function calNative(){return !!(window.YawmiCal)}
+function calPickSave(v){CAL.pick=v||''; try{if(v) localStorage.setItem(CAL_KEY,v); else localStorage.removeItem(CAL_KEY)}catch(e){}}
+function calMs(k,hh,mm){var d=parse(k); d.setHours(hh||0,mm||0,0,0); return d.getTime()}
+function calCells(){
+  var out=[], w=monthWeeks(ui.cY,ui.cM);
+  w.forEach(function(s){for(var i=0;i<7;i++) out.push(addDays(s,i))});
+  return out;
+}
+/* every date key an event covers (all-day events use the phone's own day numbers) */
+function calSpan(e){
+  var out=[], k, end, g=0;
+  if(e.allDay&&e.d0){k=e.d0; end=e.d1||e.d0}
+  else{k=key(new Date(+e.begin)); end=key(new Date(Math.max(+e.begin,+e.end-1)))}
+  while(k<=end&&g<40){out.push(k); k=addDays(k,1); g++}
+  return out;
+}
+function calFor(k){
+  var out=[];
+  CAL.ev.forEach(function(e){if(calSpan(e).indexOf(k)>=0) out.push(e)});
+  return out;
+}
+function calTime(e){
+  if(e.allDay) return 'طوال اليوم';
+  var d=new Date(+e.begin);
+  return hm(p2(d.getHours())+':'+p2(d.getMinutes()));
+}
+function calEnsure(){
+  if(!calNative()){CAL.granted=false; return}
+  var tag=ui.cY+'-'+ui.cM;
+  if(CAL.busy||CAL.loadedFor===tag) return;
+  CAL.busy=true; CAL.loadedFor=tag; CAL.err='';
+  window.YawmiCal.status().then(function(s){
+    CAL.granted=!!(s&&s.granted); CAL.canWrite=!!(s&&s.write);
+    if(!CAL.granted) return null;
+    return window.YawmiCal.calendars().then(function(r){
+      CAL.cals=(r&&r.calendars)||[]; CAL.primary=(r&&r.primary)||'';
+      var ks=calCells();
+      return window.YawmiCal.events(calMs(ks[0]),calMs(ks[ks.length-1])+86400000).then(function(ev){
+        CAL.ev=(ev&&ev.events)||[]; CAL.err=(ev&&ev.err)||'';
+      });
+    });
+  }).catch(function(e){CAL.err=String((e&&(e.message||e))||'')}).then(function(){
+    CAL.busy=false;
+    if(ui.tab==='cal') render();
+  });
+}
+function calAsk(){
+  if(!calNative()) return;
+  CAL.asked=true; CAL.busy=true;
+  window.YawmiCal.request().then(function(s){
+    CAL.granted=!!(s&&s.granted); CAL.canWrite=!!(s&&s.write);
+  }).catch(function(){}).then(function(){
+    CAL.busy=false; CAL.loadedFor='';
+    if(ui.tab==='cal') render();
+  });
+}
+function calOwnTimes(k){
+  var PT=ptimes(k), wr=(goals.wr&&typeof goals.wr==='object')?goals.wr:{}, out=[];
+  PR.forEach(function(p){out.push({t:PT[p[0]],n:p[1]})});
+  WRD.forEach(function(w){
+    var v=wr[w[0]];
+    if(!v||!/^\d{1,2}:\d{2}$/.test(v)) return;
+    var a=String(v).split(':');
+    out.push({t:(+a[0])+(+a[1])/60,n:w[1]});
+  });
+  out.sort(function(a,b){return a.t-b.t});
+  return out;
+}
+function calView(){
+  calEnsure();
+  var y=ui.cY, m=ui.cM, tk=todayKey(), ks=calCells(), sel=ui.cSel||tk;
+  if(monthOf(sel)!==m||+sel.slice(0,4)!==y) sel=(y===new Date().getFullYear()&&m===new Date().getMonth())?tk:y+'-'+p2(m+1)+'-01';
+  var h='<div class="pgh"><b>التقويم</b>'+(calNative()&&CAL.granted?'<button class="btn sm" data-act="calrefresh">تحديث</button>':'')+'</div>';
+
+  h+='<div class="card calcard"><div class="datenav"><button class="icon-btn" data-act="calprev" aria-label="الشهر اللي قبله">›</button>'+
+    '<div class="t"><b>'+MONTHS[m]+' '+y+'</b><span class="num">'+daysIn(y,m)+' يوم</span></div>'+
+    '<button class="icon-btn" data-act="calnext" aria-label="الشهر اللي بعده">‹</button></div>'+
+    ((y!==new Date().getFullYear()||m!==new Date().getMonth())?'<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="caltoday">ارجع لشهر النهارده</button></div>':'')+
+    '<div class="calwd">'+WDS.map(function(w){return '<span>'+w+'</span>'}).join('')+'</div><div class="calgrid">';
+
+  ks.forEach(function(k){
+    var ev=calFor(k), inM=(monthOf(k)===m&&+k.slice(0,4)===y);
+    h+='<button class="calc'+(inM?'':' off')+(k===tk?' today':'')+(k===sel?' sel':'')+'" data-act="calsel" data-arg="'+k+'" aria-pressed="'+(k===sel)+'" aria-label="'+longDate(k)+(ev.length?' · '+ev.length+' موعد':'')+'">'+
+      '<span class="d num">'+dayNum(k)+'</span><span class="dots">'+
+      ev.slice(0,3).map(function(e){return '<i style="background:'+esc(e.color||'var(--accent)')+'"></i>'}).join('')+'</span></button>';
+  });
+  h+='</div>';
+  if(!calNative()) h+='<div class="calnote">تقويم الموبايل بيظهر جوه تطبيق أندرويد بس. اللي هنا مواعيد يومي.</div>';
+  else if(CAL.err) h+='<div class="calnote">'+esc(CAL.err)+'</div>';
+  h+='</div>';
+
+  /* the day */
+  h+='<div class="card"><h2>'+longDate(sel)+'</h2>';
+  if(calNative()&&CAL.granted){
+    var ev=calFor(sel).slice().sort(function(a,b){return (+a.begin)-(+b.begin)});
+    if(!ev.length) h+='<div class="empty">'+(CAL.busy?'بنجيب مواعيد اليوم…':'مفيش مواعيد في اليوم ده.')+'</div>';
+    else h+='<ul class="list calev">'+ev.map(function(e){
+      return '<li><span class="cdot" style="background:'+esc(e.color||'var(--accent)')+'"></span><span class="tx"><b>'+esc(e.title)+'</b><small class="num">'+calTime(e)+(e.calName?' · '+esc(e.calName):'')+(e.loc?' · '+esc(e.loc):'')+'</small></span></li>';
+    }).join('')+'</ul>';
+  }
+  h+='<div class="own-h">مواعيد يومي · توقيت مطاي</div><ul class="list calev">'+calOwnTimes(sel).map(function(o){
+    return '<li><span class="cdot" style="background:var(--accent)"></span><span class="tx"><b>'+esc(o.n)+'</b><small class="num">'+pf(o.t)+'</small></span></li>';
+  }).join('')+'</ul></div>';
+
+  /* adding */
+  if(!calNative()){
+    h+='<div class="card"><div class="muted" style="font-size:13px">إضافة موعد للتقويم متاحة في تطبيق أندرويد.</div></div>';
+  }else if(!CAL.granted){
+    h+='<div class="card"><b style="font-size:16px">محتاجين إذن التقويم</b>'+
+      '<div class="muted" style="font-size:13px;margin-top:6px">يومي بيقرا مواعيد فونك ويعرضها هنا، ويقدر يضيف موعد جديد. مفيش حاجة بتطلع من الفون.</div>'+
+      '<button class="btn primary" data-act="calask" style="margin-top:12px;width:100%">'+(CAL.asked?'جرّب تسمح تاني':'اسمح بالتقويم')+'</button>'+
+      '<div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › يومي › الأذونات › التقويم.</div></div>';
+  }else if(CAL.add){
+    var nn=new Date(), hh=nn.getHours(), mm2=nn.getMinutes()>=30?30:0;
+    var defT=p2(Math.min(23,hh+1))+':'+p2(mm2);
+    h+='<div class="card"><h2>موعد جديد <small>'+longDate(ui.cSel||todayKey())+'</small></h2>'+
+      '<label class="field-label" for="caT">اسم الموعد</label><input type="text" id="caT" placeholder="مثال: دكتور" data-enter="calsave" autocomplete="off">'+
+      '<div class="row" style="gap:8px;margin-top:10px"><div style="flex:1 1 130px"><label class="field-label" for="caD">اليوم</label><input type="date" id="caD" value="'+(ui.cSel||todayKey())+'"></div>'+
+      '<div style="flex:1 1 100px"><label class="field-label" for="caS">الساعة</label><input type="time" id="caS" value="'+defT+'"></div></div>'+
+      '<div class="field-label" style="margin-top:10px">المدة</div><div class="row" style="gap:6px">'+[[30,'30 د'],[60,'ساعة'],[90,'ساعة ونص'],[120,'ساعتين']].map(function(x){
+        return '<button class="chip num" data-act="caldur" data-arg="'+x[0]+'" aria-pressed="'+(+CAL.dur===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'+
+      ((CAL.cals.length>1)?'<label class="field-label" for="caC" style="margin-top:10px">التقويم</label><select id="caC">'+CAL.cals.map(function(c){
+        return '<option value="'+esc(c.id)+'"'+(String(c.id)===(CAL.pick||CAL.primary)?' selected':'')+(c.writable?'':' disabled')+'>'+esc(c.name)+'</option>'}).join('')+'</select>':'')+
+      '<div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="calsave">'+(CAL.saving?'بينزل…':'أضف الموعد')+'</button><button class="btn" style="flex:1" data-act="caladdclose">إلغاء</button></div>'+
+      '<div class="muted" style="font-size:12px;margin-top:8px">الموعد بيتحفظ في تقويم الفون نفسه، فهيظهر في أي تطبيق تقويم عندك.</div></div>';
+  }else{
+    h+='<div class="card"><button class="btn primary" data-act="caladdopen" style="width:100%">+ إضافة موعد</button></div>';
+  }
+  return h;
+}
 /* ---------- render ---------- */
 var view=document.getElementById('view');
 var pillInit=false;
 function movePill(){
-  var ap=document.getElementById('app'); if(ap) ap.classList.toggle('sub',!!ui.page); if(ap) ap.classList.toggle('sec',ui.tab==='review'||ui.tab==='goals'||ui.tab==='where'||ui.tab==='camp'||ui.tab==='conn'||ui.tab==='sync'||ui.tab==='habsx'||ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun');
+  var ap=document.getElementById('app'); if(ap) ap.classList.toggle('sub',!!ui.page); if(ap) ap.classList.toggle('sec',ui.tab==='review'||ui.tab==='goals'||ui.tab==='where'||ui.tab==='camp'||ui.tab==='conn'||ui.tab==='sync'||ui.tab==='habsx'||ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun'||ui.tab==='cal');
   var b=document.querySelector('.tabs button[aria-selected="true"]'), p=document.getElementById('pill');
   if(p) p.style.opacity=b?1:0;
   Array.prototype.forEach.call(document.querySelectorAll('#menuP button'),function(x){x.setAttribute('aria-current',String(x.getAttribute('data-arg')===(ui.tab==='month'?'day':ui.tab)||x.getAttribute('data-act')==='go'+ui.tab))});
@@ -2200,7 +2355,7 @@ function render(){
     keep.push({id:el.id,v:el.value,f:document.activeElement===el,s:el.selectionStart,e:el.selectionEnd});
   });
   var scrollY=window.scrollY;
-  var html=ui.tab==='day'?dayView():ui.tab==='month'?monthView():ui.tab==='review'?reviewView():ui.tab==='where'?whereView():ui.tab==='camp'?campView():ui.tab==='conn'?connView():ui.tab==='sync'?syncView():ui.tab==='habsx'?habsxView():(ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun')?dayView():goalsView();
+  var html=ui.tab==='day'?dayView():ui.tab==='month'?monthView():ui.tab==='review'?reviewView():ui.tab==='where'?whereView():ui.tab==='camp'?campView():ui.tab==='conn'?connView():ui.tab==='sync'?syncView():ui.tab==='habsx'?habsxView():(ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun')?dayView():ui.tab==='cal'?calView():goalsView();
   view.innerHTML=html;
   keep.forEach(function(o){
     var el=document.getElementById(o.id); if(!el) return;
@@ -2319,6 +2474,42 @@ var A_={
   cmvall:function(){var tk=todayKey(); Object.keys(days).forEach(function(k){if(k<tk&&carryMove(k)) commit(k)}); commit(tk)},
   gospend:function(){ui.dayKey=todayKey(); setTab('spend')},
   gofun:function(){ui.dayKey=todayKey(); setTab('fun')},
+  gocal:function(){setTab('cal')},
+  calprev:function(){ui.cM--; if(ui.cM<0){ui.cM=11; ui.cY--} CAL.loadedFor=''; CAL.add=false; render()},
+  calnext:function(){ui.cM++; if(ui.cM>11){ui.cM=0; ui.cY++} CAL.loadedFor=''; CAL.add=false; render()},
+  caltoday:function(){var n=new Date(); ui.cY=n.getFullYear(); ui.cM=n.getMonth(); ui.cSel=todayKey(); CAL.loadedFor=''; CAL.add=false; render()},
+  calsel:function(a){
+    ui.cSel=a; CAL.add=false;
+    if(monthOf(a)!==ui.cM||+a.slice(0,4)!==ui.cY){ui.cY=+a.slice(0,4); ui.cM=monthOf(a); CAL.loadedFor=''}
+    render();
+  },
+  calask:function(){calAsk()},
+  calrefresh:function(){CAL.loadedFor=''; CAL.err=''; render()},
+  caladdopen:function(){CAL.add=true; CAL.addFor=ui.cSel||todayKey(); render()},
+  caladdclose:function(){CAL.add=false; render()},
+  caldur:function(a){CAL.dur=+a||60; render()},
+  calsave:function(){
+    if(!calNative()||!CAL.granted){toast('التقويم مش متاح هنا'); return}
+    var t=(val('caT')||'').trim();
+    if(!t){var e=document.getElementById('caT'); if(e) e.focus(); toast('اكتب اسم الموعد'); return}
+    var dk=val('caD')||ui.cSel||todayKey(), tm=val('caS')||'09:00';
+    if(!/^\d{1,2}:\d{2}$/.test(tm)){toast('اختار وقت صحيح'); return}
+    var a=String(tm).split(':'), d=parse(dk);
+    d.setHours(+a[0],+a[1],0,0);
+    var begin=d.getTime(), end=begin+(+CAL.dur||60)*60000;
+    var calId=val('caC')||CAL.pick||CAL.primary||'';
+    if(calId) calPickSave(calId);
+    CAL.saving=true; render();
+    window.YawmiCal.add({title:t,begin:begin,end:end,calendarId:calId}).then(function(){
+      CAL.saving=false; CAL.add=false; CAL.loadedFor=''; CAL.err='';
+      toast('اتضاف الموعد في تقويم الفون');
+      if(ui.tab==='cal') render();
+    }).catch(function(){
+      CAL.saving=false;
+      toast('التقويم رفض الموعد — جرّب تقويم تاني');
+      if(ui.tab==='cal') render();
+    });
+  },
   gomoments:function(){setTab('moments')},
   gocarry:function(){ui.dsub='carry'; setTab('day')},
   goglow:function(){setTab('goals')},
