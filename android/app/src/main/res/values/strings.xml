@@ -4,4 +4,5 @@
     <string name="title_activity_main">يومي</string>
     <string name="package_name">com.ahmedeliwa.yawmi</string>
     <string name="custom_url_scheme">com.ahmedeliwa.yawmi</string>
+    <string name="widget_label">الصلاة الجاية</string>
 </resources>

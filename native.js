@@ -9,6 +9,7 @@
   var P = C.Plugins || {};
   var LN = P.LocalNotifications;
   var WIDGET = P.YawmiWidget;
+  var SHELL = P.YawmiShell;
   var CHANNEL = 'yawmi-reminders';
   var HORIZON = 30;                 // days of prayer + wird reminders kept scheduled
   var K_IDS = 'yawmi.nid';
@@ -200,6 +201,53 @@
       });
   }
 
+  /* Honor's battery manager will freeze the app if it is left on the optimized list */
+  function batteryState() {
+    if (!SHELL || !SHELL.batteryStatus) return Promise.resolve('unknown');
+    return SHELL.batteryStatus()
+      .then(function (r) { return (r && r.exempt) ? 'exempt' : 'not'; })
+      .catch(function () { return 'unknown'; });
+  }
+  function askBattery() {
+    return batteryState().then(function (st) {
+      if (st === 'exempt') { alert('تمام، يومي مسموح له يشتغل في الخلفية.'); return st; }
+      if (!SHELL || !SHELL.openBatterySettings) {
+        alert('افتح الإعدادات › التطبيقات › يومي › البطارية واختار "بدون قيود".');
+        return st;
+      }
+      return SHELL.openBatterySettings()
+        .then(function () { return 'asked'; })
+        .catch(function () {
+          alert('افتح الإعدادات › التطبيقات › يومي › البطارية واختار "بدون قيود".');
+          return 'asked';
+        });
+    });
+  }
+
+  function ensureStatusPermission() {
+    if (!LN) return Promise.resolve('unknown');
+    return LN.checkPermissions().then(function (p) { return (p && p.display) || 'unknown'; }).catch(function () { return 'unknown'; });
+  }
+  function pendingCount() {
+    if (!LN) return Promise.resolve({ count: 0, next: '' });
+    return LN.getPending().then(function (p) {
+      var list = (p && p.notifications) || [];
+      var times = list.map(function (n) { return n.schedule && n.schedule.at ? new Date(n.schedule.at).getTime() : 0; })
+        .filter(function (t) { return t > Date.now(); }).sort(function (a, b) { return a - b; });
+      var next = times.length ? 'القادم: ' + new Date(times[0]).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' }) : 'مفيش تذكيرات مجدولة';
+      return { count: list.length, next: next };
+    }).catch(function () { return { count: 0, next: '' }; });
+  }
+  /* a status line he can read out loud, so a failing reminder can be diagnosed without a PC */
+  function status() {
+    return Promise.all([ensureStatusPermission(), exactAlarm(), pendingCount(), batteryState()]).then(function (r) {
+      var perm = r[0] === 'granted' ? 'مسموحة' : 'مقفولة';
+      var ex = r[1] === 'granted' ? 'مسموح' : (r[1] === 'denied' ? 'مقفول' : 'مش معروف');
+      var bt = r[3] === 'exempt' ? 'مفتوح' : (r[3] === 'not' ? 'مقيّد' : 'مش معروف');
+      return 'الإشعارات: ' + perm + '\nالمنبّه الدقيق: ' + ex + '\nالبطارية: ' + bt + '\nمجدولة: ' + r[2].count + '\n' + r[2].next;
+    });
+  }
+
   /* the menu button "تفعيل الإشعارات" calls window.yawmiPush() */
   function enable() {
     return ensurePermission().then(function (granted) {
@@ -210,7 +258,8 @@
       return ensureChannel()
         .then(function () { return askExactAlarm(); })
         .then(function () { return schedule(); })
-        .then(function () { alert('تم تفعيل الإشعارات'); return true; });
+        .then(status)
+        .then(function (st) { alert('تم تفعيل الإشعارات\n\n' + st); return true; });
     }).catch(function (e) {
       alert('تعذّر تفعيل الإشعارات: ' + ((e && (e.message || e.name)) || e));
       return false;
@@ -221,10 +270,25 @@
     setTasks: function () { return schedule(); },
     reschedule: schedule,
     enable: enable,
+    status: status,
+    battery: askBattery,
     exactAlarm: exactAlarm,
     upcoming: function () { return collect(); }
   };
   window.yawmiPush = enable;
+
+  function addMenuEntry() {
+    var menu = document.getElementById('menuP');
+    if (!menu || menu.querySelector('[data-yawmi-battery]')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('data-yawmi-battery', '1');
+    b.textContent = 'خلي يومي يشتغل في الخلفية';
+    b.onclick = function () { menu.hidden = true; askBattery(); };
+    menu.appendChild(b);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addMenuEntry);
+  else addMenuEntry();
 
   /* keep the schedule fresh: on open, on return to the app, and when data changes */
   document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
