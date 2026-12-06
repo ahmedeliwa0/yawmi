@@ -2500,6 +2500,9 @@ function rideCheck(km,mins){
 }
 (function(){var t=document.querySelector('.top'); if(!t) return; function f(){document.documentElement.style.setProperty('--topH',t.offsetHeight+'px')} f(); if(window.ResizeObserver) new ResizeObserver(f).observe(t); window.addEventListener('resize',f)})();
 function themeLbl(){var e=document.getElementById('themeL'); if(!e||!window.__yawmiTheme) return; var m=window.__yawmiTheme(); e.textContent=m==='light'?'فاتح':m==='dark'?'غامق':'تلقائي'}
+/* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
+window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals}};
+
 /* ---------- boot ---------- */
 (function(){
   var n=new Date();
@@ -2510,8 +2513,6 @@ function themeLbl(){var e=document.getElementById('themeL'); if(!e||!window.__ya
     var b=document.getElementById('rideDur'); if(b&&st.rideStart&&!st.rideEnd) b.textContent=dur(Date.now()-st.rideStart);
   },15000);
 })();
-/* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
-window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals}};
 })();
 </script>
 </body></html>
