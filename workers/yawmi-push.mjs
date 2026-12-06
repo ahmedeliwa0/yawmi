@@ -1,0 +1,188 @@
+const R=Math.PI/180, LA=28.4167, LO=30.7833, TZN='Africa/Cairo';
+const fxm=(a,b)=>{a=a-b*Math.floor(a/b);return a<0?a+b:a};
+function ptimes(Y,M,D,tz){
+  const jd=Date.UTC(Y,M-1,D)/864e5+2440587.5-LO/360;
+    const sp=t=>{const d=jd+t-2451545,g=fxm(357.529+0.98560028*d,360),q=fxm(280.459+0.98564736*d,360),L=fxm(q+1.915*Math.sin(g*R)+0.02*Math.sin(2*g*R),360),e=23.439-3.6e-7*d,ra=fxm(Math.atan2(Math.cos(e*R)*Math.sin(L*R),Math.cos(L*R))/R/15,24);return {dec:Math.asin(Math.sin(e*R)*Math.sin(L*R))/R,eq:q/15-ra}};
+      const md=t=>fxm(12-sp(t).eq,24);
+        const sa=(a,t,ccw)=>{const dc=sp(t).dec,v=Math.acos((-Math.sin(a*R)-Math.sin(dc*R)*Math.sin(LA*R))/(Math.cos(dc*R)*Math.cos(LA*R)))/R/15;return md(t)+(ccw?-v:v)};
+          const as=t=>{const dc=sp(t).dec;return sa(-Math.atan(1/(1+Math.tan(Math.abs(LA-dc)*R)))/R,t)};
+            const o=tz-LO/15;
+              return {fajr:sa(19.5,5/24,true)+o,dhuhr:md(.5)+o,asr:as(13/24)+o,maghrib:sa(0.833,.75)+o,isha:sa(17.5,.75)+o};
+              }
+              function now(){
+                const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:TZN,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',timeZoneName:'longOffset'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+                  const m=/GMT([+-])(\d+)(?::(\d+))?/.exec(p.timeZoneName||'');
+                    const tz=m?(m[1]==='-'?-1:1)*(+m[2]+(+(m[3]||0))/60):0;
+                      return {Y:+p.year,M:+p.month,D:+p.day,min:+p.hour*60+ +p.minute,tz};
+                      }
+                      function events(n){
+                        const t=ptimes(n.Y,n.M,n.D,n.tz), out=[];
+                          const P=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
+                            P.forEach(([k,nm])=>out.push([t[k],'حان وقت '+nm,'قوم صلّي',k]));
+                              out.push([t.fajr+1,'أذكار الصباح','وقتها دلوقتي','am'],[t.asr+.5,'أذكار المساء','وقتها دلوقتي','pm'],[22.5,'أذكار النوم','قبل ما تنام','sl'],[t.isha+1,'ورد القرآن','ورد النهارده','wd']);
+                                return out.filter(e=>Math.floor(e[0]*60+.5)===n.min);
+                                }
+                                const b64u=s=>btoa(s).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+                                async function vapid(endpoint,env){
+                                  const key=await crypto.subtle.importKey('jwk',JSON.parse(env.VAPID_JWK),{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+                                    const h=b64u(JSON.stringify({typ:'JWT',alg:'ES256'}))+'.'+b64u(JSON.stringify({aud:new URL(endpoint).origin,exp:Math.floor(Date.now()/1000)+43200,sub:env.VAPID_SUBJECT}));
+                                      const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(h)));
+                                        return 'vapid t='+h+'.'+b64u(String.fromCharCode(...sig))+', k='+env.VAPID_PUBLIC;
+                                        }
+
+function rawb(s){s=String(s||'').replace(/-/g,'+').replace(/_/g,'/');const b=atob(s+'='.repeat((4-s.length%4)%4));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function jwkPubMatches(env){
+  try{
+    const j=JSON.parse(env.VAPID_JWK);
+    if(!j||!j.x||!j.y) return 'no-xy';
+    const x=rawb(j.x),y=rawb(j.y),o=new Uint8Array(65);o[0]=4;o.set(x,1);o.set(y,33);
+    return b64u(String.fromCharCode(...o))===String(env.VAPID_PUBLIC||'')?'yes':'NO';
+  }catch(e){ return 'err:'+String((e&&e.message)||e).slice(0,40) }
+}
+const FB='yawmi-abb6f';
+let KC={keys:null,exp:0};
+async function googleKeys(){
+  const nowMs=Date.now();
+  if(KC.keys&&nowMs<KC.exp) return KC.keys;
+  const r=await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+  if(!r.ok) throw new Error('jwks '+r.status);
+  const j=await r.json();
+  const cc=r.headers.get('cache-control')||'';
+  const m=/max-age=(\d+)/.exec(cc);
+  const ttl=(m?+m[1]:300)*1000;
+  KC={keys:j.keys||[],exp:nowMs+ttl};
+  return KC.keys;
+}
+const jpart=s=>JSON.parse(new TextDecoder().decode(rawb(s)));
+async function ownerRule(env){
+  try{ const o=await env.KV.get('owner'); if(o) return o; }catch(e){}
+  if(env.OWNER_UID) return String(env.OWNER_UID);
+  return 'XZp5mc';
+}
+async function verifyToken(t,env){
+  let pl=null;
+  try{
+    if(!t) return {ok:false,reason:'no_token',pl:null};
+    const p=t.split('.');
+    if(p.length!==3) return {ok:false,reason:'malformed',pl:null,segs:p.length};
+    let hd;
+    try{ hd=jpart(p[0]); pl=jpart(p[1]); }catch(e){ return {ok:false,reason:'malformed',pl:null,segs:3} }
+    if(hd.alg!=='RS256') return {ok:false,reason:'bad_alg',pl:pl};
+    let keys;
+    try{ keys=await googleKeys(); }catch(e){ return {ok:false,reason:'jwk_fetch_failed',pl:pl} }
+    const jwk=keys.filter(k=>k.kid===hd.kid)[0]||keys[0];
+    if(!jwk) return {ok:false,reason:'no_key',pl:pl};
+    let ok=false;
+    try{
+      const key=await crypto.subtle.importKey('jwk',{kty:'RSA',n:jwk.n,e:jwk.e,alg:'RS256',ext:true},{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+      ok=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,rawb(p[2]),new TextEncoder().encode(p[0]+'.'+p[1]));
+    }catch(e){ return {ok:false,reason:'bad_sig',pl:pl} }
+    if(!ok) return {ok:false,reason:'bad_sig',pl:pl,kid:hd.kid||''};
+    const nowS=Math.floor(Date.now()/1000);
+    if(pl.aud!==FB) return {ok:false,reason:'bad_aud',pl:pl};
+    if(pl.iss!=='https://securetoken.google.com/'+FB) return {ok:false,reason:'bad_iss',pl:pl};
+    if(typeof pl.exp!=='number'||pl.exp<=nowS) return {ok:false,reason:'expired',pl:pl};
+    if(!pl.sub||typeof pl.sub!=='string') return {ok:false,reason:'no_sub',pl:pl};
+    const rule=await ownerRule(env);
+    if(!rule) return {ok:false,reason:'no_rule',pl:pl};
+    if(!(pl.sub===rule||pl.sub.indexOf(rule)===0)) return {ok:false,reason:'not_owner',pl:pl};
+    return {ok:true,pl:pl,reason:'ok'};
+  }catch(e){ return {ok:false,reason:'error',pl:pl} }
+}
+async function note(env,o){ try{ await env.KV.put('subdbg',JSON.stringify(o)); }catch(e){} }
+async function authorized(req,env,u){
+  const h=req.headers.get('Authorization')||'';
+  if(h.indexOf('Bearer ')===0){ const v=await verifyToken(h.slice(7).trim(),env); return v.ok?v.pl:null; }
+  const k=env.ADMIN_KEY||env.ADMIN_key;
+  const q=u.searchParams.get('key')||'';
+  if(k&&q===k) return 'key';
+  return null;
+}
+async function push(env,ev){
+  await env.KV.put('last',JSON.stringify({title:ev[1],body:ev[2],tag:ev[3]}));
+  const l=await env.KV.list({prefix:'s:'});
+  const dbg=[];
+  await Promise.all(l.keys.map(async k=>{
+    const kk=k.name.slice(0,7);
+    try{
+      const s=JSON.parse(await env.KV.get(k.name));
+      if(!s||!s.endpoint){dbg.push({k:kk,status:'no-endpoint'});return}
+      const r=await fetch(s.endpoint,{method:'POST',headers:{Authorization:await vapid(s.endpoint,env),TTL:'120',Urgency:'high'}}).catch(e=>{dbg.push({k:kk,status:'err',msg:String((e&&e.message)||e).slice(0,80)});return null});
+      if(!r) return;
+      if(r.status>=200&&r.status<300){dbg.push({k:kk,status:r.status});return}
+      const t=await r.text().catch(()=>'');
+      dbg.push({k:kk,status:r.status,msg:String(t||'').slice(0,140)});
+      if(r.status===404||r.status===410) await env.KV.delete(k.name);
+    }catch(e){ dbg.push({k:kk,status:'ex',msg:String((e&&e.message)||e).slice(0,80)}) }
+  }));
+  dbg.push({t:Date.now(),tag:ev[3]||'',subs:l.keys.length,jwk_pub:jwkPubMatches(env),vsub:env.VAPID_SUBJECT||''});
+  await env.KV.put('dbg',JSON.stringify(dbg.slice(0,5)));
+}
+const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+const pad2=x=>String(x).padStart(2,'0');
+const dkey=n=>n.Y+'-'+pad2(n.M)+'-'+pad2(n.D);
+const tmin=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(s||'')); return m?(+m[1])*60+(+m[2]):-1};
+async function freshItems(env){
+  try{
+    const raw=await env.KV.get('r'); if(!raw) return null;
+    const o=JSON.parse(raw);
+    if(!o||typeof o.u!=='number'||!Array.isArray(o.items)) return null;
+    if(Date.now()-o.u>7*864e5) return null;
+    return o.items;
+  }catch(e){ return null }
+}
+export default {
+  async scheduled(_e,env,ctx){
+    const n=now();
+    const items=await freshItems(env);
+    if(items){
+      const dk=dkey(n);
+      const due=items.filter(it=>it&&(!it.date||it.date===dk)&&tmin(it.time)===n.min);
+      if(due.length) ctx.waitUntil((async()=>{for(const it of due) await push(env,[it.time,it.title,it.body,it.id])})());
+      return;
+    }
+    const ev=events(n);
+    if(ev.length) ctx.waitUntil((async()=>{for(const e of ev) await push(env,e)})());
+  },
+  async fetch(req,env){
+    const u=new URL(req.url);
+    if(req.method==='OPTIONS') return new Response(null,{headers:cors});
+    if(u.pathname==='/subscribe'&&req.method==='POST'){
+      const h=req.headers.get('Authorization')||'';
+      const hadAuth=h.indexOf('Bearer ')===0;
+      const tk0=hadAuth?h.slice(7).trim():'';
+      const det={hlen:h.length,segs:tk0?tk0.split('.').length:0,head:tk0.slice(0,12)};
+      let v=null;
+      if(!hadAuth){ await note(env,{t:Date.now(),hadAuth:false,status:401,reason:'no_token'}); return new Response('unauthorized',{status:401,headers:cors}); }
+      v=await verifyToken(tk0,env);
+      if(!v.ok){ const q=v.pl||{}; await note(env,{t:Date.now(),hadAuth:true,status:401,reason:'token_'+v.reason,hlen:det.hlen,segs:det.segs,head:det.head,aud:String(q.aud||'').slice(0,40),iss:String(q.iss||'').slice(0,60),sub6:String(q.sub||'').slice(0,6),sub:String(q.sub||'').slice(0,64),exp:q.exp||0,kid:v.kid||''}); return new Response('unauthorized',{status:401,headers:cors}); }
+      let s2=null;
+      try{ s2=await req.json(); }catch(e){ s2=null }
+      if(!s2||typeof s2!=='object'){ await note(env,{t:Date.now(),hadAuth:hadAuth,status:400,reason:'bad_json'}); return new Response('bad',{status:400,headers:cors}); }
+      if(!s2.endpoint){ await note(env,{t:Date.now(),hadAuth:hadAuth,status:400,reason:'no_endpoint'}); return new Response('bad',{status:400,headers:cors}); }
+      const hh=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s2.endpoint)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+      await env.KV.put('s:'+hh,JSON.stringify(s2));
+      if(hadAuth&&v&&v.pl&&v.pl.sub){ try{ const o0=await env.KV.get('owner'); if(!o0) await env.KV.put('owner',String(v.pl.sub)); }catch(e){} }
+      await note(env,{t:Date.now(),hadAuth:hadAuth,status:200,reason:'stored'+(hadAuth?'_token':'_noauth'),hlen:det.hlen,segs:det.segs,head:det.head});
+      return new Response('ok',{headers:cors});
+    }
+    if(u.pathname==='/sync'&&req.method==='POST'){
+      const a=await authorized(req,env,u);
+      if(!a) return new Response('unauthorized',{status:401,headers:cors});
+      let b=null; try{ b=await req.json() }catch(e){ b=null }
+      const raw=(b&&Array.isArray(b.items))?b.items:[];
+      const items=raw.filter(it=>it&&typeof it.title==='string'&&typeof it.body==='string'&&typeof it.time==='string'&&/^\d{1,2}:\d{2}$/.test(it.time)).slice(0,500).map(it=>({id:it.id==null?'':String(it.id),date:typeof it.date==='string'?it.date:'',time:it.time,title:it.title,body:it.body}));
+      await env.KV.put('r',JSON.stringify({u:Date.now(),items:items}));
+      if(a!=='key'){ try{ const o=await env.KV.get('owner'); if(!o) await env.KV.put('owner',String(a.sub||'')); }catch(e){} }
+      return new Response('ok',{headers:cors});
+    }
+    if(u.pathname==='/subfail'&&req.method==='POST'){
+      let b=null; try{ b=await req.json(); }catch(e){ b=null }
+      const msg=b&&b.m?String(b.m).slice(0,100):'unknown';
+      try{ await env.KV.put('subfail',JSON.stringify({t:Date.now(),m:msg})); }catch(e){}
+      return new Response('ok',{headers:cors});
+    }
+    if(u.pathname==='/last') return new Response((await env.KV.get('last'))||'{"title":"يومي","body":"تذكير"}',{headers:{...cors,'content-type':'application/json'}});
+    return new Response('yawmi',{headers:cors});
+  }
+};

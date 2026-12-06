@@ -1,16 +1,24 @@
 (function(){
-var C=self.YAWMI, box;
+var C=self.YAWMI;
+/* connection state for the app's «حالة الاتصال» tab - no debug text is drawn on the page */
+var CN=self.__yawmiConn={auth:'wait',db:'wait',err:'',at:Date.now()};
+function pub(){ CN.at=Date.now(); try{ document.dispatchEvent(new Event('yawmi-conn')) }catch(e){} }
 function sd(t,bad){
-  if(!document.body) return;
-  if(!box){box=document.createElement('div'); document.body.appendChild(box)}
-  box.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:100;font:11px monospace;padding:3px 6px;direction:ltr;pointer-events:none;color:#fff;background:'+(bad?'#7a1f2b':'rgba(11,16,32,.85)');
-  box.textContent=t;
+  t=String(t);
+  if(/^auth: ok/.test(t)) CN.auth='ok';
+  else if(t==='auth: none') CN.auth='none';
+  else if(t==='auth: wait') CN.auth='wait';
+  if(/db: ok$/.test(t)) CN.db='ok';
+  if(/^db: /.test(t)){ CN.db='err'; CN.err=t }
+  else if(bad) CN.err=t;
+  if(/^auth: ok/.test(t)&&CN.db!=='err') CN.err='';
+  pub();
 }
 window.addEventListener('error',function(e){sd('err: '+e.message,1)});
 var fb, auth, fs, ready=new Promise(function(ok){
   try{
     fb=firebase; fb.initializeApp(C.firebase); auth=fb.auth(); fs=fb.firestore();
-    try{fs.settings({experimentalForceLongPolling:true,merge:true})}catch(e){sd('settings: '+e.message,1)}
+    try{fs.settings({experimentalForceLongPolling:true,merge:true})}catch(e){try{console.warn('settings: '+((e&&e.message)||e))}catch(x){}}
     sd('auth: wait');
     auth.onAuthStateChanged(function(u){
       var l=document.getElementById('lg');

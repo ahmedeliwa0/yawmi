@@ -101,6 +101,18 @@ button{cursor:pointer}
 .sync i{width:8px; height:8px; border-radius:50%; background:var(--muted); display:inline-block}
 .sync[data-s="ok"] i{background:var(--good)}
 .sync[data-s="err"] i{background:var(--danger)}
+.sync span{display:none}
+.cnr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.cnr:last-of-type{border-bottom:0}
+.cnr span{font-size:14px;color:var(--muted)}
+.cnr b{font-size:14px;font-weight:600}
+.cnok{color:var(--good)}
+.cnbad{color:var(--danger)}
+.cnwait{color:var(--muted)}
+.cnerr{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(220,80,95,.1);border:1px solid rgba(220,80,95,.3)}
+.cnerr b{display:block;font-size:13px;color:var(--danger);margin-bottom:4px}
+.cnerr div{font-size:12px;line-height:1.6;word-break:break-word;direction:ltr;text-align:left;font-family:monospace}
+.cnfoot{margin-top:10px;font-size:12px;color:var(--muted)}
 .tabs{position:relative; display:grid; grid-template-columns:repeat(4,1fr); gap:4px; background:var(--sunk); padding:4px; border-radius:12px; --i:0}
 .tabs .pill{position:absolute; top:4px; bottom:4px; left:0; width:0; border-radius:9px; background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,.12); transition:left .16s cubic-bezier(.2,.8,.2,1), width .16s cubic-bezier(.2,.8,.2,1); z-index:0; pointer-events:none}
 .tabs button{position:relative; z-index:1; border:0; background:transparent; padding:9px 4px; border-radius:9px; font-weight:500; color:var(--ink2); font-size:14px}
@@ -554,7 +566,7 @@ label.btn{display:inline-block; cursor:pointer}
         <button class="mbtn" id="menuB" data-act="menu" aria-label="القائمة" aria-expanded="false"><span><i></i><i></i><i></i></span></button>
         <div style="text-align:left">
         <div class="today num" id="todayLabel"></div>
-        <div class="sync" id="sync" data-s="wait"><i></i><span>جاري الاتصال</span></div>
+        <div class="sync" id="sync" data-s="wait" aria-label="جاري الاتصال" title="حالة الاتصال"><i></i><span>جاري الاتصال</span></div>
         </div>
         <div class="menuP" id="menuP" hidden>
           <button onclick="document.getElementById('menuP').hidden=true;yawmiPush()">تفعيل الإشعارات</button>
@@ -563,6 +575,7 @@ label.btn{display:inline-block; cursor:pointer}
           <button data-act="tab" data-arg="goals">Glow up</button>
           <button data-act="tab" data-arg="habsx">العادات</button>
           <button data-act="tab" data-arg="camp">المعسكر</button>
+          <button data-act="tab" data-arg="conn">حالة الاتصال</button>
           <button data-act="tab" data-arg="sync">الحفظ والمزامنة</button>
           <button data-act="gospend">المصروفات</button>
           <button data-act="gomoments">لحظات مثيرة</button>
@@ -580,7 +593,7 @@ label.btn{display:inline-block; cursor:pointer}
 </div>
 
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=9"></script><script src="native.js?v=1"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=10"></script><script src="native.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -679,10 +692,43 @@ function loadLocal(){
     if(o.state) st=Object.assign(st,o.state);
   }catch(e){}
 }
-function setStatus(s,t){
-  var el=document.getElementById('sync'); if(!el) return;
-  el.setAttribute('data-s',s); el.querySelector('span').textContent=t;
+var conn={s:'wait',t:'جاري الاتصال',at:0,lastUp:0};
+function agoTxt(ts){
+  if(!ts) return 'لسه';
+  var d=Math.round((Date.now()-ts)/1000);
+  if(d<10) return 'دلوقتي';
+  if(d<60) return 'من '+d+' ثانية';
+  var m=Math.round(d/60); if(m<60) return 'من '+m+' دقيقة';
+  var hh=Math.round(m/60); if(hh<24) return 'من '+hh+' ساعة';
+  return 'من '+Math.round(hh/24)+' يوم';
 }
+function setStatus(s,t){
+  conn.s=s; conn.t=t; conn.at=Date.now();
+  var el=document.getElementById('sync');
+  if(el){ el.setAttribute('data-s',s); el.setAttribute('aria-label',t); el.setAttribute('title',t);
+    var sp=el.querySelector('span'); if(sp) sp.textContent=t; }
+  paintConn();
+}
+function crow(lab,ok,txt){
+  return '<div class="cnr"><span>'+lab+'</span><b class="'+(ok===1?'cnok':ok===0?'cnbad':'cnwait')+'">'+esc(txt)+'</b></div>';
+}
+function connBody(){
+  var C=window.__yawmiConn||{}, n=pending();
+  var db=C.db==='ok'?1:(C.db==='err'?0:-1);
+  var au=C.auth==='ok'?1:((C.auth==='none'||C.auth==='err')?0:-1);
+  var up=conn.s==='ok'?1:(conn.s==='err'?0:-1);
+  var h='';
+  h+=crow('قاعدة البيانات',db,db===1?'متصل':db===0?'غير متصل':'جاري الاتصال');
+  h+=crow('الحساب',au,au===1?'مسجّل دخول':au===0?'مش مسجّل دخول':'جاري التحقق');
+  h+=crow('المزامنة',up,conn.s==='ok'?'كل حاجة متزامنة':conn.s==='err'?'فيه مشكلة':'جاري المزامنة');
+  h+=crow('الرفع',up,n?('مستني يرفع: '+n+' تعديل'):(conn.lastUp?'آخر رفع ناجح '+agoTxt(conn.lastUp):'مفيش حاجة في الانتظار'));
+  if(C.err||conn.s==='err') h+='<div class="cnerr"><b>تفاصيل الخطأ</b><div>'+esc(C.err||conn.t)+'</div></div>';
+  h+='<div class="cnfoot">آخر تحديث '+agoTxt(conn.at||Date.now())+'</div>';
+  return h;
+}
+function paintConn(){var b=document.getElementById('cnBody'); if(b) b.innerHTML=connBody()}
+setInterval(paintConn,5000);
+document.addEventListener('yawmi-conn',function(){ if(!col) return; var C=window.__yawmiConn||{}; if(C.db==='err') setStatus('err',C.err||'فشل الاتصال بالقاعدة'); else if(C.db==='ok'&&conn.s==='err') showStatus(); else paintConn(); });
 /* outbox: every pending write is persisted, so closing the app or losing the net never loses a change */
 var QK=LS+'.q', retry={n:0};
 function loadOutbox(){try{var q=JSON.parse(localStorage.getItem(QK)||'{}'); dirty=q.dirty||{}; gone=q.gone||{}; Object.keys(dirty).forEach(function(k){ver[k]=1})}catch(e){}}
@@ -691,6 +737,8 @@ function pending(){return Object.keys(dirty).length}
 var lastOk=0;
 function showStatus(){
   if(!col) return;
+  var C0=window.__yawmiConn||{};
+  if(C0.db==='err'){ setStatus('err',C0.err||'فشل الاتصال بالقاعدة'); return }
   var n=pending();
   /* navigator.onLine is unreliable inside the app's webview: only trust it when changes are waiting and nothing has synced recently */
   if(n&&!navigator.onLine&&Date.now()-lastOk>15000) setStatus('err','أوفلاين، '+n+' في الانتظار');
@@ -783,7 +831,7 @@ function flush(k){
     return r.del?col.doc(r.id).delete():col.doc(r.id).set(r.body);
   }).then(function(){
     if(ver[k]===v){delete dirty[k]; saveOutbox()}
-    lastOk=Date.now(); retry.n=0; showStatus();
+    lastOk=Date.now(); conn.lastUp=lastOk; retry.n=0; showStatus();
   }).catch(function(){ backoff(k) });
 }
 function backoff(k){
@@ -2008,6 +2056,11 @@ function syncView(){
   h+='<div class="card"><h2>الحفظ والمزامنة</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="exportdata">تصدير نسخة احتياطية</button><button class="btn" data-act="importdata">استيراد نسخة</button><button class="btn" data-act="logout">تسجيل خروج / تبديل الحساب</button></div><input type="file" id="impF" accept=".json,application/json" hidden></div>';
   return h;
 }
+function connView(){
+  var h='<div class="pgh"><b>حالة الاتصال</b></div>';
+  h+='<div class="card"><h2>حالة الاتصال</h2><div id="cnBody">'+connBody()+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="retrynow">إعادة المحاولة الآن</button></div></div>';
+  return h;
+}
 function goalsView(){return glowView()}
 
 
@@ -2044,7 +2097,7 @@ function edOpen(kind,id){
 var view=document.getElementById('view');
 var pillInit=false;
 function movePill(){
-  var ap=document.getElementById('app'); if(ap) ap.classList.toggle('sub',!!ui.page); if(ap) ap.classList.toggle('sec',ui.tab==='review'||ui.tab==='goals'||ui.tab==='where'||ui.tab==='camp'||ui.tab==='sync'||ui.tab==='habsx'||ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun');
+  var ap=document.getElementById('app'); if(ap) ap.classList.toggle('sub',!!ui.page); if(ap) ap.classList.toggle('sec',ui.tab==='review'||ui.tab==='goals'||ui.tab==='where'||ui.tab==='camp'||ui.tab==='conn'||ui.tab==='sync'||ui.tab==='habsx'||ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun');
   var b=document.querySelector('.tabs button[aria-selected="true"]'), p=document.getElementById('pill');
   if(p) p.style.opacity=b?1:0;
   Array.prototype.forEach.call(document.querySelectorAll('#menuP button'),function(x){x.setAttribute('aria-current',String(x.getAttribute('data-arg')===(ui.tab==='month'?'day':ui.tab)||x.getAttribute('data-act')==='go'+ui.tab))});
@@ -2062,7 +2115,7 @@ function render(){
     keep.push({id:el.id,v:el.value,f:document.activeElement===el,s:el.selectionStart,e:el.selectionEnd});
   });
   var scrollY=window.scrollY;
-  var html=ui.tab==='day'?dayView():ui.tab==='month'?monthView():ui.tab==='review'?reviewView():ui.tab==='where'?whereView():ui.tab==='camp'?campView():ui.tab==='sync'?syncView():ui.tab==='habsx'?habsxView():(ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun')?dayView():goalsView();
+  var html=ui.tab==='day'?dayView():ui.tab==='month'?monthView():ui.tab==='review'?reviewView():ui.tab==='where'?whereView():ui.tab==='camp'?campView():ui.tab==='conn'?connView():ui.tab==='sync'?syncView():ui.tab==='habsx'?habsxView():(ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun')?dayView():goalsView();
   view.innerHTML=html;
   keep.forEach(function(o){
     var el=document.getElementById(o.id); if(!el) return;
@@ -2102,6 +2155,7 @@ var A_={
   tab:function(a){setTab(a)},
   theme:function(){var o=['auto','light','dark'],c=window.__yawmiTheme?window.__yawmiTheme():'auto',n=o[(o.indexOf(c)+1)%3]; window.__yawmiTheme(n); themeLbl()},
   tkmenu:function(a){ui.tkMenu=(ui.tkMenu===a)?null:a; render()},
+  retrynow:function(){flushAll(); setStatus('wait','جاري المزامنة')},
   menu:function(){var m=document.getElementById('menuP'),b=document.getElementById('menuB'); m.hidden=!m.hidden; b.setAttribute('aria-expanded',String(!m.hidden))},
   dprev:function(){ui.dayKey=addDays(ui.dayKey,-1); render()},
   dnext:function(){ui.dayKey=addDays(ui.dayKey,1); render()},
@@ -2502,7 +2556,6 @@ function rideCheck(km,mins){
 function themeLbl(){var e=document.getElementById('themeL'); if(!e||!window.__yawmiTheme) return; var m=window.__yawmiTheme(); e.textContent=m==='light'?'فاتح':m==='dark'?'غامق':'تلقائي'}
 /* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
 window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals}};
-
 /* ---------- boot ---------- */
 (function(){
   var n=new Date();
