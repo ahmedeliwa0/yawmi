@@ -17,6 +17,7 @@ var fb, auth, fs, ready=new Promise(function(ok){
       if(u){
         if(l) l.remove(); sd('auth: ok '+u.uid.slice(0,6));
         fs.collection('data/users/'+u.uid).limit(1).get().then(function(){sd('auth: ok '+u.uid.slice(0,6)+' | db: ok')}).catch(function(e){sd('db: '+(e.code||e.message),1)});
+        if(!window.__yawmiPushEnsured){ window.__yawmiPushEnsured=1; try{ if(window.yawmiEnsurePush) window.yawmiEnsurePush() }catch(e){} }
         ok(u); return;
       }
       sd('auth: none'); if(l) return;
@@ -61,20 +62,33 @@ function b64buf(buf){var b=new Uint8Array(buf||new ArrayBuffer(0)),t='';for(var 
     return res;
   });
 }
-window.yawmiPush=function(){
-  Notification.requestPermission().then(function(p){if(p!=='granted') throw new Error('permission '+p); return navigator.serviceWorker.ready})
-  .then(function(r){return r.pushManager.getSubscription().then(function(s){
+function withToken(fn){
+  var u=null; try{ u=firebase.auth().currentUser }catch(e){ u=null }
+  if(!u) return Promise.reject(new Error('no user'));
+  return u.getIdToken().then(fn);
+}
+function currentSub(r){
+  return r.pushManager.getSubscription().then(function(s){
     var cur=null; try{ cur=(s&&s.options&&s.options.applicationServerKey)?b64buf(s.options.applicationServerKey):null }catch(e){ cur=null }
     if(s&&cur===C.vapid) return s;
     return (s?s.unsubscribe().catch(function(){}):Promise.resolve()).then(function(){
-      return r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(C.vapid)})
+      return r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(C.vapid)});
     });
-  })})
-  .then(function(s){
-    var u=null; try{ u=firebase.auth().currentUser }catch(e){ u=null }
-    if(!u) return sendSub(s,null);
-    return u.getIdToken().then(function(tk){ return sendSub(s,tk) });
-  })
+  });
+}
+window.yawmiEnsurePush=function(){
+  try{
+    if(typeof Notification==='undefined'||Notification.permission!=='granted') return Promise.resolve('no-permission');
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)) return Promise.resolve('unsupported');
+    return navigator.serviceWorker.ready.then(currentSub).then(function(s){
+      return withToken(function(tk){ return sendSub(s,tk) }).then(function(){ return 'ok' });
+    }).catch(function(e){ try{ console.warn('ensurePush: '+((e&&e.message)||e)) }catch(x){} return 'fail' });
+  }catch(e){ return Promise.resolve('fail') }
+};
+window.yawmiPush=function(){
+  Notification.requestPermission().then(function(p){if(p!=='granted') throw new Error('permission '+p); return navigator.serviceWorker.ready})
+  .then(currentSub)
+  .then(function(s){ return withToken(function(tk){ return sendSub(s,tk) }) })
   .then(function(){alert('تم تفعيل الإشعارات')})
   .catch(function(e){
     var msg=(e&&(e.message||e.name))||String(e);
@@ -82,7 +96,6 @@ window.yawmiPush=function(){
     alert('تعذّر تفعيل الإشعارات: '+msg);
   });
 };
-
 if('serviceWorker' in navigator){
   var had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){
