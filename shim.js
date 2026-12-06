@@ -52,11 +52,18 @@ window.claude={use:function(n){
   return Promise.resolve(null);
 }};
 function u8(b){var s=atob((b+'='.repeat((4-b.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
-window.yawmiPush=function(){
+
+function b64buf(buf){var b=new Uint8Array(buf||new ArrayBuffer(0)),t='';for(var i=0;i<b.length;i++)t+=String.fromCharCode(b[i]);return btoa(t).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}window.yawmiPush=function(){
   Notification.requestPermission().then(function(p){if(p!=='granted') throw 0; return navigator.serviceWorker.ready})
-  .then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(C.vapid)})})})
+  .then(function(r){return r.pushManager.getSubscription().then(function(s){
+    var cur=null; try{ cur=(s&&s.options&&s.options.applicationServerKey)?b64buf(s.options.applicationServerKey):null }catch(e){ cur=null }
+    if(s&&cur===C.vapid) return s;
+    return (s?s.unsubscribe().catch(function(){}):Promise.resolve()).then(function(){
+      return r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(C.vapid)})
+    });
+  })})
   .then(function(s){return Promise.resolve().then(function(){try{return firebase.auth().currentUser.getIdToken()}catch(e){return null}}).then(function(tk){var hd={'content-type':'application/json'}; if(tk) hd.Authorization='Bearer '+tk; return fetch(C.worker+'/subscribe',{method:'POST',headers:hd,body:JSON.stringify(s)})})})
-  .then(function(){alert('تم تفعيل الإشعارات')}).catch(function(){alert('تعذّر تفعيل الإشعارات')});
+  .then(function(){alert('تم تفعيل الإشعارات')}).catch(function(e){alert('تعذّر تفعيل الإشعارات: '+((e&&(e.message||e.name))||e))});
 };
 if('serviceWorker' in navigator){
   var had=!!navigator.serviceWorker.controller;
