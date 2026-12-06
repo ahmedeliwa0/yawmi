@@ -580,7 +580,7 @@ label.btn{display:inline-block; cursor:pointer}
 </div>
 
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=9"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=9"></script><script src="native.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -2510,6 +2510,8 @@ function themeLbl(){var e=document.getElementById('themeL'); if(!e||!window.__ya
     var b=document.getElementById('rideDur'); if(b&&st.rideStart&&!st.rideEnd) b.textContent=dur(Date.now()-st.rideStart);
   },15000);
 })();
+/* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
+window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals}};
 })();
 </script>
 </body></html>
