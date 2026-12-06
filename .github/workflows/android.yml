@@ -31,8 +31,9 @@ jobs:
     name: assembleDebug
     runs-on: ubuntu-latest
     env:
-      # keep the Android user home (and the debug keystore it holds) somewhere writable
-      ANDROID_USER_HOME: ${{ runner.temp }}/android-user-home
+      # keep the Android user home (and the debug keystore it holds) somewhere writable;
+      # the runner context is not available in a job-level env, so use the workspace path
+      ANDROID_USER_HOME: ${{ github.workspace }}/.android-user-home
     steps:
       - uses: actions/checkout@v4
 
