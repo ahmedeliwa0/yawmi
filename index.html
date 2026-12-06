@@ -950,19 +950,104 @@ function bikeStats(d){var a=(d&&d.bike)||[],km=0,mn=0,kt=0; a.forEach(function(b
 function hm(t){var a=String(t).split(':'),h=+a[0]; return (h%12||12)+':'+a[1]+' '+(h>=12?'م':'ص')}
 function speed(km,mn){return mn>0?num(km/(mn/60)):'—'}
 function funStrip(A,per){return '<div class="funstrip">🚲 الرحلات '+per+': '+(A.rides?'<b class="num">'+num(A.bikeKm)+' كم</b> · <b class="num">'+hrs(A.bikeMin)+'</b> · <span class="num">'+A.rides+' '+rideW(A.rides)+'</span>':'مفيش رحلات')+'</div>'}
+/* ---------- trip measurement: distance and average speed straight from the GPS ---------- */
+var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null};
+var TRIP_KEY='yawmi.trip';
+function tripNative(){return !!(window.YawmiTrip&&window.YawmiTrip.start)}
+function tripKm(){return Math.max(0,TRIP.dist)/1000}
+function tripElapsed(){return st.rideStart?Math.max(0,(st.rideEnd||Date.now())-st.rideStart):0}
+function tripAvg(){var s=tripElapsed(); return (s>3000&&TRIP.dist>5)?(TRIP.dist/1000)/(s/3600000):null}
+function tripRad(x){return x*Math.PI/180}
+function tripM(a,b){var R=6371000,dLat=tripRad(b.lat-a.lat),dLon=tripRad(b.lon-a.lon);
+  var q=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(tripRad(a.lat))*Math.cos(tripRad(b.lat))*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(q)))}
+function tripSave(){try{localStorage.setItem(TRIP_KEY,JSON.stringify({d:TRIP.dist,l:TRIP.last,p:TRIP.pts,a:TRIP.acc,f:TRIP.fixAt,s:st.rideStart}))}catch(e){}}
+function tripLoad(){try{var o=JSON.parse(localStorage.getItem(TRIP_KEY)||'null'); if(o&&o.s&&o.s===st.rideStart){TRIP.dist=+o.d||0;TRIP.last=o.l||null;TRIP.pts=+o.p||0;TRIP.acc=(o.a==null?null:+o.a);TRIP.fixAt=+o.f||0}}catch(e){}}
+/* one reading: throw away weak fixes, noise under 5 m, and jumps no bike makes */
+function tripFix(lat,lon,acc,ts){
+  acc=+acc; ts=+ts||Date.now();
+  if(!(acc>0)||acc>25){TRIP.acc=acc||TRIP.acc; return}
+  TRIP.acc=acc; TRIP.fixAt=ts;
+  if(!TRIP.last){TRIP.last={lat:lat,lon:lon,t:ts}; tripSave(); return}
+  var d=tripM(TRIP.last,{lat:lat,lon:lon}), dt=ts-TRIP.last.t;
+  if(dt>0&&dt<3000&&d>60) return;
+  if(dt>0&&d/dt>45) return;
+  if(d<5) return;
+  TRIP.dist+=d; TRIP.pts++; TRIP.last={lat:lat,lon:lon,t:ts};
+  tripSave();
+}
+function tripNote(){
+  if(TRIP.err) return TRIP.err;
+  if(!TRIP.fixAt) return 'بنستنى إشارة GPS… سيب الموبايل في إيدك أو في جيبك بره';
+  var t='📡 القياس شغال'+(TRIP.acc?(' · دقة '+Math.round(TRIP.acc)+' م'):'');
+  if(tripNative()) return t+' · بيكمل والشاشة مقفولة';
+  return t+' · لو قفلت الشاشة أو خرجت من المتصفح القياس بيقف';
+}
+function tripStop(){
+  TRIP.on=false;
+  if(TRIP.web!=null){try{navigator.geolocation.clearWatch(TRIP.web)}catch(e){} TRIP.web=null}
+  if(tripNative()&&window.YawmiTrip.stop){try{window.YawmiTrip.stop()}catch(e){}}
+}
+function tripPull(){
+  if(!tripNative()||!window.YawmiTrip.stats) return;
+  try{ window.YawmiTrip.stats().then(function(r){
+    if(!r) return;
+    if(typeof r.distM==='number') TRIP.dist=r.distM;
+    if(r.points) TRIP.pts=r.points;
+    if(r.lastFixAt) TRIP.fixAt=r.lastFixAt;
+    if(r.accuracy!=null) TRIP.acc=r.accuracy;
+    if(r.running===false&&TRIP.on) TRIP.on=false;
+  }).catch(function(){}) }catch(e){}
+}
+function tripWatch(fresh){
+  TRIP.err='';
+  if(tripNative()){
+    TRIP.src='native';
+    try{
+      window.YawmiTrip.start(fresh!==false).then(function(r){TRIP.on=true; if(r&&r.distM) TRIP.dist=r.distM; tripPull()})
+        .catch(function(){TRIP.on=false; TRIP.err='مفيش إذن للموقع — اكتب المسافة بإيدك'; if(ui.tab==='fun') render()});
+    }catch(e){TRIP.err='مفيش إذن للموقع — اكتب المسافة بإيدك'}
+    return;
+  }
+  if(!navigator.geolocation){TRIP.err='الجهاز ده مش بيدّي موقع'; return}
+  TRIP.src='web';
+  try{
+    TRIP.web=navigator.geolocation.watchPosition(function(p){
+      TRIP.on=true; TRIP.err='';
+      tripFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy,p.timestamp);
+    },function(e){
+      TRIP.on=false;
+      TRIP.err=(e&&e.code===1)?'مفيش إذن للموقع. اكتب المسافة بإيدك.':'مش قادر أقرا الـ GPS دلوقتي';
+      if(ui.tab==='fun') render();
+    },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+  }catch(e){TRIP.err='مش قادر أشغّل الـ GPS'}
+}
+function tripLive(){
+  var e=document.getElementById('rideDur');
+  if(!e||!st.rideStart||st.rideEnd) return;
+  e.textContent=dur(Date.now()-st.rideStart);
+  var k=document.getElementById('rideKm'); if(k) k.textContent=num(tripKm());
+  var v=document.getElementById('rideSpd'); if(v){var a=tripAvg(); v.textContent=(a!=null?num(a):'—')}
+  var n=document.getElementById('rideNote'); if(n){var t=tripNote(); if(n.textContent!==t) n.textContent=t}
+}
 function rideBox(){
   var h='<div class="ridebox">';
   if(st.rideStart&&st.rideEnd){
-    h+='<div class="muted" style="font-size:13px">اكتب المسافة</div><div class="rt num">'+dur(st.rideEnd-st.rideStart)+'</div><div class="muted num" style="font-size:13px;margin-bottom:12px">من '+clock(st.rideStart)+' إلى '+clock(st.rideEnd)+'</div>'+
-      '<div class="row" style="justify-content:center;align-items:flex-end"><div style="flex:0 1 130px;text-align:start"><label class="field-label" for="rdKm">المسافة (كم)</label><input type="text" id="rdKm" inputmode="decimal" placeholder="12.5" data-enter="saveride" autocomplete="off"></div><button class="btn primary" data-act="saveride">احفظ الرحلة</button></div>'+
+    var mk=tripKm(), ma=tripAvg();
+    h+='<div class="muted" style="font-size:13px">'+(TRIP.dist>5?'القياس سجّل':'اكتب المسافة')+'</div><div class="rt num">'+dur(st.rideEnd-st.rideStart)+'</div>'+
+      '<div class="muted num" style="font-size:13px;margin-bottom:8px">من '+clock(st.rideStart)+' إلى '+clock(st.rideEnd)+(TRIP.dist>5?(' · '+num(mk)+' كم'+(ma!=null?(' · '+num(ma)+' كم/س'):'')):'')+'</div>'+
+      '<div class="row" style="justify-content:center;align-items:flex-end"><div style="flex:0 1 130px;text-align:start"><label class="field-label" for="rdKm">المسافة (كم)</label><input type="text" id="rdKm" inputmode="decimal" placeholder="12.5" data-enter="saveride" autocomplete="off" value="'+(TRIP.dist>5?num(mk):'')+'"></div><button class="btn primary" data-act="saveride">احفظ الرحلة</button></div>'+
+      '<div class="muted" style="font-size:12px;margin-top:6px">'+(TRIP.dist>5?'الأرقام دي من الـ GPS. لو عايز تعدّلها اكتب في الخانة.':'القياس مسجّلش مسافة، اكتبها بإيدك.')+'</div>'+
       '<div style="margin-top:10px"><button class="btn ghost sm" data-act="cancelride">إلغاء الرحلة</button></div>';
   }else if(st.rideStart){
-    h+='<div class="muted" style="font-size:13px">الرحلة شغالة من <span class="num">'+clock(st.rideStart)+'</span></div><div class="rt num" id="rideDur">'+dur(Date.now()-st.rideStart)+'</div>'+
+    h+='<div class="muted" style="font-size:13px">الرحلة شغالة من <span class="num">'+clock(st.rideStart)+'</span></div>'+
+      '<div class="odo num" style="margin:8px 0"><div><b id="rideKm">'+num(tripKm())+'</b><span>كم</span></div><div><b id="rideDur">'+dur(Date.now()-st.rideStart)+'</b><span>الوقت</span></div><div><b id="rideSpd">'+(tripAvg()!=null?num(tripAvg()):'—')+'</b><span>كم/س</span></div></div>'+
+      '<div class="muted" id="rideNote" style="font-size:12px;margin-bottom:10px">'+tripNote()+'</div>'+
       '<button class="btn stop" data-act="endride">■ أنهي الرحلة</button>'+
-      ''+
       '<div style="margin-top:6px"><button class="btn ghost sm" data-act="cancelride">ضغطت ابدأ بالغلط</button></div>';
   }else{
-    h+='<button class="btn primary" data-act="startride">▶ ابدأ الرحلة</button>';
+    h+='<button class="btn primary" data-act="startride">▶ ابدأ الرحلة</button>'+
+      '<div class="muted" style="font-size:12px;margin-top:8px">'+(tripNative()?'المسافة والوقت والسرعة بيتقاسوا لوحدهم من الـ GPS، وبيكمّل والشاشة مقفولة':'المسافة والوقت بيتقاسوا لوحدهم من الـ GPS طول ما الشاشة مفتوحة')+'</div>';
   }
   return h+'</div>';
 }
@@ -2245,19 +2330,21 @@ var A_={
     (function(e){e.value=''; e.style.height=''})(document.getElementById('ntTx')); commit(ui.dayKey); 
   },
   delnote:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.notes=d.notes.filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
-  startride:function(){st.rideStart=Date.now(); st.rideEnd=null; commit('state'); toast('بدأت الرحلة. سلامتك')},
+  startride:function(){
+    st.rideStart=Date.now(); st.rideEnd=null;
+    TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.acc=null; TRIP.fixAt=0; TRIP.err='';
+    tripSave(); commit('state'); tripWatch(true); toast('بدأت الرحلة. سلامتك');
+  },
   endride:function(){
-    st.rideEnd=Date.now();
-    var km=numval('bkKm');
-    if(km>0){finishRide(km); return}
-    commit('state'); toast('اكتب المسافة');
+    st.rideEnd=Date.now(); tripStop(); tripSave(); commit('state');
+    if(!(TRIP.dist>5)) toast('القياس مسجّلش مسافة — اكتبها بإيدك');
   },
   saveride:function(){
     var km=numval('rdKm');
     if(!(km>0)){var el=document.getElementById('rdKm'); if(el) el.focus(); toast('اكتب المسافة بالكيلو'); return}
     finishRide(km);
   },
-  cancelride:function(){st.rideStart=null; st.rideEnd=null; commit('state')},
+  cancelride:function(){tripStop(); st.rideStart=null; st.rideEnd=null; TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.fixAt=0; tripSave(); commit('state')},
   bkkm:function(a){var el=document.getElementById('bkKm'); if(el){el.value=a; el.focus()}},
   bkmin:function(a){var h=document.getElementById('bkH'), m=document.getElementById('bkM'); a=+a; if(h) h.value=Math.floor(a/60)||''; if(m) m.value=(a%60)||''},
   addbike:function(){
@@ -2562,9 +2649,9 @@ window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,t
   document.getElementById('todayLabel').textContent=WD[wIdx(key(n))]+' '+n.getDate()+' '+MONTHS[n.getMonth()];
   var h=location.hash.slice(1); if(['day','month','review','goals'].indexOf(h)>=0) ui.tab=h;
   themeLbl(); loadLocal(); loadOutbox(); render(); setStatus('wait','جاري الاتصال'); initStore(); migrateImgs(); setTimeout(backfill,4000);
-  setInterval(function(){
-    var b=document.getElementById('rideDur'); if(b&&st.rideStart&&!st.rideEnd) b.textContent=dur(Date.now()-st.rideStart);
-  },15000);
+  try{ if(st.rideStart&&!st.rideEnd){ tripLoad(); tripWatch(false) } }catch(e){}
+  setInterval(tripLive,1000);
+  setInterval(function(){ if(st.rideStart&&!st.rideEnd&&tripNative()) tripPull() },2000);
 })();
 })();
 </script>

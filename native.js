@@ -10,12 +10,45 @@
   var LN = P.LocalNotifications;
   var WIDGET = P.YawmiWidget;
   var SHELL = P.YawmiShell;
+  var SEC = P.YawmiSecure;      // Android Keystore backed password store
+  var TRK = P.YawmiTrack;       // foreground-service trip tracking
   var CHANNEL = 'yawmi-reminders';
   var HORIZON = 30;                 // days of prayer + wird reminders kept scheduled
   var K_IDS = 'yawmi.nid';
   var K_ASKED = 'yawmi.nasked';
 
   function app() { return window.YawmiApp || null; }
+
+  /* ---- login helpers the web layer uses ---------------------------------- */
+
+  /* The password never lands in localStorage: the Keystore key is non-exportable and the
+     ciphertext is useless on another phone or after a factory reset. */
+  if (SEC) {
+    window.YawmiSecure = {
+      set: function (v) {
+        return SEC.set({ value: String(v == null ? '' : v) }).then(function () { return true; })
+          .catch(function () { return false; });
+      },
+      get: function () {
+        return SEC.get().then(function (r) { return (r && r.value) || ''; })
+          .catch(function () { return ''; });
+      },
+      clear: function () {
+        return SEC.clear().then(function () { return true; }).catch(function () { return false; });
+      }
+    };
+  }
+
+  /* ---- trip measurement: keeps running with the screen locked ------------- */
+
+  if (TRK) {
+    window.YawmiTrip = {
+      start: function (fresh) { return TRK.start({ reset: fresh !== false }).then(function (r) { return r || {}; }); },
+      stats: function () { return TRK.stats().then(function (r) { return r || {}; }); },
+      stop: function () { return TRK.stop().then(function (r) { return r || {}; }); },
+      reset: function () { return TRK.reset().catch(function () {}); }
+    };
+  }
   function log() { try { console.log.apply(console, ['[yawmi-native]'].concat([].slice.call(arguments))); } catch (e) {} }
 
   /* 'YYYY-MM-DD' + 'HH:MM' in device-local time */

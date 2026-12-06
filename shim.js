@@ -20,6 +20,11 @@ var fb, auth, fs, ready=new Promise(function(ok){
     fb=firebase; fb.initializeApp(C.firebase); auth=fb.auth(); fs=fb.firestore();
     try{fs.settings({experimentalForceLongPolling:true,merge:true})}catch(e){try{console.warn('settings: '+((e&&e.message)||e))}catch(x){}}
     sd('auth: wait');
+    /* keep the session on this device: LOCAL persistence survives app restarts, so the
+       login screen only appears the first time (or after a real sign-out) */
+    var PERSIST=(fb.auth&&fb.auth.Auth&&fb.auth.Auth.Persistence)?fb.auth.Auth.Persistence.LOCAL:'local';
+    var pers=auth.setPersistence?auth.setPersistence(PERSIST):Promise.resolve();
+    pers.catch(function(e){sd('persist: '+((e&&e.code)||e),1)}).then(function(){
     auth.onAuthStateChanged(function(u){
       var l=document.getElementById('lg');
       if(u){
@@ -33,21 +38,41 @@ var fb, auth, fs, ready=new Promise(function(ok){
       l.style.cssText='position:fixed;inset:0;z-index:99;background:#0b1020;display:grid;place-items:center;direction:rtl;font-family:inherit';
       var I='width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #26304d;background:#0f1730;color:#fff;font:inherit;font-size:16px;direction:ltr;text-align:left',
           B='padding:14px;border-radius:12px;border:0;font:inherit;font-size:16px;';
-      l.innerHTML='<div style="width:min(86vw,340px);display:grid;gap:10px"><div style="font-size:26px;color:#fff;margin-bottom:6px">يومي</div>'
-        +'<input id="lgE" type="email" autocomplete="username" placeholder="البريد الإلكتروني" style="'+I+'">'
-        +'<input id="lgP" type="password" autocomplete="current-password" placeholder="كلمة السر" style="'+I+'">'
+      var lastE=''; try{ lastE=localStorage.getItem('yawmi.lastEmail')||'' }catch(e){}
+      function ea(v){return String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+      l.innerHTML='<div style="width:min(86vw,340px)"><div style="font-size:26px;color:#fff;margin-bottom:10px">يومي</div>'
+        +'<form id="lgF" action="#" method="post" autocomplete="on" novalidate style="display:grid;gap:10px;margin:0">'
+        +'<input id="lgE" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="البريد الإلكتروني" value="'+ea(lastE)+'" style="'+I+'">'
+        +'<input id="lgP" name="password" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="كلمة السر" style="'+I+'">'
         +'<div id="lgM" style="min-height:18px;color:#ff7b8a;font-size:13px"></div>'
-        +'<button id="lgI" style="'+B+'background:#4fcdb5;color:#06201b">دخول</button>'
-        +'<button id="lgN" style="'+B+'background:#16213d;color:#cfd6e6">إنشاء حساب جديد</button></div>';
+        +'<button id="lgI" type="submit" style="'+B+'background:#4fcdb5;color:#06201b">دخول</button>'
+        +'<button id="lgN" type="button" style="'+B+'background:#16213d;color:#cfd6e6">إنشاء حساب جديد</button>'
+        +'</form></div>';
       document.body.appendChild(l);
+      /* the phone remembers the password encrypted with a key that never leaves the device */
+      function prefill(){
+        try{
+          if(!(window.YawmiSecure&&window.YawmiSecure.get)) return;
+          window.YawmiSecure.get().then(function(v){
+            var e=document.getElementById('lgP');
+            if(v&&e&&!e.value){ e.value=v }
+          });
+        }catch(e){}
+      }
+      setTimeout(prefill,400);
       var M={'auth/invalid-credential':'البريد أو كلمة السر غلط','auth/wrong-password':'كلمة السر غلط','auth/user-not-found':'الحساب مش موجود','auth/invalid-email':'البريد غير صحيح','auth/email-already-in-use':'الحساب موجود، اضغط دخول','auth/weak-password':'كلمة السر لازم 6 حروف أو أكتر','auth/missing-password':'اكتب كلمة السر','auth/operation-not-allowed':'تسجيل الدخول بالبريد مش مفعّل في Firebase','auth/network-request-failed':'مفيش اتصال بالنت'};
       function go(create){
         var m=document.getElementById('lgM'), e=document.getElementById('lgE').value.trim(), p=document.getElementById('lgP').value;
         m.textContent='...';
-        (create?auth.createUserWithEmailAndPassword(e,p):auth.signInWithEmailAndPassword(e,p)).catch(function(x){m.textContent=M[x.code]||x.code||x.message; sd('login: '+(x.code||x.message),1)});
+        (create?auth.createUserWithEmailAndPassword(e,p):auth.signInWithEmailAndPassword(e,p)).then(function(){
+          try{ localStorage.setItem('yawmi.lastEmail',e) }catch(x){}
+          try{ if(window.YawmiSecure&&window.YawmiSecure.set) window.YawmiSecure.set(p) }catch(x){}
+        }).catch(function(x){m.textContent=M[x.code]||x.code||x.message; sd('login: '+(x.code||x.message),1)});
       }
-      document.getElementById('lgI').onclick=function(){go(false)};
+      var lf=document.getElementById('lgF');
+      if(lf) lf.addEventListener('submit',function(ev){ev.preventDefault(); go(false)});
       document.getElementById('lgN').onclick=function(){go(true)};
+    });
     });
   }catch(e){ sd('init: '+e.message,1) }
 });
