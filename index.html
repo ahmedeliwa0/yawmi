@@ -580,7 +580,7 @@ label.btn{display:inline-block; cursor:pointer}
 </div>
 
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=4"></script><script src="shim.js?v=4"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=5"></script>
 <script>
 (function(){
 'use strict';
@@ -751,15 +751,12 @@ function syncRem(){
     var w=window.YAWMI&&YAWMI.worker; if(!w||/PASTE/.test(w)) return;
     var sig=JSON.stringify(items);
     if(sig===localStorage.getItem('yawmi_rsig')) return;
-    var nk=localStorage.getItem('yawmi_nk');
-    if(!nk){
-      if(!items.length||syncRem.asked) return; syncRem.asked=1;
-      nk=(prompt('اكتب مفتاح الإشعارات (ADMIN_KEY بتاع الـ Worker) - مرة واحدة بس')||'').trim(); if(!nk) return;
-      localStorage.setItem('yawmi_nk',nk);
-    }
-    fetch(w+'/sync?key='+encodeURIComponent(nk),{method:'POST',body:JSON.stringify({items:items})}).then(function(r){
-      if(r.status===403){localStorage.removeItem('yawmi_nk'); syncRem.asked=0; toast('مفتاح الإشعارات غلط'); return}
-      if(r.ok) localStorage.setItem('yawmi_rsig',sig);
+    var cu=null; try{ cu=firebase.auth().currentUser }catch(e){}
+    if(!cu) return;
+    cu.getIdToken().then(function(tk){
+      return fetch(w+'/sync',{method:'POST',headers:{Authorization:'Bearer '+tk},body:JSON.stringify({items:items})}).then(function(r){
+        if(r.ok) localStorage.setItem('yawmi_rsig',sig);
+      });
     }).catch(function(){});
   },1500);
 }

@@ -55,7 +55,7 @@ function u8(b){var s=atob((b+'='.repeat((4-b.length%4)%4)).replace(/-/g,'+').rep
 window.yawmiPush=function(){
   Notification.requestPermission().then(function(p){if(p!=='granted') throw 0; return navigator.serviceWorker.ready})
   .then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(C.vapid)})})})
-  .then(function(s){return fetch(C.worker+'/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(s)})})
+  .then(function(s){return Promise.resolve().then(function(){try{return firebase.auth().currentUser.getIdToken()}catch(e){return null}}).then(function(tk){var hd={'content-type':'application/json'}; if(tk) hd.Authorization='Bearer '+tk; return fetch(C.worker+'/subscribe',{method:'POST',headers:hd,body:JSON.stringify(s)})})})
   .then(function(){alert('تم تفعيل الإشعارات')}).catch(function(){alert('تعذّر تفعيل الإشعارات')});
 };
 if('serviceWorker' in navigator){
