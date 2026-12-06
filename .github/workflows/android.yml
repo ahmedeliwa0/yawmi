@@ -30,6 +30,9 @@ jobs:
   apk:
     name: assembleDebug
     runs-on: ubuntu-latest
+    env:
+      # keep the Android user home (and the debug keystore it holds) somewhere writable
+      ANDROID_USER_HOME: ${{ runner.temp }}/android-user-home
     steps:
       - uses: actions/checkout@v4
 
@@ -47,9 +50,10 @@ jobs:
       # platform and build-tools this project needs are installed and licensed.
       - name: Install Android platform + build tools
         run: |
+          mkdir -p "$ANDROID_USER_HOME"
           SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")"
-          yes | sudo -E "$SDKM" --licenses > /dev/null || true
-          sudo -E "$SDKM" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install npm packages
         run: npm ci
