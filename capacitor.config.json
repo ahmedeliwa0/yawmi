@@ -1,0 +1,18 @@
+{
+  "appId": "com.ahmedeliwa.yawmi",
+  "appName": "يومي",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_yawmi",
+      "iconColor": "#4fcdb5"
+    }
+  }
+}

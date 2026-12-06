@@ -1,0 +1,19 @@
+{
+  "name": "yawmi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "يومي — Android shell (Capacitor) around the existing PWA in this repo",
+  "scripts": {
+    "web:sync": "node scripts/sync-web.mjs",
+    "android:sync": "npm run web:sync && npx cap sync android",
+    "android:build": "npm run android:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/local-notifications": "7.0.7"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11"
+  }
+}
