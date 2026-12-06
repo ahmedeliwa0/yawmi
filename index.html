@@ -536,6 +536,11 @@ label.btn{display:inline-block; cursor:pointer}
   .tabs button:active,.btn:active,.chip:active,.icon-btn:active,.rd-nb:active,button.x:active{transform:none}
 }
 
+/* wird / adhkar reminder time picker (native input, RTL, dark-card friendly) */
+.prl input.wrt{flex:none; width:106px; min-width:0; height:36px; min-height:0; padding:2px 6px; font-size:13px; border:1px solid var(--line); border-radius:9px; background:var(--sunk); color:var(--ink2); text-align:center; font-variant-numeric:tabular-nums}
+.prl input.wrt.has{border-color:color-mix(in srgb,var(--pc) 55%,var(--line)); background:color-mix(in srgb,var(--pc) 12%,var(--surface)); color:var(--ink)}
+.prl input.wrt:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+
 </style>
 
 <div class="wrap" id="app" dir="rtl" lang="ar">
@@ -694,6 +699,11 @@ function showStatus(){
 }
 /* ---------- task reminders -> worker (and native local notifications) ---------- */
 var remT=null;
+/* --- reminder time helpers: fractional prayer hour -> "HH:MM", and "has this time already passed today" --- */
+function hhmm(h){h=fxm(h+0.5/60,24); var H=Math.floor(h); return p2(H)+':'+p2(Math.floor((h-H)*60))}
+function remPad(t){var a=String(t).split(':'); return p2(+a[0])+':'+p2(+a[1])}
+function remMins(t){var a=String(t).split(':'); return (+a[0])*60+(+a[1])}
+function remPassed(t){var n=new Date(); return (n.getHours()*60+n.getMinutes())-remMins(t)>3}
 function remItems(){
   var out=[], today=todayKey();
   Object.keys(days).forEach(function(k){
@@ -710,6 +720,28 @@ function remItems(){
       out.push({id:'c'+k2,date:k2,time:c.r,title:'🏕️ '+(c.n||'المعسكر'),body:'يوم '+n+' من '+c.d+(c.t?' · '+c.t:'')});
     }
   }
+  /* --- prayer reminders: today + the next 2 days, one per prayer not marked done --- */
+  for(var pi=0;pi<3;pi++){
+    var pk=addDays(today,pi), PT=ptimes(pk), pd=getDay(pk);
+    PR.forEach(function(p){
+      if(pd.pray&&pd.pray[p[0]]) return;
+      var tm=hhmm(PT[p[0]]);
+      if(pi===0&&remPassed(tm)) return;
+      out.push({id:'p-'+pk+'-'+p[0],date:pk,time:tm,title:'🕌 '+p[1],body:'وقت صلاة '+p[1]+' · مطاي'});
+    });
+  }
+  /* --- wird / adhkar reminders: one time per item, saved in goals.wr --- */
+  var WRt=(goals.wr&&typeof goals.wr==='object')?goals.wr:{};
+  WRD.forEach(function(w){
+    var raw=WRt[w[0]]; if(!raw||!/^\d{1,2}:\d{2}$/.test(raw)) return;
+    var tm=remPad(raw);
+    for(var wi=0;wi<3;wi++){
+      var wk=addDays(today,wi), wd=getDay(wk);
+      if(wd.wd&&wd.wd[w[0]]) continue;
+      if(wi===0&&remPassed(tm)) continue;
+      out.push({id:'w-'+w[0]+'-'+wk,date:wk,time:tm,title:'📖 '+w[1],body:'تذكير الورد والأذكار'});
+    }
+  });
   return out;
 }
 function syncRem(){
@@ -1463,9 +1495,16 @@ function nextP(k,T){
   return '<div id="nxP" class="muted num" style="font-size:13px;margin:6px 0 10px">الجاية: '+nm+' '+pf(t)+' · بعد '+x+' · توقيت مطاي</div>';
 }
 function wirdCard(k,d){
-  var n=wdN(d);
-  return '<div class="card"><h2>الورد والأذكار <small class="num">'+n+' من '+WRD.length+'</small></h2><div class="track" style="margin-bottom:4px"><span style="width:'+(n/WRD.length*100)+'%;background:var(--pc)"></span></div><ul class="list prl">'+WRD.map(function(w){var on=!!(d.wd&&d.wd[w[0]]);
-    return '<li><button class="check" role="checkbox" aria-checked="'+on+'" data-act="togglewd" data-arg="'+w[0]+'" aria-label="'+w[1]+'">'+(on?'✓':'')+'</button><span class="tx"'+(on?' style="color:var(--ink)"':' style="color:var(--ink2)"')+'>'+w[1]+'</span><span class="meta">'+(on?'تم':'')+'</span></li>'}).join('')+'</ul></div>';
+  var n=wdN(d), WRv=(goals.wr&&typeof goals.wr==='object')?goals.wr:{}, anyT=false;
+  var rows=WRD.map(function(w){
+    var on=!!(d.wd&&d.wd[w[0]]), tv=WRv[w[0]]||''; if(tv) anyT=true;
+    return '<li><button class="check" role="checkbox" aria-checked="'+on+'" data-act="togglewd" data-arg="'+w[0]+'" aria-label="'+w[1]+'">'+(on?'✓':'')+'</button>'+
+      '<span class="tx"'+(on?' style="color:var(--ink)"':' style="color:var(--ink2)"')+'>'+w[1]+'</span>'+
+      '<input type="time" class="wrt'+(tv?' has':'')+'" id="wrt-'+w[0]+'" data-wr="'+w[0]+'" value="'+esc(tv)+'" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير '+w[1]+'">'+
+      '<span class="meta">'+(on?'تم':'')+'</span></li>';
+  }).join('');
+  return '<div class="card"><h2>الورد والأذكار <small class="num">'+n+' من '+WRD.length+'</small></h2><div class="track" style="margin-bottom:4px"><span style="width:'+(n/WRD.length*100)+'%;background:var(--pc)"></span></div><ul class="list prl">'+rows+'</ul>'+
+    (anyT?'':'<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>')+'</div>';
 }
 function dsc(k){var d=days[k]; if(!d) return 0; var a=[prayN(d)/5,wdN(d)/WRD.length], hb=habsActive(k); if(hb.length) a.push(hb.filter(function(x){return d.hb&&d.hb[x.id]}).length/hb.length); return a.reduce(function(s,x){return s+x},0)/a.length}
 function heatReview(){
@@ -2398,6 +2437,15 @@ document.addEventListener('change',function(e){
 function growMom(){var t=document.getElementById('momTx'); if(!t) return; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,260)+'px'}
 document.addEventListener('input',function(e){var t=e.target; if(!t) return; if(t.id==='wrW') ui.wrW=t.value; else if(t.id==='wrN') ui.wrN=t.value; if(t.id==='momTx') growMom(); else if(t.id==='tkTx'||t.id==='ntTx'){t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,160)+'px'}});
 document.addEventListener('change',function(e){var t=e.target; if(t&&t.id==='cmRt'&&goals.camp){goals.camp.r=t.value||null; commit('goals')}});
+/* wird / adhkar reminder time: save into goals.wr, sync settings, then re-sync the worker reminder list */
+document.addEventListener('change',function(e){
+  var t=e.target; if(!t||!t.getAttribute||t.getAttribute('data-wr')===null) return;
+  var key=t.getAttribute('data-wr'), v=String(t.value||'').trim();
+  if(!goals.wr||typeof goals.wr!=='object') goals.wr={};
+  if(/^\d{1,2}:\d{2}$/.test(v)) goals.wr[key]=remPad(v); else delete goals.wr[key];
+  goals.u=Date.now(); saveLocal(); queue('goals'); syncRem();
+  if(t.classList) t.classList.toggle('has',!!goals.wr[key]);
+});
 var goalTimer=null;
 document.addEventListener('input',function(e){
   var g=e.target.getAttribute&&e.target.getAttribute('data-goal'); if(!g) return;
