@@ -43,11 +43,13 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install platform + build tools
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      # The ubuntu runner image already ships the Android SDK; just make sure the
+      # platform and build-tools this project needs are installed and licensed.
+      - name: Install Android platform + build tools
+        run: |
+          SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")"
+          yes | sudo -E "$SDKM" --licenses > /dev/null || true
+          sudo -E "$SDKM" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install npm packages
         run: npm ci
