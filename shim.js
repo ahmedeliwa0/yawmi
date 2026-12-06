@@ -62,7 +62,7 @@ function b64buf(buf){var b=new Uint8Array(buf||new ArrayBuffer(0)),t='';for(var 
       return r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(C.vapid)})
     });
   })})
-  .then(function(s){return Promise.resolve().then(function(){try{return firebase.auth().currentUser.getIdToken()}catch(e){return null}}).then(function(tk){var hd={'content-type':'application/json'}; if(tk) hd.Authorization='Bearer '+tk; return fetch(C.worker+'/subscribe',{method:'POST',headers:hd,body:JSON.stringify(s)})})})
+  .then(function(s){return Promise.resolve().then(function(){try{return firebase.auth().currentUser.getIdToken()}catch(e){return null}}).then(function(tk){var hd={'content-type':'application/json'}; if(tk) hd.Authorization='Bearer '+tk; return fetch(C.worker+'/subscribe',{method:'POST',headers:hd,body:JSON.stringify(s)}).then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res })})})
   .then(function(){alert('تم تفعيل الإشعارات')}).catch(function(e){alert('تعذّر تفعيل الإشعارات: '+((e&&(e.message||e.name))||e))});
 };
 if('serviceWorker' in navigator){
