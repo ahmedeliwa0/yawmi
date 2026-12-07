@@ -10,10 +10,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 : "${ANDROID_HOME:?ANDROID_HOME is not set}"
-# default to the keystore in this repo (see keys/README.md); CI can override with secrets
-YAWMI_KEYSTORE="${YAWMI_KEYSTORE:-keys/yawmi-release.jks}"
-YAWMI_KEYSTORE_PASS="${YAWMI_KEYSTORE_PASS:-yawmi2026}"
-YAWMI_KEY_ALIAS="${YAWMI_KEY_ALIAS:-yawmi}"
+# The keystore is not in this repo any more. Fail loudly instead of falling back
+# to a committed key: a build signed with anything but the real key is unusable.
+: "${YAWMI_KEYSTORE:?YAWMI_KEYSTORE is not set (decode the YAWMI_KEYSTORE_B64 secret to a file and pass its path)}"
+: "${YAWMI_KEYSTORE_PASS:?YAWMI_KEYSTORE_PASS is not set}"
+: "${YAWMI_KEY_ALIAS:?YAWMI_KEY_ALIAS is not set}"
+[ -f "$YAWMI_KEYSTORE" ] || { echo "keystore not found at $YAWMI_KEYSTORE" >&2; exit 1; }
 BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
 OUT="dist"
 mkdir -p "$OUT"

@@ -336,8 +336,30 @@
     b.onclick = function () { menu.hidden = true; askBattery(); };
     menu.appendChild(b);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addMenuEntry);
-  else addMenuEntry();
+
+  /* which build is on the phone: asked from the shell, so it always matches the APK */
+  function addVersionLine() {
+    var menu = document.getElementById('menuP');
+    if (!menu || menu.querySelector('[data-yawmi-version]')) return;
+    var d = document.createElement('div');
+    d.className = 'verline';
+    d.setAttribute('data-yawmi-version', '1');
+    d.textContent = 'الإصدار';
+    menu.appendChild(d);
+    if (!SHELL || !SHELL.appInfo) return;
+    SHELL.appInfo().then(function (r) {
+      if (!r || !r.versionName) return;
+      d.textContent = '';
+      d.appendChild(document.createTextNode('الإصدار '));
+      var b = document.createElement('b');
+      b.textContent = r.versionName + ' (' + r.versionCode + ')';
+      d.appendChild(b);
+    }).catch(function () {});
+  }
+
+  function initMenu() { addMenuEntry(); addVersionLine(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMenu);
+  else initMenu();
 
   /* keep the schedule fresh: on open, on return to the app, and when data changes */
   document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });

@@ -2,6 +2,8 @@ package com.ahmedeliwa.yawmi;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
@@ -58,6 +60,26 @@ public class YawmiShellPlugin extends Plugin {
             } catch (Exception ignored) {
                 call.reject("could not open battery settings");
             }
+        }
+    }
+
+    /**
+     * The installed build, read from the package itself (not from the web layer), so the number
+     * shown in the menu is always the APK that is actually on the phone.
+     */
+    @PluginMethod
+    public void appInfo(PluginCall call) {
+        try {
+            Context context = getContext();
+            PackageManager pm = context.getPackageManager();
+            PackageInfo info = pm.getPackageInfo(context.getPackageName(), 0);
+            JSObject out = new JSObject();
+            out.put("versionName", info.versionName == null ? "" : info.versionName);
+            out.put("versionCode", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? info.getLongVersionCode() : (long) info.versionCode);
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("could not read the app version");
         }
     }
 
