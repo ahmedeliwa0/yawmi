@@ -125,7 +125,13 @@ window.yawmiPush=function(){
   .then(function(){alert('تم تفعيل الإشعارات')})
   .catch(function(e){
     var msg=(e&&(e.message||e.name))||String(e);
-    try{ fetch(C.worker+'/subfail',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({m:msg})}) }catch(x){}
+    /* /subfail is closed to anonymous callers: send the user's ID token when we have one */
+    try{
+      var uu=null; try{ uu=firebase.auth().currentUser }catch(y){ uu=null }
+      if(uu&&uu.getIdToken) uu.getIdToken().then(function(tk){
+        fetch(C.worker+'/subfail',{method:'POST',headers:{'content-type':'application/json','Authorization':'Bearer '+tk},body:JSON.stringify({m:msg})}).catch(function(){});
+      }).catch(function(){});
+    }catch(x){}
     alert('تعذّر تفعيل الإشعارات: '+msg);
   });
 };
