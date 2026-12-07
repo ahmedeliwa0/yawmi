@@ -582,6 +582,7 @@ label.btn{display:inline-block; cursor:pointer}
       <div class="logo-row">
         <h1>يومي</h1>
         <button class="homeb" data-act="tab" data-arg="day" aria-label="الرئيسية" title="الرئيسية"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
+        <button class="homeb" data-act="tab" data-arg="cal" aria-label="التقويم" title="التقويم"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg></button>
       </div>
       <div class="mwrap">
         <button class="mbtn" id="menuB" data-act="menu" aria-label="القائمة" aria-expanded="false"><span><i></i><i></i><i></i></span></button>
@@ -602,20 +603,20 @@ label.btn{display:inline-block; cursor:pointer}
           <button data-act="gomoments">لحظات مثيرة</button>
           <button data-act="gofun">الرحلات</button>
           <button data-act="tab" data-arg="cal">التقويم</button>
+          <button data-act="tab" data-arg="month">الشهر</button>
           <button class="themeb" data-act="theme"><span>المظهر</span><b id="themeL"></b></button>
         </div>
       </div>
     </div>
     <nav class="tabs" role="tablist" aria-label="الأقسام"><span class="pill" id="pill"></span>
       <button role="tab" data-act="tab" data-arg="day">اليوم</button>
-      <button role="tab" data-act="tab" data-arg="month">الشهر</button>
     </nav>
   </header>
   <main id="view"></main>
 </div>
 
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=12"></script><script src="native.js?v=2"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=12"></script><script src="native.js?v=3"></script>
 <script>
 (function(){
 'use strict';
@@ -1577,15 +1578,15 @@ function dayView(){
   if(ui.page==='tasks') return tasksPage;
   if(ui.page==='notes') return notesPage;
   var pTasks=h, pFun=funCard(k,d), pg=ui.dsub||'pray', own=(ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun'); if(own) pg=ui.tab;
-  var PG=[['pray','الصلاة','--pc-pray'],['tasks','المهام والملاحظات','--task'],['habits',cgIn(k)?'العادات والأهداف':'العادات','--camp'],['rv','مراجعة اليوم','--camp']];
+  var PG=[['pray','الصلاة','--pc-pray'],['tasks','المهام والملاحظات','--task'],['habits',cgIn(k)?'العادات والأهداف':'العادات','--camp'],['rv','مراجعة اليوم','--camp'],['wr','مراجعة الأسبوع','--camp']];
   var HID={fun:['الرحلات','--fun'],carry:['متراكمة','--task'],moments:['لحظات مثيرة','--log'],spend:['المصروفات','--spend']};
   if(pg==='cgoals') pg='habits'; if(pg==='quick') pg='pray';
   if(HID[pg]) PG.push([pg,HID[pg][0],HID[pg][1]]);
   var bar='<div class="subtabs" role="tablist" aria-label="أقسام اليوم">'+PG.map(function(x){return '<button role="tab" style="--c:var('+x[2]+')" data-act="dsub" data-arg="'+x[0]+'" aria-selected="'+(pg===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
-  var body=pg==='habits'?habitsPage(k,d):pg==='rv'?rvPage(k,d):pg==='tasks'?pSum+carryLink()+pTasks:pg==='carry'?carryPage():pg==='cgoals'?cgPage(k,d):pg==='fun'?pFun:pg==='moments'?momPage(k):pg==='spend'?spendPage(k,d):prayPage(k,d);
-  var pcol=(pg==='habits'||pg==='rv')?'--camp':(pg==='tasks'||pg==='carry')?'--task':pg==='cgoals'?'--camp':pg==='fun'?'--fun':pg==='moments'?'--log':pg==='spend'?'--spend':'--pc-pray';
+  var body=pg==='wr'?weekPage(k):pg==='habits'?habitsPage(k,d):pg==='rv'?rvPage(k,d):pg==='tasks'?pSum+carryLink()+pTasks:pg==='carry'?carryPage():pg==='cgoals'?cgPage(k,d):pg==='fun'?pFun:pg==='moments'?momPage(k):pg==='spend'?spendPage(k,d):prayPage(k,d);
+  var pcol=(pg==='habits'||pg==='rv'||pg==='wr')?'--camp':(pg==='tasks'||pg==='carry')?'--task':pg==='cgoals'?'--camp':pg==='fun'?'--fun':pg==='moments'?'--log':pg==='spend'?'--spend':'--pc-pray';
   if(own) return hNav+'<div class="pgh"><b style="color:var('+pcol+')">'+HID[pg][0]+'</b></div><div class="pg" style="--pc:var('+pcol+')">'+body+'</div>';
-  return hNav+weekCard(k,pg)+bar+'<div class="pg" style="--pc:var('+pcol+')">'+body+'</div>';
+  return hNav+bar+'<div class="pg" style="--pc:var('+pcol+')">'+body+'</div>';
 }
 var SPC=[['transport','مواصلات'],['tea','شاي'],['gum','لبان'],['tissue','مناديل'],['water','مياه'],['other','أخرى']];
 function spName(c){var n='أخرى'; SPC.forEach(function(x){if(x[0]===c) n=x[1]}); return n}
@@ -2105,8 +2106,12 @@ function goalTime(x){if(!x.dl) return null; var tk=todayKey(), s0=x.s||tk, tot=M
 function goalStat(x){var t=goalTime(x); if(!t||glowC(x)) return ''; var p=goalPct(x); if(t.left<0) return 'عدّى الميعاد بـ '+(-t.left)+' يوم'; return 'فاضل '+t.left+' يوم'+(p<t.pct-15?' · متأخر عن الخطة':' · ماشي كويس')}
 function hzTag(x){return x.hz==='m'?'<span class="gtag">هدف الشهر</span>':x.hz==='y'?'<span class="gtag">هدف السنة</span>':''}
 function wkRev(w){return (goals.wr&&goals.wr[w])||null}
-function weekCard(k,pg){
-  if(k!==todayKey()||ui.page||pg!=='pray') return '';
+function weekPage(k){
+  if(k!==todayKey()) return '<div class="card"><h2>مراجعة الأسبوع</h2><div class="empty">مراجعة الأسبوع بتتلخّص في يوم النهارده. ارجع للنهارده تشوفها.</div><div style="margin-top:10px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div></div>';
+  return weekCard(k);
+}
+function weekCard(k){
+  if(ui.page) return '';
   var tk=todayKey(), ws=weekStart(tk), keys=[], i;
   for(i=0;i<7;i++) keys.push(addDays(ws,i));
   var el=keys.filter(function(x){return x<=tk}), pws=addDays(ws,-7), pel=[];
@@ -2342,7 +2347,7 @@ function movePill(){
   var ap=document.getElementById('app'); if(ap) ap.classList.toggle('sub',!!ui.page); if(ap) ap.classList.toggle('sec',ui.tab==='review'||ui.tab==='goals'||ui.tab==='where'||ui.tab==='camp'||ui.tab==='conn'||ui.tab==='sync'||ui.tab==='habsx'||ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun'||ui.tab==='cal');
   var b=document.querySelector('.tabs button[aria-selected="true"]'), p=document.getElementById('pill');
   if(p) p.style.opacity=b?1:0;
-  Array.prototype.forEach.call(document.querySelectorAll('#menuP button'),function(x){x.setAttribute('aria-current',String(x.getAttribute('data-arg')===(ui.tab==='month'?'day':ui.tab)||x.getAttribute('data-act')==='go'+ui.tab))});
+  Array.prototype.forEach.call(document.querySelectorAll('#menuP button'),function(x){x.setAttribute('aria-current',String(x.getAttribute('data-arg')===ui.tab||x.getAttribute('data-act')==='go'+ui.tab))});
   if(!b||!p) return;
   if(!pillInit){p.style.transition='none'; p.style.left=b.offsetLeft+'px'; p.style.width=b.offsetWidth+'px'; void p.offsetWidth; p.style.transition=''; pillInit=true}
   else{p.style.left=b.offsetLeft+'px'; p.style.width=b.offsetWidth+'px'}
@@ -2350,6 +2355,7 @@ function movePill(){
 window.addEventListener('resize',function(){var p=document.getElementById('pill'); if(p){p.style.transition='none'; pillInit=false; movePill(); void p.offsetWidth; p.style.transition=''}});
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){var p=document.getElementById('pill'); if(p){p.style.transition='none'; pillInit=false; movePill(); void p.offsetWidth; p.style.transition=''}});
 function render(){
+  navTrack();
   view.classList.remove('swap');
   var keep=[];
   Array.prototype.forEach.call(view.querySelectorAll('input[id],textarea[id],select[id]'),function(el){
@@ -2373,13 +2379,17 @@ function render(){
   try{initScrollers()}catch(e){}
 }
 var viewAnim=null;
-function fadeIn(ms){
+function fadeIn(ms,dir){
   if(!view.animate||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)) return;
   if(viewAnim) viewAnim.cancel();
-  viewAnim=view.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:ms,easing:'ease'});
+  var rtl=true; try{rtl=getComputedStyle(document.body).direction==='rtl'}catch(e){}
+  /* RTL: a page coming forward slides in from the left; going back it comes from the right */
+  var s=(dir<0?-1:1)*(rtl?-1:1)*18;
+  viewAnim=view.animate([{opacity:0,transform:'translateX('+s+'px)'},{opacity:1,transform:'none'}],{duration:ms,easing:'cubic-bezier(.2,.7,.2,1)'});
 }
-function swap(){fadeIn(280)}
-function swapLite(){fadeIn(220)}
+function swap(){fadeIn(260,1)}
+function swapBack(){fadeIn(220,-1)}
+function swapLite(){fadeIn(200,1)}
 var softT=null;
 function soft(){
   view.classList.add('soft'); clearTimeout(softT);
@@ -2390,6 +2400,42 @@ function setTab(t){
   var mp=document.getElementById('menuP'); if(mp){mp.hidden=true; document.getElementById('menuB').setAttribute('aria-expanded','false')}
   render(); window.scrollTo(0,0); swap();
 }
+
+/* ---------- in-app back stack ----------
+   Android's back gesture must walk back through the app, not leave it. Every distinct
+   (tab, page, sub-tab, day) state is recorded as render() runs, so no action has to
+   remember to register itself. window.yawmiBack() is what the shell calls. */
+var navHist=[], navCur=null, navCurSig='';
+function navSnap(){return {t:ui.tab,p:ui.page||null,s:ui.dsub||null,k:ui.dayKey}}
+function navSig(o){return [o.t,o.p||'',o.s||'',o.k||''].join('|')}
+function navTrack(){
+  var cur=navSnap(), sig=navSig(cur);
+  if(navCur===null){navCur=cur; navCurSig=sig; return}
+  if(sig!==navCurSig){navHist.push(navCur); if(navHist.length>60) navHist.shift(); navCur=cur; navCurSig=sig}
+}
+function closeMenu(){
+  var mp=document.getElementById('menuP');
+  if(!mp||mp.hidden) return false;
+  mp.hidden=true; var mb=document.getElementById('menuB'); if(mb) mb.setAttribute('aria-expanded','false');
+  return true;
+}
+/* true = the app used the back press; false = nothing left to close, Android may leave the app */
+window.yawmiBack=function(){
+  try{
+    if(closeMenu()) return true;
+    if(ui.tkMenu){ui.tkMenu=null; render(); return true}
+    if(ui.eMom){ui.eMom=false; ui.momBig=null; render(); return true}
+    if(ui.wrOpen){ui.wrOpen=false; ui.wrW=ui.wrN=undefined; render(); return true}
+    if(navHist.length){
+      var prev=navHist.pop();
+      ui.tab=prev.t; ui.page=prev.p; ui.dsub=prev.s; ui.dayKey=prev.k;
+      navCur=prev; navCurSig=navSig(prev);
+      try{ if(location.hash!=='#'+prev.t) history.replaceState(null,'','#'+prev.t) }catch(e){}
+      render(); window.scrollTo(0,0); swapBack(); return true;
+    }
+  }catch(e){}
+  return false;
+};
 
 /* ---------- actions ---------- */
 function val(id){var el=document.getElementById(id); return el?el.value:''}
