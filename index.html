@@ -620,6 +620,9 @@ var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يو
 var WD=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];       // week starts Saturday
 var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة'];
 var LS='yawmi.v1';
+/* The web build's own version, one place to change. The Android app ignores this and reads
+   the installed package instead, so the number always matches the APK. */
+var APP_VER={name:'0.1.6'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -2424,7 +2427,21 @@ function navSig(o){return [o.t,o.p||'',o.s||'',o.k||''].join('|')}
 function navTrack(){
   var cur=navSnap(), sig=navSig(cur);
   if(navCur===null){navCur=cur; navCurSig=sig; return}
-  if(sig!==navCurSig){navHist.push(navCur); if(navHist.length>60) navHist.shift(); navCur=cur; navCurSig=sig}
+  if(sig!==navCurSig){
+    navHist.push(navCur); if(navHist.length>60) navHist.shift(); navCur=cur; navCurSig=sig;
+    /* in a browser this is what makes the back button walk the app instead of leaving the site */
+    try{ history.pushState({y:navHist.length},'','#'+cur.t) }catch(e){}
+  }
+}
+/* step back one recorded state; true when there was something to go back to */
+function navRestore(){
+  if(!navHist.length) return false;
+  var prev=navHist.pop();
+  ui.tab=prev.t; ui.page=prev.p; ui.dsub=prev.s; ui.dayKey=prev.k;
+  navCur=prev; navCurSig=navSig(prev);
+  try{ if(location.hash!=='#'+prev.t) history.replaceState(null,'','#'+prev.t) }catch(e){}
+  render(); window.scrollTo(0,0); swapBack();
+  return true;
 }
 function closeMenu(){
   var mp=document.getElementById('menuP');
@@ -2439,16 +2456,12 @@ window.yawmiBack=function(){
     if(ui.tkMenu){ui.tkMenu=null; render(); return true}
     if(ui.eMom){ui.eMom=false; ui.momBig=null; render(); return true}
     if(ui.wrOpen){ui.wrOpen=false; ui.wrW=ui.wrN=undefined; render(); return true}
-    if(navHist.length){
-      var prev=navHist.pop();
-      ui.tab=prev.t; ui.page=prev.p; ui.dsub=prev.s; ui.dayKey=prev.k;
-      navCur=prev; navCurSig=navSig(prev);
-      try{ if(location.hash!=='#'+prev.t) history.replaceState(null,'','#'+prev.t) }catch(e){}
-      render(); window.scrollTo(0,0); swapBack(); return true;
-    }
+    return navRestore();
   }catch(e){}
   return false;
 };
+/* browser back (and the phone's back gesture on the web) walks the same stack */
+window.addEventListener('popstate',function(){ if(navHist.length) navRestore() });
 
 /* ---------- actions ---------- */
 function val(id){var el=document.getElementById(id); return el?el.value:''}
@@ -2909,6 +2922,14 @@ function rideCheck(km,mins){
 }
 (function(){var t=document.querySelector('.top'); if(!t) return; function f(){document.documentElement.style.setProperty('--topH',t.offsetHeight+'px')} f(); if(window.ResizeObserver) new ResizeObserver(f).observe(t); window.addEventListener('resize',f)})();
 function themeLbl(){var e=document.getElementById('themeL'); if(!e||!window.__yawmiTheme) return; var m=window.__yawmiTheme(); e.textContent=m==='light'?'فاتح':m==='dark'?'غامق':'تلقائي'}
+/* the drawer's version line on the web; inside the app native.js fills it from the installed APK */
+function addVerLine(){
+  var menu=document.getElementById('menuP'); if(!menu) return;
+  var d=menu.querySelector('[data-yawmi-version]');
+  if(!d){ d=document.createElement('div'); d.className='verline'; d.setAttribute('data-yawmi-version','1'); menu.appendChild(d) }
+  if(d.getAttribute('data-native')==='1'||d.textContent) return;
+  d.textContent='الإصدار '+APP_VER.name;
+}
 /* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
 window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals}};
 /* ---------- boot ---------- */
@@ -2916,7 +2937,7 @@ window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,t
   var n=new Date();
   document.getElementById('todayLabel').textContent=WD[wIdx(key(n))]+' '+n.getDate()+' '+MONTHS[n.getMonth()];
   var h=location.hash.slice(1); if(['day','month','review','goals'].indexOf(h)>=0) ui.tab=h;
-  themeLbl(); loadLocal(); loadOutbox(); render(); setStatus('wait','جاري الاتصال'); initStore(); migrateImgs(); setTimeout(backfill,4000);
+  themeLbl(); loadLocal(); loadOutbox(); render(); addVerLine(); setStatus('wait','جاري الاتصال'); initStore(); migrateImgs(); setTimeout(backfill,4000);
   try{ if(st.rideStart&&!st.rideEnd){ tripLoad(); tripWatch(false) } }catch(e){}
   setInterval(tripLive,1000);
   setInterval(function(){ if(st.rideStart&&!st.rideEnd&&tripNative()) tripPull() },2000);

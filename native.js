@@ -338,22 +338,22 @@
   }
 
   /* which build is on the phone: asked from the shell, so it always matches the APK */
+  /* which build this is: the web build shows its own constant, the app shows the installed package */
   function addVersionLine() {
     var menu = document.getElementById('menuP');
-    if (!menu || menu.querySelector('[data-yawmi-version]')) return;
-    var d = document.createElement('div');
-    d.className = 'verline';
-    d.setAttribute('data-yawmi-version', '1');
-    d.textContent = 'الإصدار';
-    menu.appendChild(d);
+    if (!menu) return;
+    var d = menu.querySelector('[data-yawmi-version]');
+    if (!d) {
+      d = document.createElement('div');
+      d.className = 'verline';
+      d.setAttribute('data-yawmi-version', '1');
+      menu.appendChild(d);
+    }
     if (!SHELL || !SHELL.appInfo) return;
     SHELL.appInfo().then(function (r) {
       if (!r || !r.versionName) return;
-      d.textContent = '';
-      d.appendChild(document.createTextNode('الإصدار '));
-      var b = document.createElement('b');
-      b.textContent = r.versionName + ' (' + r.versionCode + ')';
-      d.appendChild(b);
+      d.setAttribute('data-native', '1');
+      d.textContent = 'الإصدار ' + r.versionName;
     }).catch(function () {});
   }
 
