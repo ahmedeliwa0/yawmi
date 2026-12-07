@@ -55,9 +55,9 @@ async function googleKeys(){
 }
 const jpart=s=>JSON.parse(new TextDecoder().decode(rawb(s)));
 async function ownerRule(env){
-  try{ const o=await env.KV.get('owner'); if(o) return o; }catch(e){}
   if(env.OWNER_UID) return String(env.OWNER_UID);
-  return 'XZp5mc';
+  try{ const o=await env.KV.get('owner'); if(o) return o; }catch(e){}
+  return '';
 }
 async function verifyToken(t,env){
   let pl=null;
@@ -177,12 +177,21 @@ export default {
       return new Response('ok',{headers:cors});
     }
     if(u.pathname==='/subfail'&&req.method==='POST'){
+      if(!(await authorized(req,env,u))) return new Response('unauthorized',{status:401,headers:cors});
       let b=null; try{ b=await req.json(); }catch(e){ b=null }
       const msg=b&&b.m?String(b.m).slice(0,100):'unknown';
       try{ await env.KV.put('subfail',JSON.stringify({t:Date.now(),m:msg})); }catch(e){}
       return new Response('ok',{headers:cors});
     }
-    if(u.pathname==='/last') return new Response((await env.KV.get('last'))||'{"title":"يومي","body":"تذكير"}',{headers:{...cors,'content-type':'application/json'}});
+    if(u.pathname==='/last'){
+      let okA=!!(await authorized(req,env,u));
+      if(!okA){
+        const eh=(u.searchParams.get('e')||'').toLowerCase();
+        if(/^[0-9a-f]{64}$/.test(eh)){ try{ okA=!!(await env.KV.get('s:'+eh)) }catch(e){} }
+      }
+      if(!okA) return new Response('unauthorized',{status:401,headers:cors});
+      return new Response((await env.KV.get('last'))||'{"title":"يومي","body":"تذكير"}',{headers:{...cors,'content-type':'application/json'}});
+    }
     return new Response('yawmi',{headers:cors});
   }
 };
