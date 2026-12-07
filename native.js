@@ -1,0 +1,389 @@
+/* يومي — native bridge for the Android app (Capacitor).
+   This file is also shipped to the live PWA, where it does nothing at all:
+   every entry point below exits immediately unless it runs inside the app. */
+(function () {
+  'use strict';
+  var C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+
+  var P = C.Plugins || {};
+  var LN = P.LocalNotifications;
+  var WIDGET = P.YawmiWidget;
+  var SHELL = P.YawmiShell;
+  var SEC = P.YawmiSecure;      // Android Keystore backed password store
+  var TRK = P.YawmiTrack;       // foreground-service trip tracking
+  var CAL = P.YawmiCalendar;    // the phone's own calendar (CalendarContract)
+  var CHANNEL = 'yawmi-reminders';
+  var HORIZON = 30;                 // days of prayer + wird reminders kept scheduled
+  var K_IDS = 'yawmi.nid';
+  var K_ASKED = 'yawmi.nasked';
+
+  function app() { return window.YawmiApp || null; }
+
+  /* ---- login helpers the web layer uses ---------------------------------- */
+
+  /* The password never lands in localStorage: the Keystore key is non-exportable and the
+     ciphertext is useless on another phone or after a factory reset. */
+  if (SEC) {
+    window.YawmiSecure = {
+      set: function (v) {
+        return SEC.set({ value: String(v == null ? '' : v) }).then(function () { return true; })
+          .catch(function () { return false; });
+      },
+      get: function () {
+        return SEC.get().then(function (r) { return (r && r.value) || ''; })
+          .catch(function () { return ''; });
+      },
+      clear: function () {
+        return SEC.clear().then(function () { return true; }).catch(function () { return false; });
+      }
+    };
+  }
+
+  /* ---- trip measurement: keeps running with the screen locked ------------- */
+
+  if (TRK) {
+    window.YawmiTrip = {
+      start: function (fresh) { return TRK.start({ reset: fresh !== false }).then(function (r) { return r || {}; }); },
+      stats: function () { return TRK.stats().then(function (r) { return r || {}; }); },
+      stop: function () { return TRK.stop().then(function (r) { return r || {}; }); },
+      reset: function () { return TRK.reset().catch(function () {}); }
+    };
+  }
+  /* ---- the phone's calendar, for the التقويم tab --------------------------- */
+
+  if (CAL) {
+    window.YawmiCal = {
+      status: function () { return CAL.status().then(function (r) { return r || {}; }).catch(function () { return { granted: false }; }); },
+      request: function () { return CAL.request().then(function (r) { return r || {}; }).catch(function () { return { granted: false }; }); },
+      calendars: function () { return CAL.calendars().then(function (r) { return r || {}; }).catch(function () { return { calendars: [] }; }); },
+      events: function (from, to) {
+        return CAL.events({ from: from, to: to }).then(function (r) { return r || {}; })
+          .catch(function (e) { return { events: [], err: (e && (e.message || e)) || 'تعذّر قراءة التقويم' }; });
+      },
+      add: function (o) { return CAL.addEvent(o).then(function (r) { return r || {}; }); }
+    };
+  }
+
+  function log() { try { console.log.apply(console, ['[yawmi-native]'].concat([].slice.call(arguments))); } catch (e) {} }
+
+  /* 'YYYY-MM-DD' + 'HH:MM' in device-local time */
+  function at(dateKey, hhmm) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || '');
+    if (!m) return null;
+    var d;
+    if (dateKey) {
+      var p = String(dateKey).split('-');
+      d = new Date(+p[0], +p[1] - 1, +p[2], +m[1], +m[2], 0, 0);
+    } else {
+      var n = new Date();
+      d = new Date(n.getFullYear(), n.getMonth(), n.getDate(), +m[1], +m[2], 0, 0);
+    }
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  /* one stable notification id per reminder key */
+  var ids = {};
+  try { ids = JSON.parse(localStorage.getItem(K_IDS) || '{}') || {}; } catch (e) { ids = {}; }
+  function nid(k) {
+    if (typeof ids[k] === 'number') return ids[k];
+    var h = 5381, i;
+    for (i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0;
+    var used = {}, v;
+    Object.keys(ids).forEach(function (x) { used[ids[x]] = 1; });
+    v = (h % 2000000000) + 1;
+    while (used[v]) v = (v % 2000000000) + 1;
+    ids[k] = v;
+    return v;
+  }
+  function saveIds(keep) {
+    var out = {};
+    keep.forEach(function (k) { if (typeof ids[k] === 'number') out[k] = ids[k]; });
+    ids = out;
+    try { localStorage.setItem(K_IDS, JSON.stringify(ids)); } catch (e) {}
+  }
+
+  /* The reminder list comes from the app itself. remItems() covers today + 2 days;
+     for the app-closed case we extend prayers and wird using the app's own
+     ptimes()/hhmm()/remPad() so the prayer math is never reimplemented here. */
+  function collect() {
+    var A = app();
+    if (!A) return null;
+    var out = [], seen = {}, today = A.todayKey(), d, k, PT, pd;
+    function add(it) {
+      if (!it || !it.id || seen[it.id]) return;
+      seen[it.id] = 1;
+      out.push(it);
+    }
+    (A.remItems() || []).forEach(add);
+
+    for (d = 0; d < HORIZON; d++) {
+      k = A.addDays(today, d);
+      PT = A.ptimes(k);
+      pd = A.getDay(k);
+      A.PR.forEach(function (p) {
+        add({
+          id: 'p-' + k + '-' + p[0],
+          date: k,
+          time: A.hhmm(PT[p[0]]),
+          title: '🕌 ' + p[1],
+          body: 'وقت صلاة ' + p[1] + ' · مطاي'
+        });
+      });
+      var wr = (A.goals() && A.goals().wr) || {};
+      A.WRD.forEach(function (w) {
+        var raw = wr[w[0]];
+        if (!raw || !/^\d{1,2}:\d{2}$/.test(raw)) return;
+        if (pd.wd && pd.wd[w[0]]) return;
+        add({
+          id: 'w-' + w[0] + '-' + k,
+          date: k,
+          time: A.remPad(raw),
+          title: '📖 ' + w[1],
+          body: 'تذكير الورد والأذكار'
+        });
+      });
+    }
+    return out;
+  }
+
+  function ensurePermission() {
+    if (!LN) return Promise.resolve(false);
+    return LN.checkPermissions().then(function (p) {
+      if (p && p.display === 'granted') return true;
+      return LN.requestPermissions().then(function (r) {
+        return !!(r && r.display === 'granted');
+      });
+    }).catch(function () { return false; });
+  }
+
+  function ensureChannel() {
+    if (!LN) return Promise.resolve();
+    return LN.createChannel({
+      id: CHANNEL,
+      name: 'تذكيرات يومي',
+      description: 'الصلاة والورد والأذكار والمهام',
+      importance: 5,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: '#4fcdb5'
+    }).catch(function () {});
+  }
+
+  function exactAlarm() {
+    if (!LN || !LN.checkExactNotificationSetting) return Promise.resolve('unknown');
+    return LN.checkExactNotificationSetting()
+      .then(function (s) { return (s && s.exact_alarm) || 'unknown'; })
+      .catch(function () { return 'unknown'; });
+  }
+  function askExactAlarm() {
+    return exactAlarm().then(function (st) {
+      if (st === 'granted' || st === 'unknown') return st;
+      if (!LN.changeExactNotificationSetting) return st;
+      return LN.changeExactNotificationSetting()
+        .then(function (s) { return (s && s.exact_alarm) || st; })
+        .catch(function () { return st; });
+    });
+  }
+
+  function pushWidget(A) {
+    if (!WIDGET || !WIDGET.setUpcoming || !A) return;
+    var today = A.todayKey(), out = [], d, k, PT;
+    for (d = 0; d < HORIZON; d++) {
+      k = A.addDays(today, d);
+      PT = A.ptimes(k);
+      A.PR.forEach(function (p) { out.push({ d: k, n: p[1], t: A.hhmm(PT[p[0]]) }); });
+    }
+    WIDGET.setUpcoming({ entries: out }).catch(function () {});
+  }
+
+  function run() {
+    var items = collect();
+    if (!items) { log('app not ready yet'); return Promise.resolve(); }
+    return ensurePermission().then(function (granted) {
+      return ensureChannel().then(function () {
+        return LN.getPending();
+      }).then(function (p) {
+        var pending = (p && p.notifications) || [];
+        if (!pending.length) return;
+        return LN.cancel({ notifications: pending.map(function (n) { return { id: n.id }; }) });
+      }).then(function () {
+        var now = Date.now() + 10000, notifs = [], keep = [];
+        items.forEach(function (it) {
+          var when = at(it.date, it.time);
+          if (!when) return;
+          var ms = when.getTime();
+          if (!it.date && ms < now) ms += 86400000;   // goal/habit reminder with no date: next occurrence
+          if (ms < now) return;
+          keep.push(it.id);
+          notifs.push({
+            id: nid(it.id),
+            title: it.title || 'يومي',
+            body: it.body || '',
+            channelId: CHANNEL,
+            smallIcon: 'ic_stat_yawmi',
+            autoCancel: true,
+            schedule: { at: new Date(ms), allowWhileIdle: true }
+          });
+        });
+        saveIds(keep);
+        log('scheduled ' + notifs.length + '/' + items.length + ' reminders, permission=' + granted);
+        if (!notifs.length) return;
+        return LN.schedule({ notifications: notifs });
+      }).then(function () {
+        pushWidget(app());
+      });
+    });
+  }
+
+  var running = false, dirty = false;
+  function schedule() {
+    if (!LN) return Promise.resolve();
+    if (running) { dirty = true; return Promise.resolve(); }
+    running = true;
+    return run()
+      .catch(function (e) { log('schedule failed: ' + ((e && e.message) || e)); })
+      .then(function () {
+        running = false;
+        if (dirty) { dirty = false; return schedule(); }
+      });
+  }
+
+  /* Honor's battery manager will freeze the app if it is left on the optimized list */
+  function batteryState() {
+    if (!SHELL || !SHELL.batteryStatus) return Promise.resolve('unknown');
+    return SHELL.batteryStatus()
+      .then(function (r) { return (r && r.exempt) ? 'exempt' : 'not'; })
+      .catch(function () { return 'unknown'; });
+  }
+  function askBattery() {
+    return batteryState().then(function (st) {
+      if (st === 'exempt') { alert('تمام، يومي مسموح له يشتغل في الخلفية.'); return st; }
+      if (!SHELL || !SHELL.openBatterySettings) {
+        alert('افتح الإعدادات › التطبيقات › يومي › البطارية واختار "بدون قيود".');
+        return st;
+      }
+      return SHELL.openBatterySettings()
+        .then(function () { return 'asked'; })
+        .catch(function () {
+          alert('افتح الإعدادات › التطبيقات › يومي › البطارية واختار "بدون قيود".');
+          return 'asked';
+        });
+    });
+  }
+
+  function ensureStatusPermission() {
+    if (!LN) return Promise.resolve('unknown');
+    return LN.checkPermissions().then(function (p) { return (p && p.display) || 'unknown'; }).catch(function () { return 'unknown'; });
+  }
+  function pendingCount() {
+    if (!LN) return Promise.resolve({ count: 0, next: '' });
+    return LN.getPending().then(function (p) {
+      var list = (p && p.notifications) || [];
+      var times = list.map(function (n) { return n.schedule && n.schedule.at ? new Date(n.schedule.at).getTime() : 0; })
+        .filter(function (t) { return t > Date.now(); }).sort(function (a, b) { return a - b; });
+      var next = times.length ? 'القادم: ' + new Date(times[0]).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' }) : 'مفيش تذكيرات مجدولة';
+      return { count: list.length, next: next };
+    }).catch(function () { return { count: 0, next: '' }; });
+  }
+  /* a status line he can read out loud, so a failing reminder can be diagnosed without a PC */
+  function status() {
+    return Promise.all([ensureStatusPermission(), exactAlarm(), pendingCount(), batteryState()]).then(function (r) {
+      var perm = r[0] === 'granted' ? 'مسموحة' : 'مقفولة';
+      var ex = r[1] === 'granted' ? 'مسموح' : (r[1] === 'denied' ? 'مقفول' : 'مش معروف');
+      var bt = r[3] === 'exempt' ? 'مفتوح' : (r[3] === 'not' ? 'مقيّد' : 'مش معروف');
+      return 'الإشعارات: ' + perm + '\nالمنبّه الدقيق: ' + ex + '\nالبطارية: ' + bt + '\nمجدولة: ' + r[2].count + '\n' + r[2].next;
+    });
+  }
+
+  /* the menu button "تفعيل الإشعارات" calls window.yawmiPush() */
+  function enable() {
+    return ensurePermission().then(function (granted) {
+      if (!granted) {
+        alert('لازم تسمح بالإشعارات: الإعدادات › التطبيقات › يومي › الإشعارات');
+        return false;
+      }
+      return ensureChannel()
+        .then(function () { return askExactAlarm(); })
+        .then(function () { return schedule(); })
+        .then(status)
+        .then(function (st) { alert('تم تفعيل الإشعارات\n\n' + st); return true; });
+    }).catch(function (e) {
+      alert('تعذّر تفعيل الإشعارات: ' + ((e && (e.message || e.name)) || e));
+      return false;
+    });
+  }
+
+  window.YawmiNative = {
+    setTasks: function () { return schedule(); },
+    reschedule: schedule,
+    enable: enable,
+    status: status,
+    battery: askBattery,
+    exactAlarm: exactAlarm,
+    upcoming: function () { return collect(); }
+  };
+  window.yawmiPush = enable;
+
+  function addMenuEntry() {
+    var menu = document.getElementById('menuP');
+    if (!menu || menu.querySelector('[data-yawmi-battery]')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('data-yawmi-battery', '1');
+    b.textContent = 'خلي يومي يشتغل في الخلفية';
+    b.onclick = function () { menu.hidden = true; askBattery(); };
+    menu.appendChild(b);
+  }
+
+  /* which build is on the phone: asked from the shell, so it always matches the APK */
+  /* which build this is: the web build shows its own constant, the app shows the installed package */
+  function addVersionLine() {
+    var menu = document.getElementById('menuP');
+    if (!menu) return;
+    var d = menu.querySelector('[data-yawmi-version]');
+    if (!d) {
+      d = document.createElement('div');
+      d.className = 'verline';
+      d.setAttribute('data-yawmi-version', '1');
+      menu.appendChild(d);
+    }
+    if (!SHELL || !SHELL.appInfo) return;
+    SHELL.appInfo().then(function (r) {
+      if (!r || !r.versionName) return;
+      d.setAttribute('data-native', '1');
+      d.textContent = 'الإصدار ' + r.versionName;
+    }).catch(function () {});
+  }
+
+  function initMenu() { addMenuEntry(); addVersionLine(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMenu);
+  else initMenu();
+
+  /* keep the schedule fresh: on open, on return to the app, and when data changes */
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
+  window.addEventListener('pageshow', function () { schedule(); });
+  window.addEventListener('load', function () { setTimeout(schedule, 2500); });
+
+  /* the app is served from the bundle; a service worker would only cache stale copies */
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      navigator.serviceWorker.getRegistrations()
+        .then(function (rs) { rs.forEach(function (r) { r.unregister(); }); })
+        .catch(function () {});
+    }
+  } catch (e) {}
+
+  /* first launch: ask once so reminders work without hunting the menu */
+  setTimeout(function () {
+    var asked = '0';
+    try { asked = localStorage.getItem(K_ASKED) || '0'; } catch (e) {}
+    if (asked === '1') { schedule(); return; }
+    ensurePermission().then(function (granted) {
+      if (!granted) return;
+      try { localStorage.setItem(K_ASKED, '1'); } catch (e) {}
+      return askExactAlarm().then(schedule);
+    });
+  }, 1800);
+})();
