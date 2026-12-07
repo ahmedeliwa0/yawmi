@@ -1,74 +1,27 @@
 # Rotating the signing key off the public repo
 
-Status: **prepared, not applied.** The current builds are signed with `keys/yawmi-release.jks`, which is committed here together with its password. That is fine for a personal sideload app, but it means anyone can sign an APK that a phone treats as a legitimate update to يومي. This document is the whole job, so it takes about two minutes when it is time.
+Status: **done, 2026-12-07.** Builds are signed with a key that is not in this repository. The old key (`keys/yawmi-release.jks`, password in `keys/README.md`) was public from the first commit, so it was burned; `keys/` is gone from the branch and the releases signed with it (v0.1.1 to v0.1.5) and their build artifacts are deleted. The old key still sits in git history, which is harmless now: nothing signed with it can be installed over a build signed with the new key.
 
-Do it only after a version signed with the current key is installed and confirmed working, because the swap costs one uninstall + reinstall.
+## The new key
 
-## What he has to do (and why it costs a reinstall)
+- RSA 4096, alias `yawmi`, valid 10,000 days, generated outside this repo.
+- Certificate SHA-256: `80:33:F2:78:A2:73:A1:5F:CB:DF:1C:94:A8:AA:FE:F0:07:9C:43:A0:14:E8:66:E6:12:BA:EF:16:1C:70:71:A1`
+- It lives only in the repo's Actions secrets: `YAWMI_KEYSTORE_B64` (base64 of the .jks), `YAWMI_KEYSTORE_PASS`, `YAWMI_KEY_ALIAS`. Keep a copy of the .jks and its password somewhere private and backed up: lose it and the next build can only be installed after uninstalling the app again.
 
-Android refuses to install an update whose signature does not match the installed app. A new key therefore means: uninstall يومي, install the new APK.
+## How the build gets it
 
-His data is safe if it is synced. The app is local-first and writes to Firestore while signed in, so:
+`.github/workflows/android.yml` has a "Restore signing key" step that decodes `YAWMI_KEYSTORE_B64` into `$RUNNER_TEMP/yawmi-release.jks` with `umask 077`, and the "Build signed APK" step passes `YAWMI_KEYSTORE`, `YAWMI_KEYSTORE_PASS` and `YAWMI_KEY_ALIAS` as env. `scripts/build-apk.sh` refuses to run without them, so a missing secret fails the build instead of falling back to something else.
 
-1. Open يومي while online, on wifi, and leave it for a minute so pending writes flush.
-2. Check the sync status on the main screen shows connected, not "جاري الاتصال".
-3. Then uninstall, install the new APK, sign in again. `initStore()` pulls the days back from Firestore.
+Note: because `YAWMI_KEY_ALIAS` is the secret value `yawmi`, GitHub masks that word in build logs (paths show as `dist/***.apk`). That is cosmetic.
 
-Anything that only ever lived in `localStorage` and never reached Firestore is lost by the uninstall. That is the one real risk and it is worth saying out loud to him.
+## Installing a new-key build
 
-## Steps
+Android refuses an update whose signature does not match the installed app, so a key change costs one uninstall:
 
-1. Generate the new key somewhere that is not this repo (his laptop, or a private folder):
+1. Open the installed app while online and leave it until sync finishes (the status dot shows متزامن, not جاري الاتصال).
+2. Uninstall, install the new APK, sign in again with the same email and password.
+3. Anything that only ever lived in `localStorage` and never reached Firestore is lost by the uninstall. That is the one real risk.
 
-   ```sh
-   keytool -genkeypair -v -keystore yawmi-release.jks -alias yawmi \
-     -keyalg RSA -keysize 4096 -validity 10000 \
-     -storepass '<new password>' -keypass '<new password>' \
-     -dname "CN=Ahmed Eliwa, O=yawmi, C=EG"
-   ```
+## If the key has to change again
 
-2. Store it as repo secrets (Settings -> Secrets and variables -> Actions, or `gh`):
-
-   ```sh
-   gh secret set YAWMI_KEYSTORE_B64 --repo ahmedeliwa0/yawmi < <(base64 -w0 yawmi-release.jks)
-   gh secret set YAWMI_KEYSTORE_PASS --repo ahmedeliwa0/yawmi --body '<new password>'
-   gh secret set YAWMI_KEY_ALIAS --repo ahmedeliwa0/yawmi --body yawmi
-   ```
-
-   The plain API needs a libsodium sealed box for the value, so `gh` (or the web UI) is the sane path.
-
-3. Add this step to `.github/workflows/android.yml`, before "Build signed APK":
-
-   ```yaml
-         - name: Restore signing key
-           env:
-             KEYSTORE_B64: ${{ secrets.YAWMI_KEYSTORE_B64 }}
-           run: |
-             umask 077
-             printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yawmi-release.jks"
-             echo "YAWMI_KEYSTORE=$RUNNER_TEMP/yawmi-release.jks" >> "$GITHUB_ENV"
-             echo "YAWMI_KEYSTORE_PASS=${{ secrets.YAWMI_KEYSTORE_PASS }}" >> "$GITHUB_ENV"
-             echo "YAWMI_KEY_ALIAS=${{ secrets.YAWMI_KEY_ALIAS }}" >> "$GITHUB_ENV"
-   ```
-
-4. In `scripts/build-apk.sh`, delete the three fallback defaults so a missing secret fails loudly instead of silently signing with a committed key:
-
-   ```sh
-   : "${YAWMI_KEYSTORE:?set YAWMI_KEYSTORE (the keystore is not in this repo)}"
-   : "${YAWMI_KEYSTORE_PASS:?set YAWMI_KEYSTORE_PASS}"
-   : "${YAWMI_KEY_ALIAS:?set YAWMI_KEY_ALIAS}"
-   ```
-
-5. Remove the key from the repo:
-
-   ```sh
-   git rm -r keys/
-   ```
-
-   Do not bother rewriting history. Once he reinstalls with the new key, the old one cannot sign anything his phone accepts, so the copy in git history is harmless. Rewriting a public repo's history to hide a key that has already been served is not worth the breakage.
-
-6. Cut `v0.2.0-debug` from a build of the new key, and check `apksigner verify --print-certs` shows the new certificate digest before he downloads it. The old release asset can be deleted at the same time.
-
-## Rollback
-
-Nothing here touches the web app or the Cloudflare worker, so the PWA keeps working throughout. If the new key or the secret is wrong, the workflow fails at `Restore signing key` or at `apksigner`, before anything is uploaded.
+Generate the key outside the repo, replace the three secrets, bump `versionCode`, and repeat the uninstall step above. Do not commit the keystore, and do not keep the password in a README.
