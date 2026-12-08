@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -37,6 +38,11 @@ public abstract class WidgetBase extends AppWidgetProvider {
         v.setViewVisibility(id, on ? View.VISIBLE : View.GONE);
     }
 
+    /** The headline shrinks with the card, so a number never crowds a 2x2 corner. */
+    static void bigSize(RemoteViews v, int size) {
+        v.setTextViewTextSize(R.id.big, TypedValue.COMPLEX_UNIT_SP, size == 0 ? 20 : size == 1 ? 23 : 26);
+    }
+
     static void text(RemoteViews v, int id, String s) {
         v.setTextViewText(id, s == null || s.isEmpty() ? "—" : s);
     }
@@ -47,8 +53,8 @@ public abstract class WidgetBase extends AppWidgetProvider {
         int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
         if (w == 0 && h == 0) return 2;
-        if (h <= 120 || w <= 150) return 0;
-        if (h <= 190) return 1;
+        if (h <= 120) return 0;
+        if (h <= 175) return 1;
         return 2;
     }
 

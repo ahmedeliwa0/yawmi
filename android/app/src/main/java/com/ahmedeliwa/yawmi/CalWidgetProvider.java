@@ -23,6 +23,7 @@ public class CalWidgetProvider extends WidgetBase {
 
     @Override
     protected void fill(Context c, RemoteViews v, int size, JSONObject snap) {
+        bigSize(v, size);
         show(v, R.id.nextLine, size >= 1);
         show(v, R.id.row1, size >= 2);
         show(v, R.id.row2, size >= 2);

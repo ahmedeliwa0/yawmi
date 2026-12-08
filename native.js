@@ -288,7 +288,8 @@
       sub: 'النهاردة',
       allDone: all.length > 0 && open.length === 0,
       next: open[0] ? { t: open[0].t, w: open[0].r ? 'الساعة ' + wHM(open[0].r) : 'من غير وقت' } : null,
-      rows: open.slice(0, 2).map(function (t) { return '• ' + t.t + (t.r ? ' · ' + wHM(t.r) : ''); })
+      /* the card already names the next task, so the list starts after it */
+      rows: open.slice(1, 3).map(function (t) { return '• ' + t.t + (t.r ? ' · ' + wHM(t.r) : ''); })
     };
 
     var list = [];

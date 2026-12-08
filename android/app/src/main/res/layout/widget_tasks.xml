@@ -6,12 +6,13 @@
     android:layoutDirection="rtl"
     android:background="@drawable/widget_card"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="10dp">
 
     <TextView
         android:id="@+id/title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:includeFontPadding="false"
         android:text="المهام"
         android:textColor="#CBB89B"
         android:textSize="12.5sp"
@@ -23,6 +24,7 @@
         android:layout_marginTop="4dp"
         android:maxLines="1"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:text="—"
         android:textColor="#EDEAE3"
         android:textSize="24sp"
@@ -34,6 +36,7 @@
         android:layout_marginTop="2dp"
         android:maxLines="1"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:text="النهاردة"
         android:textColor="#9A968E"
         android:textSize="11.5sp" />
@@ -50,7 +53,8 @@
             android:id="@+id/nextHead"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="اللي بعده"
+            android:includeFontPadding="false"
+        android:text="اللي بعده"
             android:textColor="#8E8A84"
             android:textSize="10.5sp" />
 
@@ -61,7 +65,8 @@
             android:layout_marginTop="3dp"
             android:maxLines="1"
             android:ellipsize="end"
-            android:text="—"
+            android:includeFontPadding="false"
+        android:text="—"
             android:textColor="#EDEAE3"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -73,7 +78,8 @@
             android:layout_marginTop="2dp"
             android:maxLines="1"
             android:ellipsize="end"
-            android:text=""
+            android:includeFontPadding="false"
+        android:text=""
             android:textColor="#9A968E"
             android:textSize="11sp" />
     </LinearLayout>
@@ -84,6 +90,7 @@
         android:layout_marginTop="6dp"
         android:maxLines="1"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:text=""
         android:textColor="#9A968E"
         android:textSize="11.5sp" />
@@ -94,6 +101,7 @@
         android:layout_marginTop="6dp"
         android:maxLines="1"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:text=""
         android:textColor="#9A968E"
         android:textSize="11.5sp" />

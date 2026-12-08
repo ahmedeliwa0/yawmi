@@ -26,9 +26,10 @@ public class RideWidgetProvider extends WidgetBase {
 
     @Override
     protected void fill(Context c, RemoteViews v, int size, JSONObject snap) {
+        bigSize(v, size);
         JSONObject r = snap.optJSONObject("ride");
-        show(v, R.id.panel, size >= 1);
-        show(v, R.id.totals, size >= 2);
+        show(v, R.id.panel, size >= 2);
+        show(v, R.id.totals, size >= 1);
         show(v, R.id.btn, size >= 2);
 
         SharedPreferences t = c.getSharedPreferences("yawmi_trip", Context.MODE_PRIVATE);

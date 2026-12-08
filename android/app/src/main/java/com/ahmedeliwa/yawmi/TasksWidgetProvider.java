@@ -20,8 +20,9 @@ public class TasksWidgetProvider extends WidgetBase {
 
     @Override
     protected void fill(Context c, RemoteViews v, int size, JSONObject snap) {
-        show(v, R.id.panel, size >= 1);
-        show(v, R.id.row1, size >= 2);
+        bigSize(v, size);
+        show(v, R.id.panel, size >= 2);
+        show(v, R.id.row1, size >= 1);
         show(v, R.id.row2, size >= 2);
         JSONObject t = snap.optJSONObject("tasks");
         if (t == null) {
