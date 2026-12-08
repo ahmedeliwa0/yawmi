@@ -61,7 +61,9 @@
         return CAL.events({ from: from, to: to }).then(function (r) { return r || {}; })
           .catch(function (e) { return { events: [], err: (e && (e.message || e)) || 'تعذّر قراءة التقويم' }; });
       },
-      add: function (o) { return CAL.addEvent(o).then(function (r) { return r || {}; }); }
+      add: function (o) { return CAL.addEvent(o).then(function (r) { return r || {}; }); },
+      update: function (o) { return CAL.updateEvent(o).then(function (r) { return r || {}; }); },
+      del: function (o) { return CAL.deleteEvent(o).then(function (r) { return r || {}; }); }
     };
   }
 
