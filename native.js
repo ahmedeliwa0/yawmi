@@ -13,7 +13,9 @@
   var SEC = P.YawmiSecure;      // Android Keystore backed password store
   var TRK = P.YawmiTrack;       // foreground-service trip tracking
   var CAL = P.YawmiCalendar;    // the phone's own calendar (CalendarContract)
+  var NOTIFY = P.YawmiNotify;   // appointment alarms: the permission, and which one was tapped
   var CHANNEL = 'yawmi-reminders';
+  var APPT_CHANNEL = 'yawmi-appointments';
   var HORIZON = 30;                 // days of prayer + wird reminders kept scheduled
   var K_IDS = 'yawmi.nid';
   var K_ASKED = 'yawmi.nasked';
@@ -150,6 +152,26 @@
         });
       });
     }
+
+    /* كل موعد اتحفظ في يومي: تنبيه واحد في ميعاده بالظبط. موجود هنا مع الصلاة والورد عن قصد،
+       لأن run() بيلغي كل المجدول ويجدوله من جديد، فأي تعديل أو حذف أو إعادة تشغيل بيمشي لوحده. */
+    var D = A.days() || {}, nowMs = Date.now();
+    Object.keys(D).forEach(function (dk) {
+      ((D[dk] && D[dk].evs) || []).forEach(function (x) {
+        if (!x || x.del || !x.id) return;
+        var st = +x.s || 0;
+        if (!st || st < nowMs + 5000) return;      // اللي فات مش هينبّه
+        var tm = new Date(st), h = tm.getHours(), mi = tm.getMinutes(), h12 = h % 12 || 12;
+        add({
+          id: 'ev-' + x.id,
+          ms: st,
+          title: '📅 ' + String(x.t || 'موعد').slice(0, 60),
+          body: 'موعدك دلوقتي · ' + h12 + ':' + (mi < 10 ? '0' + mi : mi) + (h < 12 ? ' ص' : ' م'),
+          chan: APPT_CHANNEL,
+          extra: { ev: String(x.id), k: dk }
+        });
+      });
+    });
     return out;
   }
 
@@ -169,6 +191,20 @@
       id: CHANNEL,
       name: 'تذكيرات يومي',
       description: 'الصلاة والورد والأذكار والمهام',
+      importance: 5,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: '#4fcdb5'
+    }).catch(function () {});
+  }
+
+  function ensureApptChannel() {
+    if (!LN) return Promise.resolve();
+    return LN.createChannel({
+      id: APPT_CHANNEL,
+      name: 'مواعيد يومي',
+      description: 'تنبيه في ميعاد كل موعد بتعمله في التقويم',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -387,7 +423,7 @@
     var items = collect();
     if (!items) { log('app not ready yet'); return Promise.resolve(); }
     return ensurePermission().then(function (granted) {
-      return ensureChannel().then(function () {
+      return ensureChannel().then(ensureApptChannel).then(function () {
         return LN.getPending();
       }).then(function (p) {
         var pending = (p && p.notifications) || [];
@@ -396,21 +432,31 @@
       }).then(function () {
         var now = Date.now() + 10000, notifs = [], keep = [];
         items.forEach(function (it) {
-          var when = at(it.date, it.time);
-          if (!when) return;
-          var ms = when.getTime();
-          if (!it.date && ms < now) ms += 86400000;   // goal/habit reminder with no date: next occurrence
+          var ms;
+          if (it.ms) {
+            ms = +it.ms;
+          } else {
+            var when = at(it.date, it.time);
+            if (!when) return;
+            ms = when.getTime();
+            if (!it.date && ms < now) ms += 86400000;   // goal/habit reminder with no date: next occurrence
+          }
           if (ms < now) return;
           keep.push(it.id);
-          notifs.push({
+          var n = {
             id: nid(it.id),
             title: it.title || 'يومي',
             body: it.body || '',
-            channelId: CHANNEL,
+            channelId: it.chan || CHANNEL,
             smallIcon: 'ic_stat_yawmi',
             autoCancel: true,
+            /* allowWhileIdle is what makes the plugin use setExactAndAllowWhileIdle: the alert
+               arrives with the screen off and the app closed, and exactly at its time when
+               Android lets the app use exact alarms */
             schedule: { at: new Date(ms), allowWhileIdle: true }
-          });
+          };
+          if (it.extra) n.extra = it.extra;   // the tap needs to know which appointment it is
+          notifs.push(n);
         });
         saveIds(keep);
         log('scheduled ' + notifs.length + '/' + items.length + ' reminders, permission=' + granted);
@@ -500,6 +546,44 @@
     });
   }
 
+  /* ---- a tap on an appointment's notification opens that appointment ---------- */
+
+  function openEv(ex) {
+    var A = app();
+    if (!ex || !ex.ev || !A || !A.openEv) return false;
+    try { return !!A.openEv(String(ex.ev)); } catch (e) { return false }
+  }
+  /* the app was alive: the notifications plugin reports the tap and carries the extra along */
+  if (LN && LN.addListener) {
+    try {
+      LN.addListener('localNotificationActionPerformed', function (r) {
+        var n = r && r.notification;
+        if (n && n.extra && openEv(n.extra) && NOTIFY && NOTIFY.lastTap) {
+          try { NOTIFY.lastTap(); } catch (e) {}   // consumed: a later cold start must not reopen it
+        }
+      });
+    } catch (e) {}
+  }
+  /* the app was closed: the notification started it, and the plugin only reports taps that
+     arrive while it is running, so ask the shell which appointment the intent carried. The day
+     record may still be loading, which is why it is retried. */
+  function coldTap(tries) {
+    if (!NOTIFY || !NOTIFY.lastTap) return;
+    NOTIFY.lastTap().then(function (r) {
+      if (!r || !r.ev) return;
+      if (!openEv(r) && tries < 15) setTimeout(function () { coldTap(tries + 1) }, 800);
+    }).catch(function () {});
+  }
+
+  if (NOTIFY) {
+    window.YawmiNotify = {
+      ensure: function () { return NOTIFY.ensure().then(function (r) { return r || {}; }).catch(function () { return {}; }); },
+      status: function () { return NOTIFY.status().then(function (r) { return r || {}; }).catch(function () { return {}; }); },
+      openSettings: function () { try { NOTIFY.openSettings(); } catch (e) {} },
+      lastTap: function () { return NOTIFY.lastTap().then(function (r) { return r || {}; }).catch(function () { return {}; }); }
+    };
+  }
+
   window.YawmiNative = {
     setTasks: function () { return schedule(); },
     reschedule: schedule,
@@ -513,13 +597,39 @@
 
   function addMenuEntry() {
     var menu = document.getElementById('menuP');
-    if (!menu || menu.querySelector('[data-yawmi-battery]')) return;
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('data-yawmi-battery', '1');
-    b.textContent = 'خلي يومي يشتغل في الخلفية';
-    b.onclick = function () { menu.hidden = true; askBattery(); };
-    menu.appendChild(b);
+    if (!menu) return;
+    if (!menu.querySelector('[data-yawmi-battery]')) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-yawmi-battery', '1');
+      b.textContent = 'خلي يومي يشتغل في الخلفية';
+      b.onclick = function () { menu.hidden = true; askBattery(); };
+      menu.appendChild(b);
+    }
+    if (!menu.querySelector('[data-yawmi-appt]')) {
+      var a = document.createElement('button');
+      a.type = 'button';
+      a.setAttribute('data-yawmi-appt', '1');
+      a.textContent = 'إشعارات المواعيد';
+      a.onclick = function () { menu.hidden = true; apptStatus(); };
+      menu.appendChild(a);
+    }
+  }
+
+  /* what the appointment alerts need, in one line he can read, with the way to fix it */
+  function apptStatus() {
+    if (!NOTIFY) { alert('إشعارات المواعيد بتشتغل من تطبيق الأندرويد بس.'); return; }
+    window.YawmiNotify.ensure().then(function (s) {
+      s = s || {};
+      if (s.notif !== false && s.exact !== false) {
+        alert('تمام: كل موعد في يومي هيجيبلك تنبيه في ميعاده بالظبط، حتى لو التليفون مقفول.');
+        return;
+      }
+      alert('الإشعارات: ' + (s.notif === false ? 'مقفولة' : 'مسموحة') + '\n' +
+        'المنبّه الدقيق: ' + (s.exact === false ? 'مقفول' : 'مسموح') + '\n\n' +
+        'هفتحلك الإعدادات اللي محتاجة تسماح.');
+      window.YawmiNotify.openSettings();
+    });
   }
 
   /* which build is on the phone: asked from the shell, so it always matches the APK */
@@ -550,6 +660,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
   window.addEventListener('pageshow', function () { schedule(); });
   window.addEventListener('load', function () { setTimeout(schedule, 2500); });
+  window.addEventListener('load', function () { setTimeout(function () { coldTap(0) }, 2200); });
 
   /* the app is served from the bundle; a service worker would only cache stale copies */
   try {
