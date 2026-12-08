@@ -1052,7 +1052,7 @@ function hm(t){var a=String(t).split(':'),h=+a[0]; return (h%12||12)+':'+a[1]+' 
 function speed(km,mn){return mn>0?num(km/(mn/60)):'—'}
 function funStrip(A,per){return '<div class="funstrip">🚲 الرحلات '+per+': '+(A.rides?'<b class="num">'+num(A.bikeKm)+' كم</b> · <b class="num">'+hrs(A.bikeMin)+'</b> · <span class="num">'+A.rides+' '+rideW(A.rides)+'</span>':'مفيش رحلات')+'</div>'}
 /* ---------- trip measurement: distance and average speed straight from the GPS ---------- */
-var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null,warn:'',hint:'',diag:null,endWhy:'',path:[]};
+var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null,warn:'',hint:'',diag:null,endWhy:'',path:[],npath:''};
 var TRIP_KEY='yawmi.trip';
 function tripNative(){return !!(window.YawmiTrip&&window.YawmiTrip.start)}
 /* What the phone actually says about the tracker: permission level, providers, fixes received.
@@ -1064,8 +1064,9 @@ function tripApply(r){
   if(r.points) TRIP.pts=r.points;
   if(r.lastFixAt) TRIP.fixAt=r.lastFixAt;
   if(r.accuracy!=null) TRIP.acc=r.accuracy;
-  if(r.path&&window.YawmiMap){
-    try{ var q=YawmiMap.dec(r.path); if(q&&q.length>(TRIP.path||[]).length) TRIP.path=q }catch(e){}
+  if(r.path&&window.YawmiMap&&r.path!==TRIP.npath){
+    TRIP.npath=r.path;
+    try{ var q=YawmiMap.dec(r.path); if(q&&q.length>=(TRIP.path||[]).length) TRIP.path=q }catch(e){}
   }
   TRIP.diag=r; tripReadDiag();
 }
@@ -3255,7 +3256,7 @@ var A_={
   delnote:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.notes=d.notes.filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
   startride:function(){
     st.rideStart=Date.now(); st.rideEnd=null;
-    TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.acc=null; TRIP.fixAt=0; TRIP.err=''; TRIP.path=[];
+    TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.acc=null; TRIP.fixAt=0; TRIP.err=''; TRIP.path=[]; TRIP.npath='';
     tripSave(); commit('state'); tripWatch(true); toast('بدأت الرحلة. سلامتك');
   },
   endride:function(){
@@ -3279,7 +3280,7 @@ var A_={
     YawmiMap.open({pts:pts,meta:longDate(ui.dayKey)+' · '+num(km)+' كم'+(mn?' · '+hrs(mn)+' · '+speed(km,mn)+' كم/س':'')+(b.s&&b.e?' · '+hm(b.s)+' – '+hm(b.e):'')});
   },
   openloc:function(){ if(window.YawmiTrip&&window.YawmiTrip.openLocationSettings) window.YawmiTrip.openLocationSettings() },
-  cancelride:function(){tripStop(); st.rideStart=null; st.rideEnd=null; TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.fixAt=0; TRIP.path=[]; tripSave(); commit('state')},
+  cancelride:function(){tripStop(); st.rideStart=null; st.rideEnd=null; TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.fixAt=0; TRIP.path=[]; TRIP.npath=''; tripSave(); commit('state')},
   bkkm:function(a){var el=document.getElementById('bkKm'); if(el){el.value=a; el.focus()}},
   bkmin:function(a){var h=document.getElementById('bkH'), m=document.getElementById('bkM'); a=+a; if(h) h.value=Math.floor(a/60)||''; if(m) m.value=(a%60)||''},
   addbike:function(){
