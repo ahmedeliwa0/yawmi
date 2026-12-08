@@ -650,6 +650,18 @@ label.btn{display:inline-block; cursor:pointer}
 .srhit .st{flex:1; min-width:0; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .srhit .sd{font-size:11.5px; color:var(--muted); flex:none}
 .srnote{font-size:13px; color:var(--muted); padding:6px 0 2px; line-height:1.6}
+/* أوامر يومي */
+.cmdbar{display:flex;align-items:center;gap:10px;width:100%;text-align:right;margin-top:10px;border-radius:14px;padding:14px}
+.cmdbar .cb-i{font-size:18px;line-height:1}
+.cmdbar .cb-t{flex:1;opacity:.7;font-size:14px}
+.cmdlog{max-height:44vh;overflow:auto;display:grid;gap:8px;margin:4px 0 10px;padding:2px}
+.cmdb{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.cmdb.u{justify-self:start;background:var(--accent);color:#06201b;border-end-end-radius:4px}
+.cmdb.a{justify-self:end;background:rgba(127,127,127,.12);border:1px solid rgba(127,127,127,.22);border-end-start-radius:4px}
+.cmdb .cundo{margin-top:8px;display:inline-block}
+.cmdrow{display:flex;gap:8px;align-items:center}
+.cmdrow input{flex:1;min-width:0}
+.cmdchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 </style>
 
 <div class="wrap" id="app" dir="rtl" lang="ar">
@@ -699,7 +711,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.17'};
+var APP_VER={name:'0.1.18'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -1703,6 +1715,7 @@ function dayView(){
     (isToday?'':'<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div>')+'</div>';
 
   var hNav=h; h='';
+  hNav+='<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر يومي"><span class="cb-i" aria-hidden="true">💬</span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
   // summary
   var sc=m.tracked?Math.round(m.score):0;
   h+='<div class="card"><div class="score-head"><div class="big num">'+sc+'<small>%</small></div><div><div class="lvl">'+(m.tracked?lvl(m.score):'لسه ما بدأتش')+'</div><div class="muted" style="font-size:13px;margin-top:4px">درجة اليوم (مهام + صلاة)</div></div></div>'+dayMeters(m,d)+'</div>';
@@ -3731,6 +3744,17 @@ var A_={
   emback:function(){ui.eMom=false; ui.momBig=null; render(); window.scrollTo(0,0); swap()},
   openpage:function(a){ui.page=a; render(); window.scrollTo(0,0); swap()},
   feedopen:function(){ui.page='feeds'; render(); window.scrollTo(0,0); swap()},
+  cmdopen:function(){cmdOpen()},
+  cmdclose:function(){cmdClose()},
+  cmdstop:function(){},
+  cmdsend:function(){cmdSend()},
+  cmdchip:function(a){cmdSend(a)},
+  cmdundo:function(){
+    var fn=CMDLASTUNDO; CMDLASTUNDO=null;
+    if(!fn) return;
+    try{fn()}catch(e){}
+    CMDLOG.push({w:'a',t:'تراجعت.'}); cmdSaveLog(); cmdDrawLog();
+  },
   feedadd:function(){feedAddFromUrl(val('fUrl'))},
   feedpaste:function(){feedAddFromText(val('fTxt'),'ملف مستورد')},
   feedrefresh:function(a){feedRefresh(a,true)},
@@ -3977,6 +4001,291 @@ document.addEventListener('change',function(e){
   fr.onerror=function(){ toast('مقدرتش أقرا الملف') };
   fr.readAsText(file);
 });
+/* ================= أوامر يومي: شريط بيفهم الكلام وينفذه =================
+   كله على الجهاز: مفيش سيرفر ولا مفتاح ولا نت. القارئ هنا بيحوّل الجملة المصرية
+   لخطة (افتح / مهمة / موعد / مصروف)، والمنفّذ بيعملها في بيانات يومي نفسها. */
+/* >>> cmd-core */
+var CMDPEND = null;
+
+/* الحروف والأرقام: تشكيل وتطويل وأرقام عربية وهندية وألف ويا وتاء مربوطة */
+function cmdNorm(s){
+  s = String(s == null ? '' : s);
+  s = s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
+  s = s.replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660) });
+  s = s.replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0) });
+  s = s.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه');
+  s = s.replace(/[،,؛;!؟?"«»]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s;
+}
+function cmdHas(s, words){ return new RegExp('(^|\\s)(?:' + words + ')(?=\\s|$)').test(s) }
+
+var CMD_SECS = [
+  ['tasks', 'المهمات|مهام|المهام|مهمات|تاسك|التاسكات'],
+  ['notes', 'الملاحظات|ملاحظات|نوتس'],
+  ['spend', 'المصاريف|مصاريف|المصروف|مصروفي|الفلوس|الميزانيه|الميزانية'],
+  ['fun', 'الرحلات|رحلات|الرحله|الركوب|العجله'],
+  ['cal', 'التقويم|المواعيد|مواعيدي|الكالندر|الكاليندر'],
+  ['study', 'الدراسه|المذاكره|المواد|الامتحانات'],
+  ['habits', 'العادات|عاداتي|العاده'],
+  ['pray', 'الصلاه|الصلوات|صلاتي'],
+  ['week', 'الاسبوع|مراجعه الاسبوع'],
+  ['moments', 'اللحظات|الممنتس|لحظات'],
+  ['goals', 'الاهداف|اهدافي|الجولز']
+];
+var CMD_SECNAME = { tasks: 'المهمات', notes: 'الملاحظات', spend: 'المصاريف', fun: 'الرحلات', cal: 'التقويم', study: 'الدراسة', habits: 'العادات', pray: 'الصلاة', week: 'مراجعة الأسبوع', moments: 'اللحظات', goals: 'الأهداف' };
+
+var CMD_WDS = [['السبت', 6], ['الاحد', 0], ['الاتنين', 1], ['الاثنين', 1], ['التلاته', 2], ['التلات', 2], ['الثلاثاء', 2], ['الاربعاء', 3], ['الاربع', 3], ['الخميس', 4], ['الجمعه', 5]];
+
+function cmdNextWd(w){
+  var t = todayKey(), cur = new Date(t + 'T12:00:00').getDay(), diff = (w - cur + 7) % 7;
+  return addDays(t, diff);
+}
+function cmdDayOf(s){
+  var t = todayKey(), i;
+  if (/بعد بكره|بعد غد/.test(s)) return { k: addDays(t, 2), label: 'بعد بكرة' };
+  if (/بكره|غدا/.test(s)) return { k: addDays(t, 1), label: 'بكرة' };
+  if (/امبارح|امس/.test(s)) return { k: addDays(t, -1), label: 'امبارح' };
+  if (/النهارده|اليوم/.test(s)) return { k: t, label: 'النهارده' };
+  for (i = 0; i < CMD_WDS.length; i++) {
+    if (cmdHas(s, CMD_WDS[i][0])) return { k: cmdNextWd(CMD_WDS[i][1]), label: 'يوم ' + CMD_WDS[i][0], wd: CMD_WDS[i][1] };
+  }
+  return null;
+}
+/* الجزء اللي بيقول صباح ولا مساء، لوحده */
+function cmdPeriod(s){
+  if (/نص الليل|منتصف الليل/.test(s)) return 'mid';
+  if (/قبل الضهر|قبل الظهر|الصبح|صباحا|الفجر/.test(s)) return 'am';
+  if (/العصر|بعد الضهر|بعد الظهر|المغرب|بالليل|الليل|مساء|بالعشا|العشا/.test(s)) return 'pm';
+  if (/الضهر|الظهر/.test(s)) return 'noon';
+  return '';
+}
+/* الوقت: «٥ العصر» و«٨ بالليل» و«٥:٣٠» و«٥ ونص» و«٦ الا ربع» و«الضهر» و«نص الليل» */
+function cmdTime(s){
+  var period = cmdPeriod(s), m = /(?:^|\s)(\d{1,2})(?::(\d{1,2}))?(?=\s|$)/.exec(s), h = null, mi = 0;
+  if (m) { h = +m[1]; mi = m[2] ? +m[2] : 0 }
+  if (/ونص|و نص/.test(s)) mi = 30;
+  if (/وربع|و ربع/.test(s)) mi = 15;
+  if (/الا ربع/.test(s)) { if (h != null) h -= 1; mi = 45 }
+  if (/الا نص/.test(s)) { if (h != null) h -= 1; mi = 30 }
+  if (h == null) {
+    if (period === 'mid') return { h: 0, mi: 0 };
+    if (period === 'noon') return { h: 12, mi: 0 };
+    return null;                       /* «بالليل» لوحدها مش وقت كفاية */
+  }
+  if (period === 'mid') h = 0;
+  else if (period === 'noon') h = 12;
+  else if (period === 'pm') { if (h < 12) h += 12 }
+  else if (period === 'am') { if (h === 12) h = 0 }
+  else if (h < 12) return { h: h, mi: mi, amb: true };   /* ٨ لوحدها: الصبح ولا بالليل؟ */
+  if (h > 23 || mi > 59) return null;
+  return { h: h, mi: mi };
+}
+/* الكلام اللي اتقرا كأمر أو وقت أو مبلغ بيتشال من العنوان — بنفس الحروف اللي هو كتبها */
+var CMD_NOUNS = 'مهمه|تاسك|واجب|موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله';
+var CMD_STOP = 'ضيف|ضيفلي|اضف|اضيف|زود|زودلي|حط|حطلي|سجل|سجللي|فكرني|ذكرني|نبهني|افتكرني|افتح|افتحلي|وديني|وريني|روح|خش|ادخل|اذهب|خدني|صرفت|دفعت|اشتريت|صرف|دفع|علي|على|في|الساعه|ساعه|جنيه|ج\\.م|ج|ريال|دولار|بعد|بكره|غدا|النهارده|اليوم|امبارح|الضهر|الظهر|العصر|المغرب|الصبح|صباحا|بالليل|الليل|مساء|بالعشا|العشا|الفجر|نص|وربع|ربع|الا|ونص|كمان|بس|دلوقتي';
+function cmdLoose(w){ return w.replace(/ا/g, '[اأإآ]').replace(/ه/g, '[هة]').replace(/ي/g, '[يى]').replace(/و/g, '[وؤ]') }
+var CMD_STOP_RE = new RegExp('(^|\\s)(?:' + CMD_STOP.split('|').map(cmdLoose).join('|') + ')(?=\\s|$)', 'g');
+var CMD_NOUN_RE = new RegExp('(^|\\s)(?:' + CMD_NOUNS.split('|').map(cmdLoose).join('|') + ')(?=\\s|$)', 'g');
+var CMD_WD_RE = new RegExp('(^|\\s)(?:' + CMD_WDS.map(function (x) { return cmdLoose(x[0]) }).join('|') + ')(?=\\s|$)', 'g');
+function cmdStripRaw(raw, keepNouns){
+  var out = ' ' + String(raw == null ? '' : raw).replace(/[،,؛;!؟?"«»]/g, ' ') + ' ';
+  if (!keepNouns) out = out.replace(CMD_NOUN_RE, ' ');
+  out = out.replace(CMD_STOP_RE, ' ').replace(CMD_WD_RE, ' ');
+  out = out.replace(/(^|\s)[\d٠-٩۰-۹]{1,6}(?::[\d٠-٩۰-۹]{1,2})?(?=\s|$)/g, ' ');
+  return out.replace(/\s+/g, ' ').trim();
+}
+function cmdCat(n){
+  n = String(n || '');
+  if (/مواصلات|تاكسي|مشوار|اتوبيس|ميكروباص|بنزين/.test(n)) return 'transport';
+  if (/شاي|قهوه|نسكافيه/.test(n)) return 'tea';
+  if (/لبان|سجاير|اندومي/.test(n)) return 'gum';
+  if (/مناديل|كلينكس/.test(n)) return 'tissue';
+  if (/مياه|ميه|عصير|بيبسي|كولا/.test(n)) return 'water';
+  return 'other';
+}
+/* الجملة → خطة. مفيش تنفيذ هنا خالص. */
+function cmdParse(raw){
+  var s = cmdNorm(raw), i;
+  if (!s) return { intent: 'ask', q: 'اكتب الأمر الأول.' };
+
+  /* سؤال متبادل: الأمر كان ناقص، والرد ده هو الجزء الناقص */
+  if (CMDPEND) {
+    var p0 = CMDPEND, tm0 = cmdTime(s), d0 = cmdDayOf(s), rest = cmdStripRaw(raw);
+    if (!rest && (tm0 || d0)) {
+      CMDPEND = null;
+      var kk = (d0 && d0.k) || p0.k, dl = (d0 && d0.label) || p0.dayLabel;
+      if (!tm0) return { intent: 'ask', q: 'الساعة كام؟' };
+      return { intent: p0.intent, k: kk, dayLabel: dl, title: p0.title, time: tm0 };
+    }
+    if (!rest && p0.amb != null) {
+      var per = cmdPeriod(s);
+      if (per) {
+        CMDPEND = null;
+        var hh = p0.amb;
+        if (per === 'pm') hh = (hh < 12) ? hh + 12 : hh;
+        else if (per === 'am') hh = (hh === 12) ? 0 : hh;
+        else if (per === 'noon') hh = 12;
+        else if (per === 'mid') hh = 0;
+        return { intent: p0.intent, k: (d0 && d0.k) || p0.k, dayLabel: (d0 && d0.label) || p0.dayLabel, title: p0.title, time: { h: hh, mi: 0 } };
+      }
+    }
+    CMDPEND = null;
+  }
+
+  /* 1) افتح قسم */
+  if (cmdHas(s, 'افتح|افتحلي|وديني|وريني|روح|خش|ادخل|اذهب|خدني')) {
+    for (i = 0; i < CMD_SECS.length; i++) {
+      if (new RegExp(CMD_SECS[i][1]).test(s)) return { intent: 'open', sec: CMD_SECS[i][0] };
+    }
+  }
+  /* 2) مصروف */
+  if (cmdHas(s, 'صرفت|دفعت|اشتريت|صرف|دفع')) {
+    var mm = /(?:^|\s)(\d{1,6})(?=\s|$)/.exec(s);
+    if (!mm) return { intent: 'ask', q: 'صرفت كام؟' };
+    var day0 = cmdDayOf(s);
+    var note0 = cmdStripRaw(raw) || cmdStripRaw(raw, true);
+    return {
+      intent: 'spend', k: (day0 && day0.k) || todayKey(), dayLabel: (day0 && day0.label) || 'النهارده',
+      amount: +mm[1], note: note0, cat: cmdCat(note0)
+    };
+  }
+  /* 3) مهمة أو موعد */
+  var addV = cmdHas(s, 'ضيف|ضيفلي|اضف|اضيف|زود|زودلي|حط|حطلي|سجل|سجللي');
+  var remV = cmdHas(s, 'فكرني|ذكرني|نبهني|افتكرني');
+  var evW = /موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله/.test(s);
+  var tkW = /مهمه|تاسك|واجب/.test(s);
+  var when = cmdDayOf(s), tm = cmdTime(s), title = cmdStripRaw(raw) || cmdStripRaw(raw, true);
+  var intent = (addV || remV) ? ((evW && !tkW) ? 'event' : 'task') : (tm ? 'event' : ((when && title) ? 'event' : ''));
+  if (!intent) return { intent: 'ask', q: 'مش فاهم الأمر. جرّب: افتح المهمات · ضيف مهمة … · بكره ٥ العصر دكتور · صرفت ٥٠ جنيه أكل' };
+  if (!title) return { intent: 'ask', q: (intent === 'event' ? 'الموعد ده عن إيه؟' : 'المهمة دي إيه؟') };
+  var k = (when && when.k) || todayKey();
+  if (intent === 'event' && !tm) {
+    CMDPEND = { intent: 'event', k: k, dayLabel: when && when.label, title: title, amb: null };
+    return { intent: 'ask', q: 'الساعة كام؟' };
+  }
+  if (tm && tm.amb) {
+    CMDPEND = { intent: intent, k: k, dayLabel: when && when.label, title: title, amb: tm.h };
+    return { intent: 'ask', q: 'الساعة ' + tm.h + ' الصبح ولا بالليل؟' };
+  }
+  /* يوم محدد عدّى: نفس اليوم الأسبوع الجاي */
+  if (tm && when && when.wd != null) {
+    var ms0 = new Date(k + 'T00:00:00').getTime() + (tm.h * 60 + tm.mi) * 60000;
+    if (ms0 < Date.now() - 60000) { k = addDays(k, 7); when.label = when.label + ' الجاي' }
+  }
+  return { intent: intent, k: k, dayLabel: when && when.label, title: title, time: tm, remind: !!(remV || tm) };
+}
+/* <<< cmd-core */
+
+/* ---------- التنفيذ: بيلمس بيانات يومي ---------- */
+function cmdClockTxt(t){ return t ? ((t.h % 12 || 12) + ':' + p2(t.mi) + ' ' + (t.h >= 12 ? 'م' : 'ص')) : '' }
+function cmdWhenTxt(p){
+  var out = 'يوم ' + longDate(p.k);
+  if (p.time) out += ' الساعة ' + cmdClockTxt(p.time);
+  return out;
+}
+var CMDNAV = {
+  tasks: function () { ui.dayKey = todayKey(); setTab('day'); A_.openpage('tasks') },
+  notes: function () { ui.dayKey = todayKey(); setTab('day'); A_.openpage('notes') },
+  spend: function () { A_.gospend() },
+  fun: function () { A_.gofun() },
+  cal: function () { setTab('cal') },
+  study: function () { setTab('study') },
+  habits: function () { ui.dayKey = todayKey(); setTab('day'); A_.dsub('habits') },
+  pray: function () { ui.dayKey = todayKey(); setTab('day'); A_.dsub('pray') },
+  week: function () { A_.wgo('week') },
+  moments: function () { ui.dayKey = todayKey(); setTab('moments') },
+  goals: function () { setTab('goals') }
+};
+function cmdDo(p){
+  if (p.intent === 'ask') return { say: p.q };
+  if (p.intent === 'open') {
+    var go = CMDNAV[p.sec];
+    if (!go) return { say: 'القسم ده مش موجود.' };
+    go();
+    return { say: 'فتحت ' + (CMD_SECNAME[p.sec] || 'القسم'), close: true };
+  }
+  if (p.intent === 'task') {
+    var d = editDay(p.k), rec = { id: uid(), t: p.title, k: 'other', d: false, c: Date.now(), r: p.time ? p2(p.time.h) + ':' + p2(p.time.mi) : null };
+    d.tasks.push(rec); commit(p.k);
+    return {
+      say: 'ضفت مهمة «' + p.title + '» ' + cmdWhenTxt(p) + (p.time ? '، وهنبهك في ميعادها.' : '.'),
+      undo: function () { var dd = editDay(p.k); dd.tasks = dd.tasks.filter(function (x) { return x.id !== rec.id }); commit(p.k); render() }
+    };
+  }
+  if (p.intent === 'event') {
+    var ms = new Date(p.k + 'T00:00:00').getTime() + (p.time.h * 60 + p.time.mi) * 60000;
+    var id = uid();
+    evSave(p.k, { id: id, t: p.title, s: ms, e: ms + 30 * 60000, cal: '', pid: '', loc: '', w: 'app' });
+    return {
+      say: 'حجزتلك موعد «' + p.title + '» ' + cmdWhenTxt(p) + '، وهينبهك في ميعاده.',
+      undo: function () { evDrop(p.k, id); render() }
+    };
+  }
+  if (p.intent === 'spend') {
+    var dd2 = editDay(p.k), n = new Date();
+    if (!dd2.expenses) dd2.expenses = [];
+    var er = { id: uid(), c: p.cat, a: r2(p.amount), n: p.cat === 'other' ? (p.note || '') : '', at: p2(n.getHours()) + ':' + p2(n.getMinutes()) };
+    dd2.expenses.push(er); commit(p.k);
+    return {
+      say: 'سجلت ' + num(p.amount) + ' جنيه' + (p.note ? ' على «' + p.note + '»' : '') + ' ' + (p.dayLabel || 'النهارده') + '.',
+      undo: function () { var d3 = editDay(p.k); d3.expenses = d3.expenses.filter(function (x) { return x.id !== er.id }); commit(p.k); render() }
+    };
+  }
+  return { say: 'مش عارف أنفذ الأمر ده.' };
+}
+
+/* ---------- الشريط نفسه ---------- */
+var CMDLOG = [], CMDLASTUNDO = null;
+try { CMDLOG = JSON.parse(localStorage.getItem('yawmi.cmd') || '[]') || [] } catch (e) { CMDLOG = [] }
+function cmdSaveLog(){ try { localStorage.setItem('yawmi.cmd', JSON.stringify(CMDLOG.slice(-40))) } catch (e) {} }
+function cmdDrawLog(){
+  var log = document.getElementById('cmdLog');
+  if (!log) return;
+  var rows = CMDLOG.slice(-30);
+  log.innerHTML = rows.map(function (m, i) {
+    var last = (i === rows.length - 1);
+    return '<div class="cmdb ' + (m.w === 'u' ? 'u' : 'a') + '">' + esc(m.t) +
+      (m.w === 'a' && last && CMDLASTUNDO ? '<button class="btn sm cundo" data-act="cmdundo">تراجع</button>' : '') + '</div>';
+  }).join('');
+  log.scrollTop = log.scrollHeight;
+}
+function cmdClose(){ var b = document.getElementById('cmdBox'); if (b && b.parentNode) b.parentNode.removeChild(b) }
+function cmdOpen(){
+  cmdClose();
+  var chips = ['افتح المهمات', 'بكره ٥ العصر دكتور', 'صرفت ٢٠ جنيه شاي', 'فكرني أذاكر بكره ٨ بالليل'];
+  var box = document.createElement('div');
+  box.id = 'cmdBox'; box.className = 'edb'; box.setAttribute('data-act', 'cmdclose');
+  box.innerHTML = '<div class="sh" role="dialog" aria-label="أوامر يومي" data-act="cmdstop">' +
+    '<h3>أوامر يومي</h3>' +
+    '<div class="muted" style="font-size:12px;margin-bottom:8px">اكتب وأنا أنفذ. مثال: «بكره ٥ العصر دكتور»، «ضيف مهمه سلم الواجب الجمعه ٥ العصر»، «صرفت ٥٠ جنيه أكل».</div>' +
+    '<div id="cmdLog" class="cmdlog"></div>' +
+    '<div class="cmdrow"><input id="cmdIn" type="text" placeholder="اكتب أمرك" data-enter="cmdsend" autocomplete="off"><button class="btn primary" data-act="cmdsend">نفّذ</button></div>' +
+    '<div class="cmdchips">' + chips.map(function (c) { return '<button class="chip" data-act="cmdchip" data-arg="' + esc(c) + '">' + esc(c) + '</button>' }).join('') + '</div>' +
+    '<div class="row" style="margin-top:10px"><button class="btn" data-act="cmdclose" style="flex:1">اقفل</button></div>' +
+    '</div>';
+  document.body.appendChild(box);
+  cmdDrawLog();
+  setTimeout(function () {
+    var i = document.getElementById('cmdIn');
+    if (i) { i.focus(); try { i.selectionStart = i.selectionEnd = i.value.length } catch (e) {} }
+  }, 80);
+}
+function cmdSend(txt){
+  var raw = String(txt == null ? (val('cmdIn') || '') : txt).trim();
+  if (!raw) { var i = document.getElementById('cmdIn'); if (i) i.focus(); return }
+  var inp = document.getElementById('cmdIn'); if (inp) inp.value = '';
+  CMDLOG.push({ w: 'u', t: raw });
+  var p, res;
+  try { p = cmdParse(raw) } catch (e) { p = { intent: 'ask', q: 'مقدرتش أقرا الأمر ده، جرّب صيغة تانية.' } }
+  try { res = cmdDo(p) } catch (e) { res = { say: 'مقدرتش أنفذ: ' + ((e && e.message) || e) } }
+  CMDLASTUNDO = res.undo || null;
+  CMDLOG.push({ w: 'a', t: res.say });
+  cmdSaveLog();
+  if (res.close) { cmdClose(); toast(res.say); return }
+  cmdDrawLog();
+  try { hap(12) } catch (e) {}
+}
+
 /* ---------- boot ---------- */
 (function(){
   var n=new Date();
