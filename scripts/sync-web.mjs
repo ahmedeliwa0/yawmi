@@ -10,6 +10,7 @@ const FILES = [
   'config.js',
   'shim.js',
   'native.js',
+  'map.js',
   'sw.js',
   'manifest.webmanifest',
   'icon-192.png',

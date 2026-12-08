@@ -47,6 +47,7 @@ public class TripService extends Service implements LocationListener {
     private static final double MAX_JUMP = 60;             // metres in under 3 s
     private static final double MAX_SPEED = 45;            // m/s, about 162 km/h
     private static final int RESYNC_AFTER = 8;             // skipped fixes in a row before re-anchoring
+    private static final double MIN_PATH = 12;             // metres between stored route points
 
     private LocationManager lm;
     private PowerManager.WakeLock lock;
@@ -105,6 +106,7 @@ public class TripService extends Service implements LocationListener {
                     .putInt("fixes", 0).putInt("rej", 0).putInt("skip", 0)
                     .putFloat("best", 999f).putString("prov", "").putString("provErr", "")
                     .putInt("subs", 0).putInt("retries", 0)
+                    .putString("path", "").putInt("pN", 0).putInt("pLat", 0).putInt("pLon", 0)
                     .putBoolean("running", true).apply();
             skippedRun = 0;
             retries = 0;
@@ -185,11 +187,16 @@ public class TripService extends Service implements LocationListener {
                 long t = l.getTime() > 0 ? l.getTime() : System.currentTimeMillis();
                 /* only a fresh last-known point is worth anything; an old one would be a jump */
                 if (acc > MAX_ACCURACY_COARSE || System.currentTimeMillis() - t > 120000L) continue;
+                int ilat = (int) Math.round(l.getLatitude() * 1e5);
+                int ilon = (int) Math.round(l.getLongitude() * 1e5);
                 sp.edit().putLong("lat", Double.doubleToRawLongBits(l.getLatitude()))
                         .putLong("lon", Double.doubleToRawLongBits(l.getLongitude()))
                         .putLong("lastT", t)
                         .putBoolean("hasPoint", true)
-                        .putString("seed", p).apply();
+                        .putString("seed", p)
+                        .putString("path", encChunk(ilat) + encChunk(ilon))
+                        .putInt("pLat", ilat).putInt("pLon", ilon).putInt("pN", 1)
+                        .apply();
                 return;
             } catch (Exception ignored) {
             }
@@ -234,6 +241,7 @@ public class TripService extends Service implements LocationListener {
                 e.putLong("lat", Double.doubleToRawLongBits(lat));
                 e.putLong("lon", Double.doubleToRawLongBits(lon));
                 e.putLong("lastT", t);
+                addPath(e, lat, lon);
                 skippedRun = 0;
                 changed = true;
             } else {
@@ -252,6 +260,7 @@ public class TripService extends Service implements LocationListener {
             e.putLong("lon", Double.doubleToRawLongBits(lon));
             e.putLong("lastT", t);
             e.putBoolean("hasPoint", true);
+            addPath(e, lat, lon);
             changed = true;
         }
         e.apply();
@@ -270,6 +279,44 @@ public class TripService extends Service implements LocationListener {
             float km = sp.getFloat("dist", 0f) / 1000f;
             notifyText("يومي بيسجّل الرحلة", "المسافة " + (Math.round(km * 10) / 10.0) + " كم · القياس شغال");
         }
+    }
+
+    /**
+     * The shape of the ride, kept here rather than in the page: Android freezes the WebView when
+     * the screen locks, so a route recorded in JavaScript would have a hole for exactly the part
+     * of the ride he was not looking at. One point every 12 m, appended as an encoded polyline;
+     * a long ride thins out instead of stopping, so even four hours fits in about 20 KB.
+     */
+    private void addPath(SharedPreferences.Editor e, double lat, double lon) {
+        int ilat = (int) Math.round(lat * 1e5);
+        int ilon = (int) Math.round(lon * 1e5);
+        int n = sp.getInt("pN", 0);
+        if (n > 0) {
+            int plat = sp.getInt("pLat", 0), plon = sp.getInt("pLon", 0);
+            float[] out = new float[1];
+            Location.distanceBetween(plat / 1e5, plon / 1e5, lat, lon, out);
+            double th = MIN_PATH;
+            if (n >= 8000) th = 96;
+            else if (n >= 6000) th = 48;
+            else if (n >= 4000) th = 24;
+            if (out[0] < th) return;
+            e.putString("path", sp.getString("path", "") + encChunk(ilat - plat) + encChunk(ilon - plon));
+        } else {
+            e.putString("path", encChunk(ilat) + encChunk(ilon));
+        }
+        e.putInt("pLat", ilat).putInt("pLon", ilon).putInt("pN", n + 1);
+    }
+
+    /** One value of the encoded-polyline format the ride page decodes. */
+    private static String encChunk(int v) {
+        int u = v < 0 ? ~(v << 1) : (v << 1);
+        StringBuilder sb = new StringBuilder();
+        while (u >= 0x20) {
+            sb.append((char) ((0x20 | (u & 0x1f)) + 63));
+            u >>= 5;
+        }
+        sb.append((char) (u + 63));
+        return sb.toString();
     }
 
     /**

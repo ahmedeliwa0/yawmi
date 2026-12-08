@@ -190,6 +190,7 @@ public class YawmiTrackPlugin extends Plugin {
         o.put("retries", sp.getInt("retries", 0));
         o.put("prov", sp.getString("prov", ""));
         o.put("provErr", sp.getString("provErr", ""));
+        o.put("path", sp.getString("path", ""));
         return o;
     }
 }
