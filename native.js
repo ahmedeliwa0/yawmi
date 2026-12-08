@@ -292,16 +292,37 @@
       rows: open.slice(1, 3).map(function (t) { return '• ' + t.t + (t.r ? ' · ' + wHM(t.r) : ''); })
     };
 
-    var list = [];
+    /* the same source the calendar page reads: the phone's calendar (read by the app at
+       start-up, two weeks ahead) plus the appointments يومي itself recorded.
+       end is carried too, so an appointment that is still running stays on the card. */
+    var list = [], nowMs = Date.now(), seen = {};
     var C = A.cal ? A.cal() : null;
-    if (C && C.ev) {
-      C.ev.filter(function (e) { return e && e.begin && !e.allDay; })
-        .sort(function (a, b) { return a.begin - b.begin; })
-        .slice(0, 8)
-        .forEach(function (e) {
-          list.push({ t: e.title || 'موعد', at: e.begin, when: wClock(e.begin), day: wDay(e.begin) });
-        });
+    var ph = (C && (C.wEv || C.ev)) || [];
+    ph.forEach(function (e) { if (e && e.eventId) seen[String(e.eventId)] = 1; });
+    ph.forEach(function (e) {
+      if (!e) return;
+      var b, en;
+      if (e.allDay && e.d0) {
+        b = new Date(e.d0 + 'T00:00:00').getTime();
+        en = new Date((e.d1 || e.d0) + 'T00:00:00').getTime() + 86400000;
+      } else if (+e.begin) {
+        b = +e.begin; en = +e.end || b + 1800000;
+      } else return;
+      if (!(en > nowMs)) return;
+      list.push({ t: e.title || 'موعد', at: b, end: en, when: e.allDay ? 'طوال اليوم' : wClock(b), day: wDay(b) });
+    });
+    for (i = 0; i < 15; i++) {
+      var ek = A.addDays(tk, i), recs = (D[ek] && D[ek].evs) || [];
+      recs.forEach(function (x) {
+        if (!x || x.del) return;
+        if (x.pid && seen[String(x.pid)]) return;   /* the phone event is already in the list */
+        var b2 = +x.s, e2 = +x.e || b2 + 1800000;
+        if (!b2 || !(e2 > nowMs)) return;
+        list.push({ t: x.t || 'موعد', at: b2, end: e2, when: wClock(b2), day: wDay(b2) });
+      });
     }
+    list.sort(function (a, b) { return a.at - b.at; });
+    list = list.slice(0, 8);
 
     var keys = [];
     for (i = 0; i < 7; i++) keys.push(A.addDays(A.weekStart(tk), i));
@@ -321,7 +342,7 @@
       t3: 'صلاة ' + pray + ' من ' + (elapsed * 5)
     };
 
-    return { v: 1, ride: ride, tasks: tasks, cal: { list: list }, week: week };
+    return { v: 1, ride: ride, tasks: tasks, cal: { list: list, state: (C && C.wState) || 'wait' }, week: week };
   }
 
   var wPushed = 0;
@@ -339,18 +360,22 @@
     return true;
   };
 
-  /* A widget tapped ابدأ الرحلة: run the app's own start, so the ride is the same ride. */
+  /* A card was tapped: "go:<page>" walks to the page that card belongs to, and
+     "startride" runs the app's own start, so the ride is the same ride. */
   window.yawmiWidgetDo = function (a) {
     var A = app();
     if (!A) return false;
     if (a === 'startride') {
       var st = A.st ? A.st() : null;
-      if (st && st.rideStart) return true;
+      if (st && st.rideStart) { if (A.wgo) A.wgo('fun'); return true; }
       if (!A.startRide) return false;
+      if (A.wgo) A.wgo('fun');
       A.startRide();
       window.yawmiWidgetPush(true);
       return true;
     }
+    var m = /^go:(tasks|pray|cal|fun|week)$/.exec(String(a || ''));
+    if (m) return !!(A.wgo && A.wgo(m[1]));
     return true;
   };
 

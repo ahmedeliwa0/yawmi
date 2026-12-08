@@ -19,6 +19,11 @@ public class TasksWidgetProvider extends WidgetBase {
     }
 
     @Override
+    protected String dest() {
+        return "go:tasks";
+    }
+
+    @Override
     protected void fill(Context c, RemoteViews v, int size, JSONObject snap) {
         bigSize(v, size);
         show(v, R.id.panel, size >= 2);

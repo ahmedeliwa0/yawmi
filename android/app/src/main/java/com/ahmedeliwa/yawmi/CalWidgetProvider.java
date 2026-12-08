@@ -22,6 +22,11 @@ public class CalWidgetProvider extends WidgetBase {
     }
 
     @Override
+    protected String dest() {
+        return "go:cal";
+    }
+
+    @Override
     protected void fill(Context c, RemoteViews v, int size, JSONObject snap) {
         bigSize(v, size);
         show(v, R.id.nextLine, size >= 1);
@@ -43,7 +48,8 @@ public class CalWidgetProvider extends WidgetBase {
             for (int i = 0; i < list.length(); i++) {
                 JSONObject o = list.optJSONObject(i);
                 if (o == null) continue;
-                if (o.optLong("at", 0L) <= now) continue;
+                /* an appointment that is still running is still on the card */
+                if (o.optLong("end", o.optLong("at", 0L)) <= now) continue;
                 if (next == null) {
                     next = o;
                 } else {
@@ -54,8 +60,14 @@ public class CalWidgetProvider extends WidgetBase {
         }
         text(v, R.id.title, "التقويم");
         if (next == null) {
+            /* only claim there is nothing when the app really did read the calendar */
+            String st = cal.optString("state", "ok");
+            String why = "perm".equals(st) ? "اسمح للتقويم في يومي"
+                    : "wait".equals(st) ? "بنجيب مواعيدك…"
+                    : "err".equals(st) ? "التقويم مش راضي يقرا"
+                    : "مفيش مواعيد جاية";
             text(v, R.id.big, "—");
-            text(v, R.id.sub, "مفيش مواعيد جاية");
+            text(v, R.id.sub, why);
             text(v, R.id.nextLine, "");
             show(v, R.id.nextLine, false);
             show(v, R.id.row1, false);
@@ -63,7 +75,9 @@ public class CalWidgetProvider extends WidgetBase {
             show(v, R.id.row3, false);
             return;
         }
-        text(v, R.id.big, nz(next.optString("when"), "—"));
+        String when = nz(next.optString("when"), "—");
+        text(v, R.id.big, when);
+        bigFit(v, size, when);
         text(v, R.id.sub, nz(next.optString("day"), ""));
         text(v, R.id.nextLine, nz(next.optString("t"), "موعد"));
         int[] ids = {R.id.row1, R.id.row2, R.id.row3};

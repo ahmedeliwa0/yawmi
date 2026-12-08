@@ -25,6 +25,11 @@ public class RideWidgetProvider extends WidgetBase {
     }
 
     @Override
+    protected String dest() {
+        return "go:fun";
+    }
+
+    @Override
     protected void fill(Context c, RemoteViews v, int size, JSONObject snap) {
         bigSize(v, size);
         JSONObject r = snap.optJSONObject("ride");

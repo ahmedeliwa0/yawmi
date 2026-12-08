@@ -138,6 +138,8 @@ public class YawmiWidgetProvider extends AppWidgetProvider {
         }
         Intent open = new Intent(context, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        /* the prayer card opens the prayer page, not just the app */
+        open.putExtra("yawmi_do", "go:pray");
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
         views.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(context, 0, open, flags));

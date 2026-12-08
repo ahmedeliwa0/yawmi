@@ -18,6 +18,11 @@ public class WeekWidgetProvider extends WidgetBase {
     }
 
     @Override
+    protected String dest() {
+        return "go:week";
+    }
+
+    @Override
     protected void fill(Context c, RemoteViews v, int size, JSONObject snap) {
         bigSize(v, size);
         show(v, R.id.bar, size >= 1);

@@ -17,7 +17,7 @@ import org.json.JSONObject;
 /**
  * Shared plumbing for the home-screen widgets: one fixed dark palette that never reads the
  * app's theme, one layout per widget whose lower sections are hidden as the card gets smaller,
- * and a tap on the card that opens the app.
+ * and a tap on the card that opens the app on the page that card belongs to.
  */
 public abstract class WidgetBase extends AppWidgetProvider {
 
@@ -27,6 +27,11 @@ public abstract class WidgetBase extends AppWidgetProvider {
 
     /** Fill the card for one size bucket: 0 small, 1 medium, 2 large. */
     protected abstract void fill(Context context, RemoteViews views, int size, JSONObject snap);
+
+    /** Where a tap on the card lands inside the app ("go:tasks"); null opens the app as it was. */
+    protected String dest() {
+        return null;
+    }
 
     /** Nothing pushed yet: say so instead of showing zeros. */
     protected void fillEmpty(Context context, RemoteViews views, int size, String hint) {
@@ -41,6 +46,14 @@ public abstract class WidgetBase extends AppWidgetProvider {
     /** The headline shrinks with the card, so a number never crowds a 2x2 corner. */
     static void bigSize(RemoteViews v, int size) {
         v.setTextViewTextSize(R.id.big, TypedValue.COMPLEX_UNIT_SP, size == 0 ? 20 : size == 1 ? 23 : 26);
+    }
+
+    /** Same, but a headline that is a word ("طوال اليوم") rather than a number drops a step so
+     *  it is never cut off on the smallest card. */
+    static void bigFit(RemoteViews v, int size, String s) {
+        int n = s == null ? 0 : s.length();
+        int sp = size == 0 ? (n > 7 ? 17 : 20) : size == 1 ? (n > 11 ? 20 : 23) : 26;
+        v.setTextViewTextSize(R.id.big, TypedValue.COMPLEX_UNIT_SP, sp);
     }
 
     static void text(RemoteViews v, int id, String s) {
@@ -75,7 +88,7 @@ public abstract class WidgetBase extends AppWidgetProvider {
     RemoteViews build(Context c, int id) {
         RemoteViews v = new RemoteViews(c.getPackageName(), layout());
         int size = sizeOf(AppWidgetManager.getInstance(c), id);
-        v.setOnClickPendingIntent(R.id.root, openApp(c, 7000 + id, null));
+        v.setOnClickPendingIntent(R.id.root, openApp(c, 7000 + id, dest()));
         JSONObject snap = WidgetStore.snap(c);
         try {
             fill(c, v, size, snap);
