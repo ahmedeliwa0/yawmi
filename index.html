@@ -622,7 +622,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.8'};
+var APP_VER={name:'0.1.9'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -2277,7 +2277,35 @@ function calLabel(c){
    it created (pid); that id is how one appointment is shown once instead of twice. */
 function evRec(k,id){return ((days[k]&&days[k].evs)||[]).filter(function(x){return x.id===id})[0]||null}
 function evKey(x){return key(new Date(+x.s))}
-function ownEvs(k){return ((days[k]&&days[k].evs)||[]).filter(function(x){return evKey(x)===k})}
+function ownEvs(k){return ((days[k]&&days[k].evs)||[]).filter(function(x){return !x.del&&evKey(x)===k})}
+function evMarkDel(k,id){
+  var d=days[k]; if(!d||!d.evs) return;
+  d.evs.forEach(function(x){ if(x.id===id){ x.del=true; x.w='web' } });
+  commit(k);
+}
+/* A change made on the web touches only يومي's record. The next time the app opens it brings the
+   phone calendar in line with that record (or removes the phone event the web deleted), so both
+   surfaces show the same appointment. */
+function evReconcile(){
+  if(!calNative()||!CAL.granted||!window.YawmiCal) return;
+  var jobs=[];
+  Object.keys(days).forEach(function(k){
+    ((days[k]&&days[k].evs)||[]).forEach(function(x){ if(x.pid&&(x.del||x.w==='web')) jobs.push({k:k,x:x}) });
+  });
+  if(!jobs.length) return;
+  var work=jobs.slice(0,20).map(function(j){
+    var x=j.x;
+    if(x.del){
+      return window.YawmiCal.del({eventId:x.pid}).then(function(){ evDrop(j.k,x.id) }).catch(function(){});
+    }
+    return window.YawmiCal.update({eventId:x.pid,title:x.t,begin:+x.s,end:+x.e}).then(function(){
+      var d=editDay(j.k);
+      (d.evs||[]).forEach(function(y){ if(y.id===x.id) y.w='app' });
+      commit(j.k);
+    }).catch(function(){});
+  });
+  Promise.all(work).then(function(){ CAL.loadedFor=''; if(ui.tab==='cal') render() });
+}
 function evSave(k,rec){
   var d=editDay(k); d.evs=d.evs||[];
   var hit=false;
@@ -2292,9 +2320,13 @@ function evDrop(k,id){
 /* the day's list: the phone's own events plus the ones يومي recorded, minus any that are
    both (same phone event id), sorted by start time */
 function calAll(k){
-  var out=[], byPid={};
-  ((days[k]&&days[k].evs)||[]).forEach(function(x){ if(x.pid) byPid[String(x.pid)]=x });
+  var out=[], byPid={}, gone={};
+  ((days[k]&&days[k].evs)||[]).forEach(function(x){
+    if(x.del){ if(x.pid) gone[String(x.pid)]=1; return }
+    if(x.pid) byPid[String(x.pid)]=x;
+  });
   calFor(k).forEach(function(e){
+    if(e.eventId&&gone[String(e.eventId)]) return;
     var r=e.eventId?byPid[String(e.eventId)]:null;
     if(r){ e.recId=r.id; e.recDay=k }
     out.push(e);
@@ -2328,6 +2360,7 @@ function calEnsure(){
       var ks=calCells();
       return window.YawmiCal.events(calMs(ks[0]),calMs(ks[ks.length-1])+86400000).then(function(ev){
         CAL.ev=(ev&&ev.events)||[]; CAL.err=(ev&&ev.err)||'';
+        try{evReconcile()}catch(e){}
       });
     });
   }).catch(function(e){CAL.err=String((e&&(e.message||e))||'')}).then(function(){
@@ -2431,10 +2464,10 @@ function calEvFind(a){
   return {inst:inst||null,rec:rec||null,day:dk||(rec?evKey(rec):key(new Date(b||Date.now())))};
 }
 function calEvOpen(a,dur){
-  /* the browser cannot reach the phone's calendar, so an appointment is only changed where the
-     plugin exists: the web lists the events it recorded, it does not edit them */
-  if(!calNative()) return;
   var f=calEvFind(a); if(!f) return;
+  /* a browser cannot reach the phone's calendar: there an appointment opens only when يومي has
+     its own record of it, and saving changes that record */
+  if(!f.rec&&!calNative()) return;
   var inst=f.inst, rec=f.rec;
   var title=inst?inst.title:(rec?rec.t:'');
   var begin=inst?(+inst.begin):(rec?+rec.s:0);
@@ -2459,6 +2492,7 @@ function calEvOpen(a,dur){
     h+='<div class="muted" style="font-size:13px">موعد طوال اليوم: تقدر تغيّر اسمه أو تحذفه.</div>';
   }
   h+='<div class="muted" style="font-size:13px">التقويم: '+esc(c?calLabel(c):'يومي')+'</div>'+
+     (calNative()?'':'<div class="muted" style="font-size:12px">التعديل هنا في يومي، وبيتزامن مع تقويم الفون أول ما تفتح التطبيق.</div>')+
      '<div class="acts"><button class="btn primary" data-act="calevsave">حفظ</button><button class="btn" data-act="calevcancel">إلغاء</button><button class="btn" data-act="calevdel" style="color:var(--danger)">احذف</button></div>';
   var box=document.createElement('div'); box.id='calBox'; box.className='edb'; box.setAttribute('data-act','calevcancel');
   box.innerHTML='<div class="sh" data-act="calstop" role="dialog" aria-label="تعديل الموعد">'+h+'</div>';
@@ -2826,7 +2860,7 @@ var A_={
       var old=null;
       Object.keys(days).forEach(function(k){ ((days[k]&&days[k].evs)||[]).forEach(function(x){ if(x.id===recId) old=k }) });
       if(old&&old!==dk) evDrop(old,recId);
-      evSave(dk,{id:recId,t:t,s:beg,e:end,cal:cur.cal||'',pid:eventId||'',loc:cur.loc||''});
+      evSave(dk,{id:recId,t:t,s:beg,e:end,cal:cur.cal||'',pid:eventId||'',loc:cur.loc||'',w:eventId?'app':'web'});
     }
     var done=function(msg){ calEvClose(); CAL.loadedFor=''; toast(msg); if(ui.tab==='cal') render() };
     if(eventId){
@@ -2839,13 +2873,18 @@ var A_={
     if(!calEvUI) return;
     if(!confirm('تحذف الموعد ده؟')) return;
     var cur=calEvUI, recId=cur.recId, eventId=cur.eventId, dk=cur.day;
-    var dropRec=function(){ if(recId) evDrop(dk,recId) };
     var done=function(msg){ calEvClose(); CAL.loadedFor=''; toast(msg); if(ui.tab==='cal') render() };
     if(eventId){
       window.YawmiCal.del({eventId:eventId})
-        .then(function(){ dropRec(); done('اتحذف الموعد') })
-        .catch(function(){ if(recId){ dropRec(); done('اتشال من يومي، وتقويم الفون رفض الحذف') } else toast('التقويم رفض الحذف') });
-    }else{ dropRec(); done('اتحذف الموعد') }
+        .then(function(){ if(recId) evDrop(dk,recId); done('اتحذف الموعد') })
+        .catch(function(){
+          if(recId){ evMarkDel(dk,recId); done('اتشال من يومي، وتقويم الفون رفض الحذف') }
+          else toast('التقويم رفض الحذف');
+        });
+    }else{
+      if(recId) evMarkDel(dk,recId);
+      done('اتحذف الموعد');
+    }
   },
   edstop:function(){},
   edcancel:function(){edClose()},
