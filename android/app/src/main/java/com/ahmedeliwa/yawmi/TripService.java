@@ -1,5 +1,6 @@
 package com.ahmedeliwa.yawmi;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -8,6 +9,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.location.Location;
 import android.location.LocationListener;
@@ -20,13 +22,17 @@ import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 
 /**
- * Keeps measuring a bike trip while the screen is off.
+ * Keeps measuring a bike trip.
  *
  * The web layer cannot do this on its own: Android freezes a backgrounded WebView, so a trip
  * started in the app would stop counting the moment the screen locked. This foreground service
- * holds the GPS open, accumulates distance with the same filters the web code uses (drop fixes
- * worse than 25 m, drop moves under 5 m, drop jumps no bike makes), and writes the running total
- * to SharedPreferences so the app can read it whenever it comes back.
+ * holds the GPS open, accumulates distance with the same filters the web code uses (drop weak
+ * fixes, drop moves under 5 m, drop jumps no bike makes), and writes the running total to
+ * SharedPreferences so the app can read it whenever it comes back.
+ *
+ * It also keeps a small record of what actually happened — fixes received, fixes thrown away,
+ * the best accuracy seen, which provider answered, and whether the subscription itself failed —
+ * so a ride that measures nothing can say why instead of just showing 0.
  */
 public class TripService extends Service implements LocationListener {
 
@@ -35,16 +41,23 @@ public class TripService extends Service implements LocationListener {
     static final int NID = 4242;
     static final String ACTION_START = "com.ahmedeliwa.yawmi.TRIP_START";
 
-    private static final float MAX_ACCURACY = 25f;   // metres
-    private static final double MIN_SEGMENT = 5;     // metres
-    private static final double MAX_JUMP = 60;       // metres in under 3 s
-    private static final double MAX_SPEED = 45;      // m/s, about 162 km/h
+    private static final float MAX_ACCURACY = 40f;        // metres, with a precise location grant
+    private static final float MAX_ACCURACY_COARSE = 100f; // metres, when only approximate was given
+    private static final double MIN_SEGMENT = 5;           // metres
+    private static final double MAX_JUMP = 60;             // metres in under 3 s
+    private static final double MAX_SPEED = 45;            // m/s, about 162 km/h
+    private static final int RESYNC_AFTER = 8;             // skipped fixes in a row before re-anchoring
 
     private LocationManager lm;
     private PowerManager.WakeLock lock;
     private SharedPreferences sp;
     private long lastNotify = 0;
     private long lastWidget = 0;
+    private int skippedRun = 0;
+    private boolean coarseOnly = false;
+    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable watchdog;
+    private int retries = 0;
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -77,17 +90,8 @@ public class TripService extends Service implements LocationListener {
             } catch (Exception ignored) {
             }
         }
-        lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-        try {
-            if (lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 0f, this);
-            }
-            if (lm != null && lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000, 0f, this);
-            }
-        } catch (Exception ignored) {
-            // permission revoked while a trip runs: the service keeps the notification, no fixes
-        }
+        subscribe();
+        seed();
     }
 
     @Override
@@ -98,15 +102,26 @@ public class TripService extends Service implements LocationListener {
                     .putLong("start", System.currentTimeMillis()).putLong("end", 0L)
                     .putLong("lastT", 0L).putLong("lastFixAt", 0L).putFloat("accuracy", 0f)
                     .putBoolean("hasPoint", false)
+                    .putInt("fixes", 0).putInt("rej", 0).putInt("skip", 0)
+                    .putFloat("best", 999f).putString("prov", "").putString("provErr", "")
+                    .putInt("subs", 0).putInt("retries", 0)
                     .putBoolean("running", true).apply();
+            skippedRun = 0;
+            retries = 0;
+            seed();
         } else {
             sp.edit().putBoolean("running", true).apply();
         }
+        /* the request may have failed in onCreate (a provider that was off, a permission that
+           was not there yet), so try again now that the trip is really starting */
+        if (sp.getInt("subs", 0) == 0) subscribe();
+        startWatchdog();
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        stopWatchdog();
         try {
             if (lm != null) lm.removeUpdates(this);
         } catch (Exception ignored) {
@@ -120,16 +135,82 @@ public class TripService extends Service implements LocationListener {
         super.onDestroy();
     }
 
+    /**
+     * Ask both providers for fixes, each one separately, and write down what went wrong.
+     * This used to be a single try/catch that swallowed everything: one SecurityException on the
+     * GPS provider also skipped the network provider, and nothing anywhere recorded it, so a whole
+     * ride could measure nothing with no sign of why.
+     */
+    private void subscribe() {
+        lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) {
+            sp.edit().putString("provErr", "no location service").apply();
+            return;
+        }
+        coarseOnly = getApplicationContext().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED;
+        StringBuilder err = new StringBuilder();
+        int ok = 0;
+        String[] provs = {LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER};
+        for (String p : provs) {
+            boolean on;
+            try {
+                on = lm.isProviderEnabled(p);
+            } catch (Exception e) {
+                on = false;
+            }
+            if (!on) {
+                err.append(p).append(" off; ");
+                continue;
+            }
+            try {
+                lm.requestLocationUpdates(p, 2000, 0f, this);
+                ok++;
+            } catch (Exception e) {
+                err.append(p).append(": ").append(e.getClass().getSimpleName()).append("; ");
+            }
+        }
+        sp.edit().putInt("subs", ok).putString("provErr", err.toString()).apply();
+    }
+
+    /** A first point straight away, so a ride that starts before the sky is in view still counts. */
+    private void seed() {
+        if (lm == null || sp.getBoolean("hasPoint", false)) return;
+        String[] provs = {LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER};
+        for (String p : provs) {
+            try {
+                Location l = lm.getLastKnownLocation(p);
+                if (l == null) continue;
+                float acc = l.hasAccuracy() ? l.getAccuracy() : 999f;
+                long t = l.getTime() > 0 ? l.getTime() : System.currentTimeMillis();
+                /* only a fresh last-known point is worth anything; an old one would be a jump */
+                if (acc > MAX_ACCURACY_COARSE || System.currentTimeMillis() - t > 120000L) continue;
+                sp.edit().putLong("lat", Double.doubleToRawLongBits(l.getLatitude()))
+                        .putLong("lon", Double.doubleToRawLongBits(l.getLongitude()))
+                        .putLong("lastT", t)
+                        .putBoolean("hasPoint", true)
+                        .putString("seed", p).apply();
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     @Override
     public void onLocationChanged(Location l) {
         if (l == null) return;
         float acc = l.hasAccuracy() ? l.getAccuracy() : 999f;
         long t = l.getTime() > 0 ? l.getTime() : System.currentTimeMillis();
+        float gate = coarseOnly ? MAX_ACCURACY_COARSE : MAX_ACCURACY;
         SharedPreferences.Editor e = sp.edit();
-        e.putFloat("accuracy", acc).putLong("lastFixAt", t);
+        e.putInt("fixes", sp.getInt("fixes", 0) + 1)
+                .putFloat("accuracy", acc)
+                .putLong("lastFixAt", t)
+                .putString("prov", l.getProvider() == null ? "" : l.getProvider());
+        if (acc < sp.getFloat("best", 999f)) e.putFloat("best", acc);
 
-        if (acc > MAX_ACCURACY) {
-            e.apply();
+        if (acc > gate) {
+            e.putInt("rej", sp.getInt("rej", 0) + 1).apply();
             return;
         }
 
@@ -153,7 +234,18 @@ public class TripService extends Service implements LocationListener {
                 e.putLong("lat", Double.doubleToRawLongBits(lat));
                 e.putLong("lon", Double.doubleToRawLongBits(lon));
                 e.putLong("lastT", t);
+                skippedRun = 0;
                 changed = true;
+            } else {
+                e.putInt("skip", sp.getInt("skip", 0) + 1);
+                /* if the anchor is somewhere we can never come back from (a seeded point, a
+                   tunnel, a fix the filter refused), move it instead of refusing every fix */
+                if (++skippedRun >= RESYNC_AFTER) {
+                    e.putLong("lat", Double.doubleToRawLongBits(lat));
+                    e.putLong("lon", Double.doubleToRawLongBits(lon));
+                    e.putLong("lastT", t);
+                    skippedRun = 0;
+                }
             }
         } else {
             e.putLong("lat", Double.doubleToRawLongBits(lat));
@@ -180,12 +272,51 @@ public class TripService extends Service implements LocationListener {
         }
     }
 
+    /**
+     * If no fix has arrived for 45 s, the subscription is dead even though it was accepted
+     * without an error. Ask again, up to five times, and count the retries so the ride page can
+     * show that it had to. Without this a silently dead subscription measured a whole ride at 0.
+     */
+    private void startWatchdog() {
+        stopWatchdog();
+        watchdog = new Runnable() {
+            @Override
+            public void run() {
+                if (!sp.getBoolean("running", false)) {
+                    watchdog = null;
+                    return;
+                }
+                long last = sp.getLong("lastFixAt", 0L);
+                if (System.currentTimeMillis() - last > 45000L && retries < 5) {
+                    retries++;
+                    sp.edit().putInt("retries", retries).apply();
+                    try {
+                        if (lm != null) lm.removeUpdates(TripService.this);
+                    } catch (Exception ignored) {
+                    }
+                    subscribe();
+                }
+                h.postDelayed(this, 15000);
+            }
+        };
+        h.postDelayed(watchdog, 15000);
+    }
+
+    private void stopWatchdog() {
+        if (watchdog != null) {
+            h.removeCallbacks(watchdog);
+            watchdog = null;
+        }
+    }
+
     @Override
     public void onStatusChanged(String provider, int status, Bundle extras) {
     }
 
     @Override
     public void onProviderEnabled(String provider) {
+        /* he turned location back on mid-ride: pick it up without needing a new ride */
+        if (sp.getInt("subs", 0) == 0) subscribe();
     }
 
     @Override

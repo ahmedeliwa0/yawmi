@@ -47,7 +47,11 @@
       start: function (fresh) { return TRK.start({ reset: fresh !== false }).then(function (r) { return r || {}; }); },
       stats: function () { return TRK.stats().then(function (r) { return r || {}; }); },
       stop: function () { return TRK.stop().then(function (r) { return r || {}; }); },
-      reset: function () { return TRK.reset().catch(function () {}); }
+      reset: function () { return TRK.reset().catch(function () {}); },
+      status: function () { return TRK.status().then(function (r) { return r || {}; }).catch(function () { return {}; }); },
+      askBackground: function () { return TRK.askBackground().then(function (r) { return r || {}; }).catch(function () { return {}; }); },
+      openLocationSettings: function () { try { TRK.openLocationSettings(); } catch (e) { } },
+      openSettings: function () { try { TRK.openSettings(); } catch (e) { } }
     };
   }
   /* ---- the phone's calendar, for the التقويم tab --------------------------- */

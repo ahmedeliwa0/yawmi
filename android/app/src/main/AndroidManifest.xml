@@ -119,6 +119,7 @@
     <!-- trip measurement: GPS while a trip runs, and a foreground service so it survives a locked screen -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- the التقويم tab: read the phone's own calendars, and add an appointment to one -->
