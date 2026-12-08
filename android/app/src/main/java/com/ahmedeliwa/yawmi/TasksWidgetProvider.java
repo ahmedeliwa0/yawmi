@@ -22,8 +22,6 @@ public class TasksWidgetProvider extends WidgetBase {
     protected void fill(Context c, RemoteViews v, int size, JSONObject snap) {
         bigSize(v, size);
         show(v, R.id.panel, size >= 2);
-        show(v, R.id.row1, size >= 1);
-        show(v, R.id.row2, size >= 2);
         JSONObject t = snap.optJSONObject("tasks");
         if (t == null) {
             fillEmpty(c, v, size, "افتح يومي مرة واحدة");
@@ -47,7 +45,8 @@ public class TasksWidgetProvider extends WidgetBase {
             int id = i == 1 ? R.id.row1 : R.id.row2;
             String s = rows != null && rows.length() >= i ? rows.optString(i - 1, "") : "";
             text(v, id, s);
-            show(v, id, size >= 2 && !s.isEmpty());
+            /* a 4x3 card shows the first task after the next one; a 4x4 shows both */
+            show(v, id, size >= (i == 1 ? 1 : 2) && !s.isEmpty());
         }
     }
 }
