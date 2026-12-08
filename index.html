@@ -689,7 +689,7 @@ label.btn{display:inline-block; cursor:pointer}
 </div>
 
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=12"></script><script src="native.js?v=3"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=12"></script><script src="native.js?v=3"></script><script src="map.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -699,7 +699,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.14'};
+var APP_VER={name:'0.1.15'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -1052,7 +1052,7 @@ function hm(t){var a=String(t).split(':'),h=+a[0]; return (h%12||12)+':'+a[1]+' 
 function speed(km,mn){return mn>0?num(km/(mn/60)):'—'}
 function funStrip(A,per){return '<div class="funstrip">🚲 الرحلات '+per+': '+(A.rides?'<b class="num">'+num(A.bikeKm)+' كم</b> · <b class="num">'+hrs(A.bikeMin)+'</b> · <span class="num">'+A.rides+' '+rideW(A.rides)+'</span>':'مفيش رحلات')+'</div>'}
 /* ---------- trip measurement: distance and average speed straight from the GPS ---------- */
-var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null,warn:'',hint:'',diag:null,endWhy:''};
+var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null,warn:'',hint:'',diag:null,endWhy:'',path:[]};
 var TRIP_KEY='yawmi.trip';
 function tripNative(){return !!(window.YawmiTrip&&window.YawmiTrip.start)}
 /* What the phone actually says about the tracker: permission level, providers, fixes received.
@@ -1064,6 +1064,9 @@ function tripApply(r){
   if(r.points) TRIP.pts=r.points;
   if(r.lastFixAt) TRIP.fixAt=r.lastFixAt;
   if(r.accuracy!=null) TRIP.acc=r.accuracy;
+  if(r.path&&window.YawmiMap){
+    try{ var q=YawmiMap.dec(r.path); if(q&&q.length>(TRIP.path||[]).length) TRIP.path=q }catch(e){}
+  }
   TRIP.diag=r; tripReadDiag();
 }
 function tripStatus(cb){
@@ -1119,19 +1122,31 @@ function tripRad(x){return x*Math.PI/180}
 function tripM(a,b){var R=6371000,dLat=tripRad(b.lat-a.lat),dLon=tripRad(b.lon-a.lon);
   var q=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(tripRad(a.lat))*Math.cos(tripRad(b.lat))*Math.sin(dLon/2)*Math.sin(dLon/2);
   return 2*R*Math.asin(Math.min(1,Math.sqrt(q)))}
-function tripSave(){try{localStorage.setItem(TRIP_KEY,JSON.stringify({d:TRIP.dist,l:TRIP.last,p:TRIP.pts,a:TRIP.acc,f:TRIP.fixAt,s:st.rideStart}))}catch(e){}}
-function tripLoad(){try{var o=JSON.parse(localStorage.getItem(TRIP_KEY)||'null'); if(o&&o.s&&o.s===st.rideStart){TRIP.dist=+o.d||0;TRIP.last=o.l||null;TRIP.pts=+o.p||0;TRIP.acc=(o.a==null?null:+o.a);TRIP.fixAt=+o.f||0}}catch(e){}}
+function tripSave(){try{localStorage.setItem(TRIP_KEY,JSON.stringify({d:TRIP.dist,l:TRIP.last,p:TRIP.pts,a:TRIP.acc,f:TRIP.fixAt,s:st.rideStart,pt:(TRIP.path&&TRIP.path.length>1&&window.YawmiMap)?YawmiMap.enc(TRIP.path):''}))}catch(e){}}
+function tripLoad(){try{var o=JSON.parse(localStorage.getItem(TRIP_KEY)||'null'); if(o&&o.s&&o.s===st.rideStart){TRIP.dist=+o.d||0;TRIP.last=o.l||null;TRIP.pts=+o.p||0;TRIP.acc=(o.a==null?null:+o.a);TRIP.fixAt=+o.f||0; if(o.pt&&window.YawmiMap){try{TRIP.path=YawmiMap.dec(o.pt)}catch(e){}} if(!TRIP.path) TRIP.path=[]}}catch(e){}}
+/* the shape of the ride, one point every 12 m; long rides are halved rather than clipped */
+function tripPathAdd(lat,lon){
+  if(!TRIP.path) TRIP.path=[];
+  var p=TRIP.path[TRIP.path.length-1];
+  if(p&&tripM({lat:p[0],lon:p[1]},{lat:lat,lon:lon})<12) return;
+  TRIP.path.push([Math.round(lat*1e5)/1e5,Math.round(lon*1e5)/1e5]);
+  if(TRIP.path.length>2500){
+    var k=[],i=0; for(;i<TRIP.path.length;i+=2) k.push(TRIP.path[i]);
+    k.push(TRIP.path[TRIP.path.length-1]); TRIP.path=k;
+  }
+}
 /* one reading: throw away weak fixes, noise under 5 m, and jumps no bike makes */
 function tripFix(lat,lon,acc,ts){
   acc=+acc; ts=+ts||Date.now();
   if(!(acc>0)||acc>25){TRIP.acc=acc||TRIP.acc; return}
   TRIP.acc=acc; TRIP.fixAt=ts;
-  if(!TRIP.last){TRIP.last={lat:lat,lon:lon,t:ts}; tripSave(); return}
+  if(!TRIP.last){TRIP.last={lat:lat,lon:lon,t:ts}; tripPathAdd(lat,lon); tripSave(); return}
   var d=tripM(TRIP.last,{lat:lat,lon:lon}), dt=ts-TRIP.last.t;
   if(dt>0&&dt<3000&&d>60) return;
   if(dt>0&&d/dt>45) return;
   if(d<5) return;
   TRIP.dist+=d; TRIP.pts++; TRIP.last={lat:lat,lon:lon,t:ts};
+  tripPathAdd(lat,lon);
   tripSave();
 }
 function tripNote(){
@@ -1213,6 +1228,7 @@ function rideBox(){
     var mk=tripKm(), ma=tripAvg();
     h+='<div class="muted" style="font-size:13px">'+(TRIP.dist>5?'القياس سجّل':'اكتب المسافة')+'</div><div class="rt num">'+dur(st.rideEnd-st.rideStart)+'</div>'+
       '<div class="muted num" style="font-size:13px;margin-bottom:8px">من '+clock(st.rideStart)+' إلى '+clock(st.rideEnd)+(TRIP.dist>5?(' · '+num(mk)+' كم'+(ma!=null?(' · '+num(ma)+' كم/س'):'')):'')+'</div>'+
+      ((TRIP.path&&TRIP.path.length>1&&window.YawmiMap)?'<div class="rmap-inline" data-rmap="'+esc(YawmiMap.enc(TRIP.path))+'" data-h="190" style="height:190px"></div>':'')+
       '<div class="row" style="justify-content:center;align-items:flex-end"><div style="flex:0 1 130px;text-align:start"><label class="field-label" for="rdKm">المسافة (كم)</label><input type="text" id="rdKm" inputmode="decimal" placeholder="12.5" data-enter="saveride" autocomplete="off" value="'+(TRIP.dist>5?num(mk):'')+'"></div><button class="btn primary" data-act="saveride">احفظ الرحلة</button></div>'+
       '<div class="muted" style="font-size:12px;margin-top:6px">'+(TRIP.dist>5?'الأرقام دي من الـ GPS. لو عايز تعدّلها اكتب في الخانة.':((TRIP.endWhy||tripZeroWhy())+' اكتب المسافة بإيدك.'))+'</div>'+
       (TRIP.dist>5?'':'<div style="margin-top:6px"><button class="btn ghost sm" data-act="openloc">إعدادات الموقع</button></div>')+
@@ -1233,8 +1249,10 @@ function finishRide(km){
   var s=st.rideStart, e=st.rideEnd||Date.now(), sd=new Date(s), ed=new Date(e), tk=key(sd);
   var mins=Math.max(1,Math.min(Math.round((e-s)/60000),1440));
   var bad=rideCheck(km,mins); if(bad){toast(bad); commit('state'); return}
-  editDay(tk).bike.push({id:uid(),km:r2(Math.min(km,1000)),m:mins,s:p2(sd.getHours())+':'+p2(sd.getMinutes()),e:p2(ed.getHours())+':'+p2(ed.getMinutes())});
-  st.rideStart=null; st.rideEnd=null;
+  var rec={id:uid(),km:r2(Math.min(km,1000)),m:mins,s:p2(sd.getHours())+':'+p2(sd.getMinutes()),e:p2(ed.getHours())+':'+p2(ed.getMinutes())};
+  if(TRIP.path&&TRIP.path.length>1&&window.YawmiMap){try{rec.p=YawmiMap.enc(TRIP.path)}catch(e){}}
+  editDay(tk).bike.push(rec);
+  st.rideStart=null; st.rideEnd=null; TRIP.path=[];
   ['bkKm','rdKm','bkH','bkM','bkS','bkE'].forEach(function(i){var el=document.getElementById(i); if(el) el.value=''});
   commit(tk); commit('state'); 
 }
@@ -1252,7 +1270,7 @@ function funCard(k,d){
     '<button class="btn primary" style="margin-inline-start:auto" data-act="addbike">سجّل الرحلة</button></div>';
   if(d.bike.length){
     h+='<div class="rides"><div class="rides-h"><b>📒 سجل الرحلات</b><span class="num">'+d.bike.length+' رحلة</span></div><ul class="rides-l">'+d.bike.map(function(b){
-      return '<li><span class="tx num"><b class="rk">🚲 '+num(+b.km||0)+' كم</b><small>'+(b.s&&b.e?'من '+hm(b.s)+' إلى '+hm(b.e)+(b.m?' · ':''):'')+(b.m?hrs(b.m)+' · '+speed(+b.km||0,b.m)+' كم/س':'من غير وقت')+'</small></span><button class="x ed" data-act="edit" data-arg="bike:'+b.id+'" aria-label="\u062a\u0639\u062f\u064a\u0644">✎</button><button class="x" data-act="delbike" data-arg="'+b.id+'" aria-label="احذف">×</button></li>'}).join('')+'</ul></div>';
+      return '<li'+(b.p?' data-act="bikemap" data-arg="'+b.id+'"':'')+'><span class="tx num"><b class="rk">🚲 '+num(+b.km||0)+' كم</b><small>'+(b.s&&b.e?'من '+hm(b.s)+' إلى '+hm(b.e)+(b.m?' · ':''):'')+(b.m?hrs(b.m)+' · '+speed(+b.km||0,b.m)+' كم/س':'من غير وقت')+(b.p?' · <span class="muted">خريطة</span>':'')+'</small></span><button class="x ed" data-act="edit" data-arg="bike:'+b.id+'" aria-label="\u062a\u0639\u062f\u064a\u0644">✎</button><button class="x" data-act="delbike" data-arg="'+b.id+'" aria-label="احذف">×</button></li>'}).join('')+'</ul></div>';
   }else h+='<div class="rides"><div class="rides-h"><b>📒 سجل الرحلات</b></div><div class="empty">مفيش رحلات اليوم ده.</div></div>';
   return h+'</div>';
 }
@@ -3004,6 +3022,7 @@ function render(){
   movePill();
   try{themeLbl()}catch(e){}
   try{initScrollers()}catch(e){}
+  try{if(window.YawmiMap) YawmiMap.autoMount()}catch(e){}
 }
 var viewAnim=null;
 function fadeIn(ms,dir){
@@ -3236,7 +3255,7 @@ var A_={
   delnote:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.notes=d.notes.filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
   startride:function(){
     st.rideStart=Date.now(); st.rideEnd=null;
-    TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.acc=null; TRIP.fixAt=0; TRIP.err='';
+    TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.acc=null; TRIP.fixAt=0; TRIP.err=''; TRIP.path=[];
     tripSave(); commit('state'); tripWatch(true); toast('بدأت الرحلة. سلامتك');
   },
   endride:function(){
@@ -3251,8 +3270,16 @@ var A_={
     if(!(km>0)){var el=document.getElementById('rdKm'); if(el) el.focus(); toast('اكتب المسافة بالكيلو'); return}
     finishRide(km);
   },
+  bikemap:function(id){
+    var d=days[ui.dayKey]||{}, b=(d.bike||[]).filter(function(x){return x.id===id})[0];
+    if(!b||!b.p||!window.YawmiMap){ toast('مفيش مسار مسجل للرحلة دي'); return }
+    var pts=[]; try{ pts=YawmiMap.dec(b.p) }catch(e){}
+    if(pts.length<2){ toast('مفيش مسار مسجل للرحلة دي'); return }
+    var km=+b.km||0, mn=+b.m||0;
+    YawmiMap.open({pts:pts,meta:longDate(ui.dayKey)+' · '+num(km)+' كم'+(mn?' · '+hrs(mn)+' · '+speed(km,mn)+' كم/س':'')+(b.s&&b.e?' · '+hm(b.s)+' – '+hm(b.e):'')});
+  },
   openloc:function(){ if(window.YawmiTrip&&window.YawmiTrip.openLocationSettings) window.YawmiTrip.openLocationSettings() },
-  cancelride:function(){tripStop(); st.rideStart=null; st.rideEnd=null; TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.fixAt=0; tripSave(); commit('state')},
+  cancelride:function(){tripStop(); st.rideStart=null; st.rideEnd=null; TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.fixAt=0; TRIP.path=[]; tripSave(); commit('state')},
   bkkm:function(a){var el=document.getElementById('bkKm'); if(el){el.value=a; el.focus()}},
   bkmin:function(a){var h=document.getElementById('bkH'), m=document.getElementById('bkM'); a=+a; if(h) h.value=Math.floor(a/60)||''; if(m) m.value=(a%60)||''},
   addbike:function(){
