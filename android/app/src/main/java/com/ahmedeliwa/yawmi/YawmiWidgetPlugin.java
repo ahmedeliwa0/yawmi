@@ -29,4 +29,25 @@ public class YawmiWidgetPlugin extends Plugin {
         YawmiWidgetProvider.refreshAll(context);
         call.resolve();
     }
+
+    /**
+     * One snapshot for the four home-screen widgets: rides, tasks, appointments and the week.
+     * The app pushes it whenever its data changes, so the cards read from the last thing the
+     * app knew and keep working with the app closed.
+     */
+    @PluginMethod
+    public void setSnapshot(PluginCall call) {
+        String snap = call.getString("snap");
+        if (snap == null) {
+            call.reject("snap is required");
+            return;
+        }
+        Context context = getContext();
+        WidgetStore.save(context, snap);
+        RideWidgetProvider.refresh(context);
+        TasksWidgetProvider.refresh(context);
+        CalWidgetProvider.refresh(context);
+        WeekWidgetProvider.refresh(context);
+        call.resolve();
+    }
 }

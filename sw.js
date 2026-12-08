@@ -1,5 +1,5 @@
 importScripts('config.js?v=5');
-var V='yawmi-v12', SHELL=['./','index.html','shim.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+var V='yawmi-v14', SHELL=['./','index.html','shim.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return c.addAll(SHELL)}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x!==V}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){
@@ -12,8 +12,22 @@ self.addEventListener('fetch',function(e){
   }
   e.respondWith(fetch(r,{cache:'no-cache'}).then(function(res){var cp=res.clone(); caches.open(V).then(function(c){c.put(r,cp)}); return res}).catch(function(){return caches.match(r).then(function(m){return m||caches.match('index.html')})}));
 });
+/* /last is closed to anonymous callers; this worker proves it is a registered
+   subscriber by sending the SHA-256 of its own push endpoint. */
+function epKey(){
+  try{
+    return self.registration.pushManager.getSubscription().then(function(s){
+      if(!s||!s.endpoint) return '';
+      return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s.endpoint)).then(function(b){
+        return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('');
+      });
+    }).catch(function(){return ''});
+  }catch(e){ return Promise.resolve('') }
+}
 self.addEventListener('push',function(e){
-  e.waitUntil(fetch(self.YAWMI.worker+'/last').then(function(r){return r.json()}).catch(function(){return {title:'يومي',body:'تذكير'}}).then(function(m){
+  e.waitUntil(epKey().then(function(k){
+    return fetch(self.YAWMI.worker+'/last'+(k?'?e='+k:'')).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json() });
+  }).catch(function(){return {title:'يومي',body:'تذكير'}}).then(function(m){
     return self.registration.showNotification(m.title,{body:m.body,icon:'icon-192.png',badge:'icon-192.png',tag:m.tag||'yawmi',renotify:true,dir:'rtl',lang:'ar'})}));
 });
 self.addEventListener('notificationclick',function(e){

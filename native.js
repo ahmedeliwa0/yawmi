@@ -200,6 +200,159 @@
     WIDGET.setUpcoming({ entries: out }).catch(function () {});
   }
 
+  /* ---- home-screen widgets: one snapshot for the four cards ---------------- */
+
+  function w1(x) { var v = +x || 0; return String(Math.round(v * 10) / 10); }
+  function wClock(ms) {
+    var d = new Date(ms), h = d.getHours(), m = d.getMinutes(), h12 = h % 12;
+    if (!h12) h12 = 12;
+    return h12 + ':' + (m < 10 ? '0' + m : m) + (h < 12 ? ' ص' : ' م');
+  }
+  function wDay(ms) {
+    var t = new Date(), d = new Date(ms);
+    if (d.toDateString() === t.toDateString()) return 'النهاردة';
+    t.setDate(t.getDate() + 1);
+    if (d.toDateString() === t.toDateString()) return 'بكرة';
+    return d.getDate() + '/' + (d.getMonth() + 1);
+  }
+  /* "18:12" -> "6:12 م", the way the app writes a time */
+  function wHM(s) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
+    if (!m) return '';
+    var h = +m[1], mi = m[2], h12 = h % 12;
+    if (!h12) h12 = 12;
+    return h12 + ':' + mi + (h < 12 ? ' ص' : ' م');
+  }
+  function wRides(n) {
+    n = +n || 0;
+    if (n === 1) return 'رحلة';
+    if (n === 2) return 'رحلتين';
+    return n + ' رحلات';
+  }
+
+  /* everything the four cards show, as display-ready Arabic strings */
+  function snapshot() {
+    var A = app();
+    if (!A || !A.days || !A.bikeStats || !A.weekStart) return null;
+    var D = A.days();
+    if (!D) return null;
+    var tk = A.todayKey();
+    var d = D[tk] || { tasks: [], bike: [] };
+    var bs = A.bikeStats(d);
+    var i, k;
+
+    var wk = 0, mo = 0, mp = tk.slice(0, 7);
+    for (i = 0; i < 7; i++) {
+      k = A.addDays(A.weekStart(tk), i);
+      wk += A.bikeStats(D[k] || {}).km;
+    }
+    Object.keys(D).forEach(function (x) {
+      if (x.slice(0, 7) === mp) mo += A.bikeStats(D[x] || {}).km;
+    });
+
+    /* newest ride with a distance, looking back three weeks */
+    var last = null;
+    for (i = 0; i < 21 && !last; i++) {
+      k = A.addDays(tk, -i);
+      var arr = (D[k] && D[k].bike) || [];
+      for (var j = arr.length - 1; j >= 0; j--) {
+        if (arr[j] && (+arr[j].km || 0) > 0) { last = { r: arr[j], k: k }; break; }
+      }
+    }
+    var ride = {
+      today: w1(bs.km) + ' كم',
+      sub: bs.n ? (wRides(bs.n) + (bs.m ? ' · ' + Math.round(bs.m) + ' دقيقة' : '')) : 'مفيش ركوب النهاردة',
+      week: w1(wk) + ' كم',
+      month: w1(mo) + ' كم',
+      last: null
+    };
+    if (last) {
+      var r = last.r, mins = +r.m || 0;
+      var spd = mins > 0 ? Math.round((+r.km || 0) / (mins / 60) * 10) / 10 : null;
+      ride.last = {
+        line: w1(r.km) + ' كم' + (mins ? ' · ' + Math.round(mins) + ' دقيقة' : '') +
+          (spd != null ? ' · ' + spd + ' كم/س' : ''),
+        when: (last.k === tk ? 'النهاردة ' : wDay(new Date(last.k + 'T12:00:00').getTime()) + ' ') + wHM(r.s)
+      };
+    }
+
+    var all = d.tasks || [];
+    var open = all.filter(function (t) { return !t.d && !t.mv; });
+    open.sort(function (a, b) {
+      var x = a.r || '99:99', y = b.r || '99:99';
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+    var done = all.filter(function (t) { return t.d; }).length;
+    var tasks = {
+      big: all.length ? (done + ' من ' + all.length) : 'مفيش مهام',
+      sub: 'النهاردة',
+      allDone: all.length > 0 && open.length === 0,
+      next: open[0] ? { t: open[0].t, w: open[0].r ? 'الساعة ' + wHM(open[0].r) : 'من غير وقت' } : null,
+      rows: open.slice(0, 2).map(function (t) { return '• ' + t.t + (t.r ? ' · ' + wHM(t.r) : ''); })
+    };
+
+    var list = [];
+    var C = A.cal ? A.cal() : null;
+    if (C && C.ev) {
+      C.ev.filter(function (e) { return e && e.begin && !e.allDay; })
+        .sort(function (a, b) { return a.begin - b.begin; })
+        .slice(0, 8)
+        .forEach(function (e) {
+          list.push({ t: e.title || 'موعد', at: e.begin, when: wClock(e.begin), day: wDay(e.begin) });
+        });
+    }
+
+    var keys = [];
+    for (i = 0; i < 7; i++) keys.push(A.addDays(A.weekStart(tk), i));
+    var W = A.agg ? A.agg(keys) : null;
+    var pct = (W && W.avg != null) ? Math.round(W.avg) : null;
+    var elapsed = 0, pray = 0;
+    keys.forEach(function (x) {
+      if (x <= tk) elapsed++;
+      pray += A.prayN ? A.prayN(D[x] || {}) : 0;
+    });
+    var week = {
+      pct: pct || 0,
+      big: pct == null ? 'لسه' : pct + '%',
+      sub: (W && W.tracked) ? (W.tracked + ' من ' + elapsed + ' أيام') : 'لسه مفيش أيام متسجلة',
+      t1: W ? (W.done + ' من ' + W.total + ' مهمة') : '',
+      t2: 'ركوب ' + w1(W ? W.bikeKm : 0) + ' كم',
+      t3: 'صلاة ' + pray + ' من ' + (elapsed * 5)
+    };
+
+    return { v: 1, ride: ride, tasks: tasks, cal: { list: list }, week: week };
+  }
+
+  var wPushed = 0;
+  /* Called from render(), so every change in the app reaches the cards; the throttle keeps it
+     to one push every few seconds instead of one per repaint. */
+  window.yawmiWidgetPush = function (force) {
+    if (!WIDGET || !WIDGET.setSnapshot) return false;
+    var now = Date.now();
+    if (!force && now - wPushed < 5000) return false;
+    var s;
+    try { s = snapshot(); } catch (e) { return false; }
+    if (!s) return false;
+    wPushed = now;
+    WIDGET.setSnapshot({ snap: JSON.stringify(s) }).catch(function () {});
+    return true;
+  };
+
+  /* A widget tapped ابدأ الرحلة: run the app's own start, so the ride is the same ride. */
+  window.yawmiWidgetDo = function (a) {
+    var A = app();
+    if (!A) return false;
+    if (a === 'startride') {
+      var st = A.st ? A.st() : null;
+      if (st && st.rideStart) return true;
+      if (!A.startRide) return false;
+      A.startRide();
+      window.yawmiWidgetPush(true);
+      return true;
+    }
+    return true;
+  };
+
   function run() {
     var items = collect();
     if (!items) { log('app not ready yet'); return Promise.resolve(); }

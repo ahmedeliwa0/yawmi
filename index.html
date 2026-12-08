@@ -529,12 +529,26 @@ label.btn{display:inline-block; cursor:pointer}
 .tkinfo i{font-style:normal; color:var(--ink2); font-size:13px}
 .rides-l .x.ed{font-size:18px}
 .edb{position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.55); display:flex; align-items:flex-end; justify-content:center}
-.edb .sh{width:100%; max-width:720px; background:var(--surface); border:1px solid var(--line); border-radius:18px 18px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; gap:12px}
+.edb .sh{width:100%; max-width:720px; background:var(--surface); border:1px solid var(--line); border-radius:18px 18px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; gap:12px; max-height:calc(100vh - 12px); max-height:calc(100dvh - 12px); overflow:hidden}
+.edb .sh>.bd{display:flex; flex-direction:column; gap:12px; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain}
+.edb .sh>.acts{flex:0 0 auto}
 .edb h3{margin:0; font-size:16px; font-weight:600}
 .edb .fr{display:flex; gap:8px}
 .edb .fr>div{flex:1; min-width:0}
 .edb .acts{display:flex; gap:8px}
 .edb .acts .btn{flex:1; height:42px}
+.dp{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; background:var(--sunk); border:1px solid var(--line); border-radius:12px; padding:11px 12px; font:inherit; color:inherit; text-align:start}
+.dp b{font-size:14px; font-weight:600}
+.dp span{font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums}
+.dpcal{margin-top:8px; background:var(--sunk); border:1px solid var(--line); border-radius:12px; padding:10px 10px 12px}
+.dpcal .h{display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px}
+.dpcal .h b{font-size:13.5px}
+.dpcal .g{display:grid; grid-template-columns:repeat(7,1fr); gap:3px}
+.dpcal .wd{font-size:10px; color:var(--muted); text-align:center; padding-bottom:3px}
+.dpcal .d{height:34px; border-radius:9px; border:1px solid transparent; background:transparent; color:inherit; font:inherit; font-size:13px; font-variant-numeric:tabular-nums; padding:0}
+.dpcal .d.on{background:var(--accent); color:var(--accent-ink); font-weight:700}
+.dpcal .d.today{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.dpcal .foot{margin-top:8px; display:flex; justify-content:flex-end}
 .edb textarea{min-height:90px}
 
 
@@ -587,6 +601,55 @@ label.btn{display:inline-block; cursor:pointer}
 .calday{padding:14px 14px 8px}
 .calday h2{font-size:15px; margin:0 0 2px}
 .caladd{padding:10px}
+
+/* ---------- الدراسة tab ---------- */
+.sthero{padding:15px}
+.sthero-h{display:flex; align-items:baseline; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--muted)}
+.sthero-h b{font-size:12.5px; color:var(--accent); font-weight:600}
+.sthero-n{font-size:19px; font-weight:700; margin-top:7px; line-height:1.25}
+.sthero-m{font-size:12.5px; color:var(--muted); margin-top:4px; line-height:1.4}
+.sthero .bar{height:6px; border-radius:3px; background:var(--sunk); margin-top:12px; overflow:hidden}
+.sthero .bar span{display:block; height:100%; border-radius:3px; background:var(--accent)}
+.stsub{padding:14px}
+.stsub-h{display:flex; align-items:flex-start; justify-content:space-between; gap:10px}
+.stsub-h b{font-size:16px; font-weight:600}
+.stsub-m{display:block; font-size:12px; color:var(--muted); margin-top:3px; line-height:1.4}
+.stsub-m.soon{color:var(--accent)}
+.stband{background:color-mix(in srgb,var(--study) 13%,var(--surface)); border:1px solid color-mix(in srgb,var(--study) 38%,var(--line)); border-inline-start:5px solid var(--study); padding:14px 15px}
+.stband-h{display:flex; align-items:baseline; justify-content:space-between; gap:10px}
+.stband-h .tag{font-size:11px; font-weight:700; color:var(--study); background:color-mix(in srgb,var(--study) 15%,transparent); border-radius:6px; padding:3px 8px}
+.stband-h b{font-size:13px; font-weight:700; color:var(--study)}
+.stband-n{font-size:20px; font-weight:700; margin-top:8px; line-height:1.25}
+.stband-m{font-size:12.5px; color:var(--muted); margin-top:4px; line-height:1.45}
+.stbadge{font-size:11.5px; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); white-space:nowrap; flex:none}
+.stfiles{margin-top:4px}
+.stfiles li{align-items:center; padding:8px 0; gap:10px}
+.pdfi{width:28px; height:32px; border-radius:6px; background:var(--sunk); border:1px solid var(--line); display:grid; place-items:center; font-size:8.5px; font-weight:700; color:var(--muted); flex:none; letter-spacing:.4px; direction:ltr}
+.stfiles .tx{display:flex; flex-direction:column; gap:1px; min-width:0}
+.stfiles .tx b{font-size:14px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.stfiles .tx small{font-size:11.5px; color:var(--muted)}
+.stfile{display:none}
+.stv{position:fixed; inset:0; z-index:80; background:var(--bg); display:flex; flex-direction:column}
+.stv-top{display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line)}
+.stv-top b{flex:1; min-width:0; font-size:13.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.stv-body{flex:1; overflow:auto; padding:10px; display:flex; justify-content:center; align-items:flex-start; background:var(--sunk); -webkit-overflow-scrolling:touch}
+.stv-body canvas,.stv-body img.stv-pg{max-width:100%; height:auto; border-radius:6px; box-shadow:0 2px 14px rgba(0,0,0,.35); background:#fff}
+.stv-msg{color:var(--muted); font-size:13px; padding:26px 10px; text-align:center; line-height:1.6}
+.stv-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-top:1px solid var(--line)}
+.stv-foot .num{font-size:13px; color:var(--muted)}
+
+/* ---------- search ---------- */
+.sqbox{display:flex; align-items:center; gap:9px; padding:10px 12px; border:1px solid var(--line); background:var(--bg); border-radius:11px}
+.sqbox input{flex:1; min-width:0; border:0; background:transparent; padding:0; font-size:15px; color:var(--ink)}
+.sqbox input:focus{outline:0}
+.sqbox .si{color:var(--muted); flex:none; display:grid; place-items:center}
+.srlist{padding:4px 14px}
+.srhit{display:flex; align-items:center; gap:9px; width:100%; padding:11px 0; border:0; border-top:1px solid var(--grid); background:transparent; color:var(--ink); text-align:right; font:inherit}
+.srhit:first-child{border-top:0}
+.srkind{font-size:10.5px; padding:2px 7px; border-radius:6px; background:var(--sunk); color:var(--muted); flex:none}
+.srhit .st{flex:1; min-width:0; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.srhit .sd{font-size:11.5px; color:var(--muted); flex:none}
+.srnote{font-size:13px; color:var(--muted); padding:6px 0 2px; line-height:1.6}
 </style>
 
 <div class="wrap" id="app" dir="rtl" lang="ar">
@@ -596,6 +659,7 @@ label.btn{display:inline-block; cursor:pointer}
         <h1>يومي</h1>
         <button class="homeb" data-act="tab" data-arg="day" aria-label="الرئيسية" title="الرئيسية"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
         <button class="homeb" data-act="tab" data-arg="cal" aria-label="التقويم" title="التقويم"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg></button>
+        <button class="homeb" data-act="tab" data-arg="study" aria-label="الدراسة" title="الدراسة"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.6C10.6 5.2 8.6 4.6 5 4.6v13c3.6 0 5.6.6 7 2 1.4-1.4 3.4-2 7-2v-13c-3.6 0-5.6.6-7 2z"/><path d="M12 6.6v13"/></svg></button>
       </div>
       <div class="mwrap">
         <button class="mbtn" id="menuB" data-act="menu" aria-label="القائمة" aria-expanded="false"><span><i></i><i></i><i></i></span></button>
@@ -613,6 +677,8 @@ label.btn{display:inline-block; cursor:pointer}
           <button data-act="gomoments">لحظات مثيرة</button>
           <button data-act="gofun">الرحلات</button>
           <button data-act="tab" data-arg="cal">التقويم</button>
+          <button data-act="tab" data-arg="study">الدراسة</button>
+          <button data-act="tab" data-arg="search">بحث</button>
           <button data-act="tab" data-arg="month">الشهر</button>
           <button class="setb" data-act="tab" data-arg="settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.6a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"/></svg><span>الإعدادات</span></button>
         </div>
@@ -633,7 +699,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.10'};
+var APP_VER={name:'0.1.12'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -1413,8 +1479,8 @@ function readImg(file,cb){
 var idbP=null, migrating={};
 function idb(){
   if(!idbP) idbP=new Promise(function(ok,no){
-    try{var r=indexedDB.open('yawmi-img',1);
-      r.onupgradeneeded=function(){r.result.createObjectStore('f')};
+    try{var r=indexedDB.open('yawmi-img',2);
+      r.onupgradeneeded=function(){var d=r.result; if(!d.objectStoreNames.contains('f')) d.createObjectStore('f'); if(!d.objectStoreNames.contains('pdf')) d.createObjectStore('pdf')};
       r.onsuccess=function(){ok(r.result)}; r.onerror=function(){no(r.error)};
     }catch(e){no(e)}
   });
@@ -2519,11 +2585,285 @@ function calEvOpen(a,dur){
   var fe=box.querySelector('input'); if(fe){fe.focus(); try{var n=fe.value.length; fe.setSelectionRange(n,n)}catch(err){}}
 }
 
+/* ================= الدراسة: المواد وملفاتها وأيام الامتحانات =================
+   المواد وسجلات الملفات بتتحفظ جوه goals.study، فبتركب نفس مستند Firestore بتاع
+   باقي التطبيق وبتظهر على كل أجهزته. ملفات الـPDF نفسها لأ: بتتحفظ في IndexedDB
+   على الجهاز اللي اترفعت منه (نفس قاعدة بيانات صور اللحظات)، لأن مستند Firestore
+   سقفه 1 ميجا وكتاب مادة أكبر من كده بكتير. يعني القايمة في كل حتة، والملف في
+   المكان اللي رفعته منه. */
+var STUDY_SEED=LS+'.study.seed';
+function studyData(){
+  if(!goals.study||typeof goals.study!=='object') goals.study={};
+  var s=goals.study;
+  if(!Array.isArray(s.subs)) s.subs=[];
+  if(!Array.isArray(s.files)) s.files=[];
+  s.subs=s.subs.filter(function(x){return x&&x.id}).map(function(x){return {id:String(x.id),name:String(x.name||'مادة'),exam:/^\d{4}-\d{2}-\d{2}$/.test(String(x.exam||''))?x.exam:'',note:String(x.note||'')}});
+  s.files=s.files.filter(function(x){return x&&x.id&&x.sub}).map(function(x){return {id:String(x.id),sub:String(x.sub),name:String(x.name||'ملف'),size:+x.size||0,added:+x.added||0}});
+  return s;
+}
+function stSub(id){return studyData().subs.filter(function(x){return x.id===String(id)})[0]||null}
+function stFileRec(id){return studyData().files.filter(function(x){return x.id===String(id)})[0]||null}
+function stFilesOf(sub){return studyData().files.filter(function(x){return x.sub===String(sub)}).sort(function(a,b){return b.added-a.added})}
+function stLeft(k){ if(!k) return null; return Math.round((parse(k)-parse(todayKey()))/864e5) }
+function stDays(n){
+  if(n===1) return 'يوم واحد';
+  if(n===2) return 'يومين';
+  if(n>=3&&n<=10) return n+' أيام';
+  return n+' يوم';
+}
+function stLeftTxt(n){
+  if(n===null) return 'من غير يوم';
+  if(n===0) return 'النهارده';
+  if(n===1) return 'بكرة';
+  if(n===2) return 'بعد بكرة';
+  if(n>0) return 'باقي '+stDays(n);
+  if(n===-1) return 'كان امبارح';
+  return 'عدّى من '+stDays(Math.abs(n));
+}
+/* the badge already says PDF, so the row shows the name without the extension */
+function stDisp(n){ return String(n||'').replace(/\.pdf$/i,'') }
+function stSorted(){
+  return studyData().subs.slice().sort(function(a,b){
+    if(!a.exam&&!b.exam) return a.name<b.name?-1:1;
+    if(!a.exam) return 1;
+    if(!b.exam) return -1;
+    return a.exam<b.exam?-1:a.exam>b.exam?1:0;
+  });
+}
+function stNearest(){
+  var tk=todayKey(), best=null;
+  stSorted().forEach(function(s){ if(!s.exam||s.exam<tk) return; if(!best||s.exam<best.exam) best=s });
+  return best;
+}
+function stSize(n){
+  if(!n) return '';
+  if(n<1048576) return Math.max(1,Math.round(n/1024))+' كيلو';
+  return (Math.round(n/1048576*10)/10)+' ميجا';
+}
+/* مواد الفرقة الأولى وأيام امتحانها من جدول العملي والشفوي اللي بعته يوم 6 ديسمبر.
+   بتتحط مرة واحدة، ويقدر يغيّر اسمها أو تاريخها أو يشيلها. */
+function stSeed(){
+  try{ if(localStorage.getItem(STUDY_SEED)) return }catch(e){}
+  var s=studyData();
+  if(s.subs.length){ try{localStorage.setItem(STUDY_SEED,'1')}catch(e){} return }
+  s.subs=[
+    {id:uid(),name:'فيزياء ١',exam:'2026-12-12',note:'عملي وشفوي · 12:15 م'},
+    {id:uid(),name:'أخلاق مهنية',exam:'2026-12-14',note:'11:15 ص'},
+    {id:uid(),name:'تجارة إلكترونية',exam:'2026-12-15',note:'10:15 ص'},
+    {id:uid(),name:'إنجليزي',exam:'2026-12-16',note:'1:15 م'},
+    {id:uid(),name:'مقدمة في علوم الحاسب',exam:'2026-12-19',note:'حسب لجنة الامتحان · 9:30–1:30'},
+    {id:uid(),name:'رياضة',exam:'',note:'التحريري يبدأ 26 ديسمبر'}
+  ];
+  try{localStorage.setItem(STUDY_SEED,'1')}catch(e){}
+  goals.u=Date.now(); saveLocal(); queue('goals');
+}
+
+/* الملفات نفسها: مخزن 'pdf' جوه نفس قاعدة بيانات الصور */
+function idbPdf(mode,fn){
+  return idb().then(function(db){return new Promise(function(ok,no){
+    var tx=db.transaction('pdf',mode), q=fn(tx.objectStore('pdf'));
+    tx.oncomplete=function(){ok(q&&q.result)}; tx.onerror=tx.onabort=function(){no(tx.error)};
+  })});
+}
+function filePut(id,b){return idbPdf('readwrite',function(s){return s.put(b,id)})}
+function fileGet(id){return idbPdf('readonly',function(s){return s.get(id)}).catch(function(){return null})}
+function fileDel(id){return idbPdf('readwrite',function(s){return s.delete(id)}).catch(function(){})}
+
+/* قراءة الـPDF: pdf.js بيتحمّل أول مرة يفتح ملف بس، فمش بيتقل التطبيق */
+var pdfP=null, STV={doc:null,page:1,pages:0,id:''};
+function pdfLib(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(pdfP) return pdfP;
+  pdfP=new Promise(function(ok,no){
+    var s=document.createElement('script'); s.src='pdf.min.js';
+    s.onload=function(){ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js' }catch(e){}; ok(window.pdfjsLib) };
+    s.onerror=function(){ pdfP=null; no(new Error('no-lib')) };
+    document.head.appendChild(s);
+  });
+  return pdfP;
+}
+function stvClose(){ var b=document.getElementById('stView'); if(b&&b.parentNode) b.parentNode.removeChild(b); STV={doc:null,page:1,pages:0,id:''} }
+function stvPage(p){
+  if(!STV.doc) return;
+  p=Math.max(1,Math.min(STV.pages,p)); STV.page=p;
+  var body=document.getElementById('stvB'), lab=document.getElementById('stvN');
+  if(lab) lab.textContent=p+' / '+STV.pages;
+  if(!body) return;
+  STV.doc.getPage(p).then(function(pg){
+    var w=Math.max(120,(body.clientWidth||320)-20), vp=pg.getViewport({scale:1}), dpr=Math.min(2,window.devicePixelRatio||1);
+    var sc=Math.max(0.2,w/vp.width)*dpr, v=pg.getViewport({scale:sc}), c=document.createElement('canvas');
+    c.width=Math.round(v.width); c.height=Math.round(v.height);
+    pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise.then(function(){
+      var im=document.createElement('img'); im.className='stv-pg'; im.alt='';
+      im.src=c.toDataURL('image/png');
+      im.style.width=Math.round(v.width/dpr)+'px';
+      body.innerHTML=''; body.appendChild(im);
+      c.width=0; c.height=0;
+    }).catch(function(){});
+  }).catch(function(){ body.innerHTML='<div class="stv-msg">مش قادر أعرض الصفحة دي.</div>' });
+}
+function stvOpen(id){
+  var f=stFileRec(id); if(!f) return;
+  var box=document.createElement('div'); box.id='stView'; box.className='stv';
+  box.innerHTML='<div class="stv-top"><button class="x" data-act="stclose" aria-label="اقفل">×</button><b>'+esc(stDisp(f.name))+'</b><span class="num" id="stvN" dir="ltr">…</span></div>'+
+    '<div class="stv-body" id="stvB"><div class="stv-msg">بجهّز الملف…</div></div>'+
+    '<div class="stv-foot"><button class="btn sm" data-act="stprev">‹ اللي قبله</button><a class="btn sm" id="stvDl" download="'+esc(f.name)+'">نزّله</a><button class="btn sm" data-act="stnext">اللي بعده ›</button></div>';
+  document.body.appendChild(box);
+  var body=document.getElementById('stvB');
+  Promise.all([fileGet(id),pdfLib()]).then(function(r){
+    var blob=r[0], lib=r[1];
+    if(!blob){ body.innerHTML='<div class="stv-msg">الملف نفسه مش على الجهاز ده.<br>القايمة بتتزامن مع أجهزتك، والملف بيتحفظ على الجهاز اللي رفعته منه.<br>ارفع نفس الملف تاني من المادة.</div>'; return }
+    var url=URL.createObjectURL(blob), dl=document.getElementById('stvDl'); if(dl) dl.href=url;
+    return blob.arrayBuffer().then(function(buf){ return lib.getDocument({data:buf}).promise }).then(function(doc){
+      STV.doc=doc; STV.pages=doc.numPages; STV.id=id; stvPage(1);
+    });
+  }).catch(function(){ body.innerHTML='<div class="stv-msg">مش قادر أفتح الملف ده.</div>' });
+}
+function stUpload(input,subId){
+  var f=input.files&&input.files[0]; if(!f) return;
+  if(!/pdf$/i.test(f.name)&&f.type!=='application/pdf'){ toast('الملف لازم يكون PDF'); input.value=''; return }
+  if(f.size>83886080){ toast('الملف أكبر من ٨٠ ميجا'); input.value=''; return }
+  var id=uid();
+  filePut(id,f).then(function(){
+    studyData().files.push({id:id,sub:String(subId),name:f.name,size:f.size,added:Date.now()});
+    commit('goals'); toast('اتضاف: '+f.name);
+  }).catch(function(){ toast('مش قادر أحفظ الملف على الجهاز') });
+  input.value='';
+}
+
+/* شيت تعديل المادة */
+var stUI=null;
+function stEdit(id){
+  var s=id?stSub(id):null;
+  stUI={id:id||'',name:s?s.name:'',exam:(s&&s.exam)||'',note:(s&&s.note)||'',ym:(s&&s.exam?s.exam.slice(0,7):todayKey().slice(0,7)),pick:false};
+  stEditDraw();
+}
+/* one month of tappable days; picking a day never raises the keyboard */
+function stCalHtml(){
+  var u=stUI, ym=u.ym||todayKey().slice(0,7), y=+ym.slice(0,4), m=+ym.slice(5,7)-1;
+  var lead=wIdx(y+'-'+p2(m+1)+'-01'), n=daysIn(y,m), tk=todayKey(), h='';
+  h+='<div class="h"><button type="button" class="btn ghost sm" data-act="dpPrev" aria-label="الشهر اللي قبله">›</button><b>'+MONTHS[m]+' '+y+'</b><button type="button" class="btn ghost sm" data-act="dpNext" aria-label="الشهر اللي بعده">‹</button></div><div class="g">';
+  ['سبت','أحد','اثن','ثلا','أرب','خمي','جمع'].forEach(function(w){h+='<span class="wd">'+w+'</span>'});
+  for(var i=0;i<lead;i++) h+='<span></span>';
+  for(var d=1;d<=n;d++){
+    var k=y+'-'+p2(m+1)+'-'+p2(d);
+    h+='<button type="button" class="d'+(k===u.exam?' on':'')+(k===tk?' today':'')+'" data-act="dpPick" data-arg="'+k+'" aria-label="'+longDate(k)+'">'+d+'</button>';
+  }
+  h+='</div>'+(u.exam?'<div class="foot"><button type="button" class="btn ghost sm" data-act="dpClear">امسح اليوم</button></div>':'');
+  return h;
+}
+function dpPaint(){
+  var u=stUI; if(!u) return;
+  var b=document.getElementById('stE');
+  if(b) b.innerHTML='<b>'+(u.exam?longDate(u.exam):'اختار اليوم')+'</b><span>'+(u.exam?u.exam:'من غير يوم')+'</span>';
+  var c=document.getElementById('stCal');
+  if(c) c.innerHTML=u.pick?('<div class="dpcal">'+stCalHtml()+'</div>'):'';
+}
+function stEditDraw(){
+  var old=document.getElementById('stBox'); if(old&&old.parentNode) old.parentNode.removeChild(old);
+  var u=stUI; if(!u) return;
+  var box=document.createElement('div'); box.id='stBox'; box.className='edb';
+  box.innerHTML='<div class="sh" role="dialog" aria-label="مادة">'+
+    '<h3>'+(u.id?'تعديل المادة':'مادة جديدة')+'</h3>'+
+    '<div class="bd">'+
+      '<div><label class="field-label" for="stN">اسم المادة</label><input type="text" id="stN" value="'+esc(u.name)+'" placeholder="مثال: فيزياء ١" autocomplete="off"></div>'+
+      '<div><span class="field-label">يوم الامتحان</span>'+
+        '<button type="button" class="dp" id="stE" data-act="dpOpen"><b>—</b><span></span></button>'+
+        '<div id="stCal"></div></div>'+
+      '<div><label class="field-label" for="stM">ملاحظة (اختياري)</label><input type="text" id="stM" value="'+esc(u.note)+'" placeholder="الوقت أو اللجنة"></div>'+
+    '</div>'+
+    '<div class="acts"><button class="btn primary" data-act="stsave">حفظ</button><button class="btn" data-act="stcancel">إلغاء</button>'+(u.id?'<button class="btn" data-act="stdelsub" style="color:var(--danger)">احذف</button>':'')+'</div></div>';
+  document.body.appendChild(box);
+  dpPaint();
+}
+
+function studyView(){
+  stSeed();
+  var subs=stSorted(), near=stNearest(), h='';
+  h+='<div class="pgh"><b>الدراسة</b><button class="btn sm" data-act="stnewsub">+ مادة</button></div>';
+  if(near){
+    var nn=stLeft(near.exam), nf=stFilesOf(near.id).length;
+    h+='<div class="card stband"><div class="stband-h"><span class="tag">أقرب امتحان</span><b class="num">'+stLeftTxt(nn)+'</b></div>'+
+      '<div class="stband-n">'+esc(near.name)+'</div>'+
+      '<div class="stband-m">'+longDate(near.exam)+(near.note?' · '+esc(near.note):'')+(nf?' · '+nf+' ملف':' · مفيش ملفات')+'</div></div>';
+  }
+  if(!subs.length){
+    h+='<div class="card"><div class="muted" style="font-size:14px;line-height:1.6">ابدأ بمادة واحدة: اسمها ويوم امتحانها، وبعد كده ارفع ملفاتها.</div>'+
+      '<button class="btn primary" data-act="stnewsub" style="width:100%;margin-top:12px">+ مادة جديدة</button></div>';
+  }
+  subs.forEach(function(s){
+    var fs=stFilesOf(s.id), n=stLeft(s.exam);
+    h+='<div class="card stsub"><div class="stsub-h"><div style="min-width:0"><b>'+esc(s.name)+'</b>'+
+      '<span class="stsub-m'+(n!==null&&n>=0&&n<=3?' soon':'')+'">'+(s.exam?longDate(s.exam)+' · '+stLeftTxt(n):'من غير يوم امتحان')+(s.note?' · '+esc(s.note):'')+'</span></div>'+
+      '<span class="stbadge num">'+(fs.length?fs.length+' ملف':'فاضي')+'</span></div>';
+    if(fs.length){
+      h+='<ul class="list stfiles">'+fs.map(function(f){
+        return '<li><span class="pdfi">PDF</span><button class="tx" data-act="stopen" data-arg="'+f.id+'" style="background:none;border:0;padding:0;text-align:right;color:inherit;font:inherit;flex:1;min-width:0"><b>'+esc(stDisp(f.name))+'</b><small>'+(stSize(f.size)||'ملف')+'</small></button><button class="x" data-act="stdel" data-arg="'+f.id+'" aria-label="احذف الملف">×</button></li>';
+      }).join('')+'</ul>';
+    }
+    h+='<div class="row" style="gap:8px;margin-top:'+(fs.length?'8px':'12px')+'"><button class="btn sm" data-act="stpick" data-arg="'+s.id+'">+ ارفع PDF</button>'+
+      '<button class="btn ghost sm" data-act="stedit" data-arg="'+s.id+'">تعديل</button></div>'+
+      '<input class="stfile" type="file" accept="application/pdf,.pdf" id="stf-'+s.id+'"></div>';
+  });
+  h+='<div class="muted" style="font-size:11.5px;line-height:1.6;padding:2px 4px">الملفات محفوظة على الجهاز اللي رفعتها منه. المواد وأيام الامتحانات وقايمة الملفات بتتزامن مع كل أجهزتك.</div>';
+  return h;
+}
+
+/* ================= بحث في كل حاجة ================= */
+function sqNorm(s){
+  return String(s||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+}
+function searchHits(q){
+  var nq=sqNorm(q); if(nq.length<2) return [];
+  var out=[], add=function(k,kind,txt,extra,act,arg){ out.push({k:k||'',kind:kind,txt:String(txt||''),extra:extra||'',act:act||'sjump',arg:arg===undefined?(k||''):arg}) };
+  var hit=function(s){ return sqNorm(s).indexOf(nq)>=0 };
+  Object.keys(days).forEach(function(k){
+    var d=days[k]; if(!d) return;
+    (d.tasks||[]).forEach(function(t){ if(hit(t.t)) add(k,'مهمة',t.t,t.d?'خلصت':'مفتوحة') });
+    (d.notes||[]).forEach(function(x){ if(hit(x.t)) add(k,'ملاحظة',x.t,x.at||'') });
+    (d.evs||[]).forEach(function(e){ if(hit(e.t)) add(k,'موعد',e.t,'') });
+    (d.expenses||[]).forEach(function(x){ if(hit(x.n)||hit(x.c)) add(k,'مصروف',(x.n||x.c||''),x.a?String(x.a):'') });
+    (d.ev||[]).forEach(function(x){ if(hit(x.txt)) add(k,'تسجيل',x.txt,'') });
+  });
+  Object.keys(moms).forEach(function(id){ var m=moms[id]; if(hit(m.t)) add(m.k,'لحظة',m.t,m.at||'') });
+  (goals.g||[]).forEach(function(x){ if(hit(x.t)) add('','هدف',x.t,'','sggoals','') });
+  (goals.habs||[]).forEach(function(x){ if(hit(x.t)) add('','عادة',x.t,'','sggoals','') });
+  var sd=studyData();
+  sd.subs.forEach(function(s){ if(hit(s.name)) add('','مادة',s.name,s.exam?longDate(s.exam):'','sgstudy','') });
+  sd.files.forEach(function(f){ if(hit(f.name)) add('','ملف',f.name,stSize(f.size),'sgstudy','') });
+  return out.sort(function(a,b){ return (b.k||'')<(a.k||'')?-1:(b.k||'')>(a.k||'')?1:0 }).slice(0,80);
+}
+function searchBody(q){
+  if(sqNorm(q).length<2) return '<div class="card srlist"><div class="srnote">اكتب حرفين على الأقل. البحث بيلف على كل المهام والملاحظات والمواعيد والمصروفات واللحظات والمواد، من أول يوم لآخر يوم.</div></div>';
+  var hits=searchHits(q);
+  if(!hits.length) return '<div class="card srlist"><div class="srnote">مفيش حاجة فيها «'+esc(q)+'».</div></div>';
+  var h='<div class="card srlist">'+hits.map(function(x){
+    return '<button class="srhit" data-act="'+x.act+'" data-arg="'+esc(x.arg)+'"><span class="srkind">'+x.kind+'</span><span class="st">'+esc(x.txt)+'</span><span class="sd num">'+(x.k?longDate(x.k):esc(x.extra))+'</span></button>';
+  }).join('')+'</div>';
+  h+='<div class="muted" style="font-size:11.5px;padding:2px 4px">'+hits.length+' نتيجة</div>';
+  return h;
+}
+function searchView(){
+  var q=ui.sq||'';
+  return '<div class="pgh"><b>بحث</b></div>'+
+    '<div class="card"><div class="sqbox"><span class="si"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>'+
+    '<input type="search" id="sq" value="'+esc(q)+'" placeholder="مهمة، ملاحظة، موعد، ملف…" autocomplete="off" enterkeyhint="search"></div></div>'+
+    '<div id="sres">'+searchBody(q)+'</div>';
+}
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t&&t.classList&&t.classList.contains('stfile')) stUpload(t,String(t.id||'').replace(/^stf-/,''));
+});
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(t&&t.id==='sq'){ ui.sq=t.value; var r=document.getElementById('sres'); if(r) r.innerHTML=searchBody(t.value) }
+});
+
 /* ---------- render ---------- */
 var view=document.getElementById('view');
 var pillInit=false;
 function movePill(){
-  var ap=document.getElementById('app'); if(ap) ap.classList.toggle('sub',!!ui.page); if(ap) ap.classList.toggle('sec',ui.tab==='review'||ui.tab==='goals'||ui.tab==='where'||ui.tab==='camp'||ui.tab==='conn'||ui.tab==='sync'||ui.tab==='habsx'||ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun'||ui.tab==='cal'||ui.tab==='settings');
+  var ap=document.getElementById('app'); if(ap) ap.classList.toggle('sub',!!ui.page); if(ap) ap.classList.toggle('sec',ui.tab==='review'||ui.tab==='goals'||ui.tab==='where'||ui.tab==='camp'||ui.tab==='conn'||ui.tab==='sync'||ui.tab==='habsx'||ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun'||ui.tab==='cal'||ui.tab==='settings'||ui.tab==='study'||ui.tab==='search');
   var b=document.querySelector('.tabs button[aria-selected="true"]'), p=document.getElementById('pill');
   if(p) p.style.opacity=b?1:0;
   Array.prototype.forEach.call(document.querySelectorAll('#menuP button'),function(x){x.setAttribute('aria-current',String(x.getAttribute('data-arg')===ui.tab||x.getAttribute('data-act')==='go'+ui.tab))});
@@ -2534,6 +2874,7 @@ function movePill(){
 window.addEventListener('resize',function(){var p=document.getElementById('pill'); if(p){p.style.transition='none'; pillInit=false; movePill(); void p.offsetWidth; p.style.transition=''}});
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){var p=document.getElementById('pill'); if(p){p.style.transition='none'; pillInit=false; movePill(); void p.offsetWidth; p.style.transition=''}});
 function render(){
+  try{ if(window.yawmiWidgetPush) window.yawmiWidgetPush(); }catch(e){}
   navTrack();
   view.classList.remove('swap');
   var keep=[];
@@ -2542,7 +2883,7 @@ function render(){
     keep.push({id:el.id,v:el.value,f:document.activeElement===el,s:el.selectionStart,e:el.selectionEnd});
   });
   var scrollY=window.scrollY;
-  var html=ui.tab==='day'?dayView():ui.tab==='month'?monthView():ui.tab==='review'?reviewView():ui.tab==='where'?whereView():ui.tab==='camp'?campView():ui.tab==='conn'?connView():ui.tab==='sync'?syncView():ui.tab==='habsx'?habsxView():(ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun')?dayView():ui.tab==='cal'?calView():ui.tab==='settings'?settingsView():goalsView();
+  var html=ui.tab==='day'?dayView():ui.tab==='month'?monthView():ui.tab==='review'?reviewView():ui.tab==='where'?whereView():ui.tab==='camp'?campView():ui.tab==='conn'?connView():ui.tab==='sync'?syncView():ui.tab==='habsx'?habsxView():(ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun')?dayView():ui.tab==='cal'?calView():ui.tab==='study'?studyView():ui.tab==='search'?searchView():ui.tab==='settings'?settingsView():goalsView();
   view.innerHTML=html;
   try{ view.setAttribute('data-tab',ui.tab) }catch(e){}
   keep.forEach(function(o){
@@ -2861,6 +3202,49 @@ var A_={
   },
   calpick:function(a){ui.calPick=(String(a)!=='0'); render()},
   calev:function(a){calEvOpen(a)},
+  /* ---- الدراسة ---- */
+  stnewsub:function(){stEdit('')},
+  dpOpen:function(){ if(!stUI) return; stUI.pick=!stUI.pick; if(stUI.exam) stUI.ym=stUI.exam.slice(0,7); dpPaint() },
+  dpPrev:function(){ var u=stUI; if(!u) return; var y=+u.ym.slice(0,4), m=+u.ym.slice(5,7)-2; if(m<0){m=11;y--} u.ym=y+'-'+p2(m+1); dpPaint() },
+  dpNext:function(){ var u=stUI; if(!u) return; var y=+u.ym.slice(0,4), m=+u.ym.slice(5,7); if(m>11){m=0;y++} u.ym=y+'-'+p2(m+1); dpPaint() },
+  dpPick:function(a){ var u=stUI; if(!u) return; u.exam=String(a||''); u.ym=u.exam.slice(0,7); u.pick=false; dpPaint() },
+  dpClear:function(){ var u=stUI; if(!u) return; u.exam=''; u.pick=false; dpPaint() },
+  stedit:function(a){stEdit(a)},
+  stcancel:function(){stUI=null; var b=document.getElementById('stBox'); if(b&&b.parentNode) b.parentNode.removeChild(b)},
+  stsave:function(){
+    var u=stUI; if(!u) return;
+    var n=document.getElementById('stN'), m=document.getElementById('stM');
+    var name=((n&&n.value)||'').trim();
+    if(!name){ toast('اكتب اسم المادة'); return }
+    var s=studyData(), exam=u.exam||'', note=((m&&m.value)||'').trim();
+    if(u.id){ var x=stSub(u.id); if(x){ x.name=name; x.exam=exam; x.note=note } }
+    else s.subs.push({id:uid(),name:name,exam:exam,note:note});
+    A_.stcancel(); commit('goals'); toast('اتحفظت');
+  },
+  stdelsub:function(){
+    var u=stUI; if(!u||!u.id) return;
+    var sub=stSub(u.id), nf=stFilesOf(u.id).length;
+    if(!confirm('تحذف مادة «'+((sub&&sub.name)||'')+'»؟\n\nهيتشال معاها '+nf+' ملف محفوظ على الجهاز، والحذف مش بيترجع.')) return;
+    var s=studyData();
+    s.files.filter(function(f){return f.sub===u.id}).forEach(function(f){ fileDel(f.id) });
+    s.files=s.files.filter(function(f){return f.sub!==u.id});
+    s.subs=s.subs.filter(function(x){return x.id!==u.id});
+    A_.stcancel(); commit('goals'); toast('اتشالت');
+  },
+  stpick:function(a){ var el=document.getElementById('stf-'+a); if(el) el.click() },
+  stopen:function(a){ stvOpen(a) },
+  stclose:function(){ stvClose() },
+  stprev:function(){ if(STV.doc) stvPage(STV.page-1) },
+  stnext:function(){ if(STV.doc) stvPage(STV.page+1) },
+  stdel:function(a){
+    var f=stFileRec(a); if(!f) return;
+    var s=studyData();
+    s.files=s.files.filter(function(x){return x.id!==f.id});
+    fileDel(f.id); commit('goals'); toast('اتشال: '+f.name);
+  },
+  sjump:function(a){ if(!a) return; ui.dayKey=a; setTab('day') },
+  sgstudy:function(){ setTab('study') },
+  sggoals:function(){ setTab('goals') },
   calstop:function(){},
   calevcancel:function(){calEvClose()},
   calevdur:function(a){if(!calEvUI) return; calEvOpen(String(calEvUI.eventId)+'|'+(+calEvUI.begin),+a||60)},
@@ -3159,13 +3543,13 @@ function addVerLine(){
   d.textContent='الإصدار '+APP_VER.name;
 }
 /* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
-window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals}};
+window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals},days:function(){return days},st:function(){return st},cal:function(){return CAL},bikeStats:bikeStats,agg:agg,weekStart:weekStart,prayN:prayN,rideW:rideW,startRide:function(){A_.startride()}};
 /* ---------- boot ---------- */
 (function(){
   var n=new Date();
   document.getElementById('todayLabel').textContent=WD[wIdx(key(n))]+' '+n.getDate()+' '+MONTHS[n.getMonth()];
   var h=location.hash.slice(1); if(['day','month','review','goals'].indexOf(h)>=0) ui.tab=h;
-  themeLbl(); loadLocal(); loadOutbox(); render(); addVerLine(); setStatus('wait','جاري الاتصال'); initStore(); migrateImgs(); setTimeout(backfill,4000);
+  themeLbl(); loadLocal(); loadOutbox(); stSeed(); render(); addVerLine(); setStatus('wait','جاري الاتصال'); initStore(); migrateImgs(); setTimeout(backfill,4000);
   try{ if(st.rideStart&&!st.rideEnd){ tripLoad(); tripWatch(false) } }catch(e){}
   setInterval(tripLive,1000);
   setInterval(function(){ if(st.rideStart&&!st.rideEnd&&tripNative()) tripPull() },2000);
