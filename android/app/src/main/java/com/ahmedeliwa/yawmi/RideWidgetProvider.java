@@ -46,7 +46,7 @@ public class RideWidgetProvider extends WidgetBase {
             text(v, R.id.lastHead, "الرحلة بدأت");
             text(v, R.id.lastLine, clock(start));
             text(v, R.id.lastWhen, "القياس شغال والشاشة مقفولة");
-            text(v, R.id.btn, "■ أنهي الرحلة");
+            text(v, R.id.btn, "الرحلة شغالة · افتح");
             v.setOnClickPendingIntent(R.id.btn, openApp(c, 7200, "startride"));
             if (r != null) text(v, R.id.totals, "النهاردة قبل كده " + nz(r.optString("today"), "—"));
             return;

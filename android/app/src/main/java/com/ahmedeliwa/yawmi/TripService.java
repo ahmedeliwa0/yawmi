@@ -44,6 +44,7 @@ public class TripService extends Service implements LocationListener {
     private PowerManager.WakeLock lock;
     private SharedPreferences sp;
     private long lastNotify = 0;
+    private long lastWidget = 0;
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -164,6 +165,14 @@ public class TripService extends Service implements LocationListener {
         e.apply();
 
         long now = System.currentTimeMillis();
+        // the home-screen card shows the running ride, so let it keep up about once a minute
+        if (changed && now - lastWidget > 60000) {
+            lastWidget = now;
+            try {
+                RideWidgetProvider.refresh(this);
+            } catch (Exception ignored) {
+            }
+        }
         if (changed && now - lastNotify > 5000) {
             lastNotify = now;
             float km = sp.getFloat("dist", 0f) / 1000f;
