@@ -141,7 +141,7 @@ button{cursor:pointer}
 @keyframes mIn{from{opacity:0; transform:translateY(-6px) scale(.97)}}
 
 /* generic blocks */
-main{display:flex; flex-direction:column; gap:14px; padding-top:6px}
+main{display:flex; flex-direction:column; gap:12px; padding-top:6px}
 .card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px}
 .card h2{font-size:16px; font-weight:600; margin:0 0 12px; display:flex; align-items:center; justify-content:space-between; gap:8px}
 .card h2 small{font-weight:400; color:var(--muted); font-size:13px}
@@ -457,7 +457,10 @@ svg .hit:hover{fill:color-mix(in srgb, var(--ink) 7%, transparent)}
 .prl .meta{color:var(--pc); font-size:13px}
 .tag.pray{background:color-mix(in srgb,var(--pc-pray) 16%,transparent); color:var(--pc-pray)}
 .addmini{display:flex; gap:8px; align-items:flex-end}
-.pgh{position:sticky; top:calc(env(safe-area-inset-top,0px) + var(--topH,110px)); z-index:15; background:var(--bg); display:flex; justify-content:space-between; align-items:center; padding:6px 0 8px; margin-top:-8px}
+.pgh{position:sticky; top:calc(env(safe-area-inset-top,0px) + var(--topH,110px)); z-index:15; background:var(--bg); display:flex; justify-content:space-between; align-items:center; padding:4px 0 6px; margin-top:-6px}
+/* the calendar's own heading scrolls with the page: pinned there it cut the month card
+   into a floating sliver under it. Nothing is pinned over that card now. */
+#view[data-tab="cal"] .pgh{position:static}
 .pgh b{font-size:19px; font-weight:700}
 .tk .tt{white-space:pre-wrap}
 .addmini input,.addmini textarea{flex:1 1 auto; min-width:0; width:auto; height:38px; min-height:38px; padding:8px 10px; font-size:14px; border-radius:9px; resize:none; line-height:1.4}
@@ -559,23 +562,31 @@ label.btn{display:inline-block; cursor:pointer}
 
 
 /* ---------- التقويم tab ---------- */
-.calcard{padding:14px}
-.calwd{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin:12px 0 4px}
+.calcard{padding:12px}
+.calcard .datenav .icon-btn{width:34px; height:34px; font-size:17px}
+.calcard .datenav .t b{font-size:16px}
+.calwd{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin:10px 0 4px}
 .calwd span{font-size:11px; color:var(--muted); text-align:center}
 .calgrid{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px}
-.calc{position:relative; border:1px solid transparent; background:var(--sunk); border-radius:10px; min-height:47px; padding:6px 0 5px; display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--ink); font-size:14px; min-width:0}
+.calc{position:relative; border:1px solid transparent; background:var(--sunk); border-radius:9px; min-height:44px; padding:5px 0 4px; display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--ink); font-size:14px; min-width:0}
 .calc .d{font-weight:600; line-height:1.05}
 .calc.off{opacity:.4}
 .calc.today{border-color:color-mix(in srgb,var(--accent) 55%,transparent); color:var(--accent); font-weight:700}
 .calc.sel{background:var(--accent-soft); border-color:var(--accent)}
 .calc .dots{display:flex; gap:2px; height:6px; align-items:center}
 .calc .dots i{width:5px; height:5px; border-radius:50%; display:block}
-.calnote{font-size:12px; color:var(--muted); margin-top:10px; line-height:1.5}
-.calev li{align-items:flex-start}
-.calev .cdot{width:8px; height:8px; border-radius:50%; margin-top:7px; flex:none}
-.calev .tx{display:flex; flex-direction:column; font-size:15px; font-weight:600; line-height:1.35}
-.calev .tx small{font-size:12px; color:var(--muted); font-weight:400; margin-top:2px}
-.own-h{font-size:12px; color:var(--muted); margin:16px 0 2px}
+.calnote{font-size:11.5px; color:var(--muted); margin-top:8px; line-height:1.5}
+.calev li{align-items:center; padding:7px 0}
+.calev .tx{display:flex; flex-direction:column; gap:1px; width:100%; font-size:15px; font-weight:600; line-height:1.3; min-width:0}
+.calev .tx .l1{display:flex; align-items:center; gap:9px; min-width:0}
+.calev .cdot{width:7px; height:7px; border-radius:50%; margin:0; flex:none}
+.calev .tx .l1 b{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.calev .tx small{font-size:12.5px; color:var(--muted); font-weight:400; flex:none; font-variant-numeric:tabular-nums; min-width:56px; margin:0}
+.calev .tx em.l2{font-style:normal; font-size:11.5px; color:var(--muted); font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:0; padding-inline-start:16px}
+.own-h{font-size:11.5px; color:var(--muted); margin:12px 0 0; padding-top:2px}
+.calday{padding:14px 14px 8px}
+.calday h2{font-size:15px; margin:0 0 2px}
+.caladd{padding:10px}
 </style>
 
 <div class="wrap" id="app" dir="rtl" lang="ar">
@@ -622,7 +633,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.9'};
+var APP_VER={name:'0.1.10'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -2261,6 +2272,13 @@ function calSub(e){
   if(e.loc) out.push(esc(e.loc));
   return out.join(' · ');
 }
+/* the second line of an appointment row: which calendar, and where */
+function calMeta(e){
+  var out=[], nm=String(e.calName||'').trim();
+  if(nm&&nm.indexOf('@')<0) out.push(esc(nm));
+  if(e.loc) out.push(esc(e.loc));
+  return out.join(' · ');
+}
 function calIsShared(c){return !!(c&&c.owner&&c.account&&String(c.owner).toLowerCase()!==String(c.account).toLowerCase())}
 function calLabel(c){
   if(!c) return '';
@@ -2414,14 +2432,15 @@ function calView(){
   h+='</div>';
 
   /* the day */
-  h+='<div class="card"><h2>'+longDate(sel)+'</h2>';
+  h+='<div class="card calday"><h2>'+longDate(sel)+'</h2>';
   var evList=calAll(sel);
   if(evList.length) h+='<ul class="list calev">'+evList.map(function(e){
-    return '<li data-act="calev" data-arg="'+esc(String(e.eventId||''))+'|'+(+e.begin||0)+'|'+esc(e.recId||'')+'|'+esc(e.recDay||'')+'"><span class="cdot" style="background:'+esc(e.color||'var(--accent)')+'"></span><span class="tx"><b>'+esc(e.title)+'</b><small class="num">'+calSub(e)+'</small></span></li>';
+    var mt=calMeta(e);
+    return '<li data-act="calev" data-arg="'+esc(String(e.eventId||''))+'|'+(+e.begin||0)+'|'+esc(e.recId||'')+'|'+esc(e.recDay||'')+'"><span class="tx"><span class="l1"><span class="cdot" style="background:'+esc(e.color||'var(--accent)')+'"></span><b>'+esc(e.title)+'</b><small class="num">'+calTime(e)+'</small></span>'+(mt?'<em class="l2">'+mt+'</em>':'')+'</span></li>';
   }).join('')+'</ul>';
   else if(calNative()&&CAL.granted) h+='<div class="empty">'+(CAL.busy?'بنجيب مواعيد اليوم…':'مفيش مواعيد في اليوم ده.')+'</div>';
   h+='<div class="own-h">مواعيد يومي · توقيت مطاي</div><ul class="list calev">'+calOwnTimes(sel).map(function(o){
-    return '<li><span class="cdot" style="background:var(--accent)"></span><span class="tx"><b>'+esc(o.n)+'</b><small class="num">'+pf(o.t)+'</small></span></li>';
+    return '<li><span class="tx"><span class="l1"><span class="cdot" style="background:var(--accent)"></span><b>'+esc(o.n)+'</b><small class="num">'+pf(o.t)+'</small></span></span></li>';
   }).join('')+'</ul></div>';
 
   /* adding */
@@ -2448,7 +2467,7 @@ function calView(){
       '<div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="calsave">'+(CAL.saving?'بينزل…':'أضف الموعد')+'</button><button class="btn" style="flex:1" data-act="caladdclose">إلغاء</button></div>'+
       '<div class="muted" style="font-size:12px;margin-top:8px">الموعد بيتحفظ في تقويم الفون نفسه، فهيظهر في أي تطبيق تقويم عندك.</div></div>';
   }else{
-    h+='<div class="card"><button class="btn primary" data-act="caladdopen" style="width:100%">+ إضافة موعد</button></div>';
+    h+='<div class="card caladd"><button class="btn primary" data-act="caladdopen" style="width:100%">+ إضافة موعد</button></div>';
   }
   return h;
 }
@@ -2525,6 +2544,7 @@ function render(){
   var scrollY=window.scrollY;
   var html=ui.tab==='day'?dayView():ui.tab==='month'?monthView():ui.tab==='review'?reviewView():ui.tab==='where'?whereView():ui.tab==='camp'?campView():ui.tab==='conn'?connView():ui.tab==='sync'?syncView():ui.tab==='habsx'?habsxView():(ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun')?dayView():ui.tab==='cal'?calView():ui.tab==='settings'?settingsView():goalsView();
   view.innerHTML=html;
+  try{ view.setAttribute('data-tab',ui.tab) }catch(e){}
   keep.forEach(function(o){
     var el=document.getElementById(o.id); if(!el) return;
     if(el.type!=='checkbox'&&!el.hasAttribute('data-goal')) el.value=o.v;
