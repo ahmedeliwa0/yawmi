@@ -622,7 +622,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.6'};
+var APP_VER={name:'0.1.7'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -1564,7 +1564,7 @@ function dayView(){
       if(t.r) bits.push('⏰ '+esc(t.r));
       if(t.fr) bits.push('↪ '+shortD(t.fr));
       return '<div class="tkr'+(t.d?' done':'')+'"><button class="tkc" role="checkbox" aria-checked="'+(!!t.d)+'" data-act="toggletask" data-arg="'+t.id+'" aria-label="تمت">'+(t.d?'✓':'')+'</button>'+
-      '<span class="tki" aria-hidden="true">'+taskIcon(t.t)+'</span><div class="tkt"><span class="tt">'+esc(t.t)+'</span>'+(bits.length?'<small class="num">'+bits.join(' · ')+'</small>':'')+'</div>'+
+      '<span class="tki" aria-hidden="true">'+taskIcon(t.t)+'</span><div class="tkt" data-act="edit" data-arg="task:'+t.id+'" role="button" aria-label="تعديل"><span class="tt">'+esc(t.t)+'</span>'+(bits.length?'<small class="num">'+bits.join(' · ')+'</small>':'')+'</div>'+
       '<div class="tkm">'+(open?'<button class="tkb'+((t.a&&!t.d)?' on':'')+'" data-act="starttask" data-arg="'+t.id+'" aria-label="ابدأ المهمة">▶</button><button class="tkb" data-act="edit" data-arg="task:'+t.id+'" aria-label="تعديل">✎</button><button class="tkb" data-act="deltask" data-arg="'+t.id+'" aria-label="احذف">×</button>':'')+
       '<button class="tkb" data-act="tkmenu" data-arg="'+t.id+'" aria-label="المزيد" aria-expanded="'+open+'">⋯</button></div></div>'}).join('')+'</div>';
   }else tasksPage+='<div class="card"><div class="empty">مفيش مهام لليوم ده.</div></div>';
@@ -2217,7 +2217,7 @@ function edOpen(kind,id){
       '<div><label class="field-label" for="edM">دقايق</label><input type="text" id="edM" inputmode="numeric" value="'+(mm||'')+'" data-enter="edsave" autocomplete="off"></div></div>';
   }
   var box=document.createElement('div'); box.id='edBox'; box.className='edb'; box.setAttribute('data-act','edcancel');
-  box.innerHTML='<div class="sh" data-act="edstop" role="dialog" aria-label="'+ttl+'"><h3>'+ttl+'</h3>'+h+'<div class="acts"><button class="btn primary" data-act="edsave">حفظ</button><button class="btn" data-act="edcancel">إلغاء</button></div></div>';
+  box.innerHTML='<div class="sh" data-act="edstop" role="dialog" aria-label="'+ttl+'"><h3>'+ttl+'</h3>'+h+'<div class="acts"><button class="btn primary" data-act="edsave">حفظ</button><button class="btn" data-act="edcancel">إلغاء</button>'+(kind==='task'?'<button class="btn" data-act="eddel" style="color:var(--danger)">احذف</button>':'')+'</div></div>';
   document.body.appendChild(box);
   var fe=box.querySelector('textarea,input'); if(fe){fe.focus(); try{var n=fe.value.length; fe.setSelectionRange(n,n)}catch(e){}}
 }
@@ -2250,6 +2250,34 @@ function calTime(e){
   if(e.allDay) return 'طوال اليوم';
   var d=new Date(+e.begin);
   return hm(p2(d.getHours())+':'+p2(d.getMinutes()));
+}
+/* what sits under an event title: the time, then the calendar it came from, then the place.
+   A calendar that has never been renamed is displayed by its account address, which is not a
+   name and must never show up here, so anything address-shaped is dropped. */
+function calSub(e){
+  var out=[calTime(e)], nm=String(e.calName||'').trim();
+  if(nm&&nm.indexOf('@')<0) out.push(esc(nm));
+  if(e.loc) out.push(esc(e.loc));
+  return out.join(' · ');
+}
+function calIsShared(c){return !!(c&&c.owner&&c.account&&String(c.owner).toLowerCase()!==String(c.account).toLowerCase())}
+function calLabel(c){
+  if(!c) return '';
+  var nm=String(c.name||'').trim()||'تقويم', bits=[];
+  if(calIsShared(c)) bits.push('مشترك');
+  else if(nm.indexOf('@')>=0) bits.push('حسابك');
+  else if(/^Holidays in /i.test(nm)||/^Birthday calendar$/i.test(nm)) bits.push('جاهز من جوجل');
+  bits.push(nm);
+  if(!c.writable) bits.push('للقراءة بس');
+  return bits.join(' · ');
+}
+/* the one calendar new events go into: his pick if it still exists, else his own writable
+   primary calendar, else the first writable one. Chosen once, not every time. */
+function calTarget(){
+  var pick=CAL.pick||'';
+  var c=(CAL.cals||[]).filter(function(x){return String(x.id)===String(pick)})[0];
+  if(!c||!c.writable) c=(CAL.cals||[]).filter(function(x){return x.writable&&x.primary})[0]||(CAL.cals||[]).filter(function(x){return x.writable})[0];
+  return c||null;
 }
 function calEnsure(){
   if(!calNative()){CAL.granted=false; return}
@@ -2322,7 +2350,7 @@ function calView(){
     var ev=calFor(sel).slice().sort(function(a,b){return (+a.begin)-(+b.begin)});
     if(!ev.length) h+='<div class="empty">'+(CAL.busy?'بنجيب مواعيد اليوم…':'مفيش مواعيد في اليوم ده.')+'</div>';
     else h+='<ul class="list calev">'+ev.map(function(e){
-      return '<li><span class="cdot" style="background:'+esc(e.color||'var(--accent)')+'"></span><span class="tx"><b>'+esc(e.title)+'</b><small class="num">'+calTime(e)+(e.calName?' · '+esc(e.calName):'')+(e.loc?' · '+esc(e.loc):'')+'</small></span></li>';
+      return '<li data-act="calev" data-arg="'+esc(String(e.eventId||''))+'|'+(+e.begin||0)+'"><span class="cdot" style="background:'+esc(e.color||'var(--accent)')+'"></span><span class="tx"><b>'+esc(e.title)+'</b><small class="num">'+calSub(e)+'</small></span></li>';
     }).join('')+'</ul>';
   }
   h+='<div class="own-h">مواعيد يومي · توقيت مطاي</div><ul class="list calev">'+calOwnTimes(sel).map(function(o){
@@ -2339,15 +2367,17 @@ function calView(){
       '<div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › يومي › الأذونات › التقويم.</div></div>';
   }else if(CAL.add){
     var nn=new Date(), hh=nn.getHours(), mm2=nn.getMinutes()>=30?30:0;
-    var defT=p2(Math.min(23,hh+1))+':'+p2(mm2);
+    var defT=p2(Math.min(23,hh+1))+':'+p2(mm2), tg=calTarget();
     h+='<div class="card"><h2>موعد جديد <small>'+longDate(ui.cSel||todayKey())+'</small></h2>'+
       '<label class="field-label" for="caT">اسم الموعد</label><input type="text" id="caT" placeholder="مثال: دكتور" data-enter="calsave" autocomplete="off">'+
       '<div class="row" style="gap:8px;margin-top:10px"><div style="flex:1 1 130px"><label class="field-label" for="caD">اليوم</label><input type="date" id="caD" value="'+(ui.cSel||todayKey())+'"></div>'+
       '<div style="flex:1 1 100px"><label class="field-label" for="caS">الساعة</label><input type="time" id="caS" value="'+defT+'"></div></div>'+
       '<div class="field-label" style="margin-top:10px">المدة</div><div class="row" style="gap:6px">'+[[30,'30 د'],[60,'ساعة'],[90,'ساعة ونص'],[120,'ساعتين']].map(function(x){
         return '<button class="chip num" data-act="caldur" data-arg="'+x[0]+'" aria-pressed="'+(+CAL.dur===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'+
-      ((CAL.cals.length>1)?'<label class="field-label" for="caC" style="margin-top:10px">التقويم</label><select id="caC">'+CAL.cals.map(function(c){
-        return '<option value="'+esc(c.id)+'"'+(String(c.id)===(CAL.pick||CAL.primary)?' selected':'')+(c.writable?'':' disabled')+'>'+esc(c.name)+'</option>'}).join('')+'</select>':'')+
+      ((CAL.cals.length>1&&ui.calPick)?'<label class="field-label" for="caC" style="margin-top:10px">التقويم</label><select id="caC">'+CAL.cals.map(function(c){
+        return '<option value="'+esc(c.id)+'"'+(tg&&String(c.id)===String(tg.id)?' selected':'')+(c.writable?'':' disabled')+'>'+esc(calLabel(c))+'</option>'}).join('')+'</select>'+
+        '<button class="btn ghost sm" data-act="calpick" data-arg="0" style="margin-top:8px">خليه زي ما هو</button>':
+        (tg?'<div class="muted" style="font-size:13px;margin-top:10px">هيتحفظ في: '+esc(calLabel(tg))+(CAL.cals.length>1?' <button class="btn ghost sm" data-act="calpick" data-arg="1">تغيير</button>':'')+'</div>':''))+
       '<div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="calsave">'+(CAL.saving?'بينزل…':'أضف الموعد')+'</button><button class="btn" style="flex:1" data-act="caladdclose">إلغاء</button></div>'+
       '<div class="muted" style="font-size:12px;margin-top:8px">الموعد بيتحفظ في تقويم الفون نفسه، فهيظهر في أي تطبيق تقويم عندك.</div></div>';
   }else{
@@ -2355,6 +2385,38 @@ function calView(){
   }
   return h;
 }
+/* tapping an event opens the same form, prefilled: saving changes that event, deleting removes it */
+var calEvUI=null;
+function calEvClose(){var b=document.getElementById('calBox'); if(b&&b.parentNode) b.parentNode.removeChild(b); calEvUI=null}
+function calEvFind(a){
+  var p=String(a||'').split('|'), id=p[0], b=+p[1]||0;
+  return (CAL.ev||[]).filter(function(e){return String(e.eventId)===id&&+e.begin===b})[0]||null;
+}
+function calEvOpen(a,dur){
+  var e=calEvFind(a); if(!e) return;
+  var c=(CAL.cals||[]).filter(function(x){return String(x.id)===String(e.cal)})[0];
+  var beg=new Date(+e.begin), mins=Math.max(5,Math.round(((+e.end)-(+e.begin))/60000))||60;
+  calEvClose();
+  calEvUI={eventId:String(e.eventId),begin:+e.begin,allDay:!!e.allDay,dur:+dur||mins};
+  var dk=key(beg), tm=p2(beg.getHours())+':'+p2(beg.getMinutes());
+  var h='<h3>تعديل الموعد</h3>'+
+    '<label class="field-label" for="ceT">اسم الموعد</label><input type="text" id="ceT" value="'+esc(e.title)+'" data-enter="calevsave" autocomplete="off">';
+  if(!e.allDay){
+    h+='<div class="fr"><div><label class="field-label" for="ceD">اليوم</label><input type="date" id="ceD" value="'+dk+'"></div>'+
+       '<div><label class="field-label" for="ceS">الساعة</label><input type="time" id="ceS" value="'+tm+'"></div></div>'+
+       '<div class="field-label">المدة</div><div class="row" style="gap:6px">'+[[30,'30 د'],[60,'ساعة'],[90,'ساعة ونص'],[120,'ساعتين']].map(function(x){
+         return '<button class="chip num" data-act="calevdur" data-arg="'+x[0]+'" aria-pressed="'+(+calEvUI.dur===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
+  }else{
+    h+='<div class="muted" style="font-size:13px">موعد طوال اليوم: تقدر تغيّر اسمه أو تحذفه.</div>';
+  }
+  h+='<div class="muted" style="font-size:13px">التقويم: '+esc(c?calLabel(c):'تقويم الفون')+'</div>'+
+     '<div class="acts"><button class="btn primary" data-act="calevsave">حفظ</button><button class="btn" data-act="calevcancel">إلغاء</button><button class="btn" data-act="calevdel" style="color:var(--danger)">احذف</button></div>';
+  var box=document.createElement('div'); box.id='calBox'; box.className='edb'; box.setAttribute('data-act','calevcancel');
+  box.innerHTML='<div class="sh" data-act="calstop" role="dialog" aria-label="تعديل الموعد">'+h+'</div>';
+  document.body.appendChild(box);
+  var fe=box.querySelector('input'); if(fe){fe.focus(); try{var n=fe.value.length; fe.setSelectionRange(n,n)}catch(err){}}
+}
+
 /* ---------- render ---------- */
 var view=document.getElementById('view');
 var pillInit=false;
@@ -2587,8 +2649,9 @@ var A_={
     var a=String(tm).split(':'), d=parse(dk);
     d.setHours(+a[0],+a[1],0,0);
     var begin=d.getTime(), end=begin+(+CAL.dur||60)*60000;
-    var calId=val('caC')||CAL.pick||CAL.primary||'';
+    var tg=calTarget(), calId=val('caC')||(tg?tg.id:'')||CAL.pick||CAL.primary||'';
     if(calId) calPickSave(calId);
+    ui.calPick=false;
     CAL.saving=true; render();
     window.YawmiCal.add({title:t,begin:begin,end:end,calendarId:calId}).then(function(){
       CAL.saving=false; CAL.add=false; CAL.loadedFor=''; CAL.err='';
@@ -2683,6 +2746,43 @@ var A_={
   momclose:function(){ui.momBig=null; ui.lbSeen=false; render()},
   emoms:function(){ui.eMom=true; render(); window.scrollTo(0,0); swap()},
   edit:function(a){var i=String(a).indexOf(':'); if(i>0) edOpen(a.slice(0,i),a.slice(i+1))},
+  eddel:function(){
+    if(!edUI||edUI.kind!=='task') return;
+    var dk=edUI.day, d=editDay(dk); if(!d) return;
+    if(!confirm('تحذف المهمة دي؟')) return;
+    var sn=JSON.stringify(d);
+    d.tasks=(d.tasks||[]).filter(function(x){return x.id!==edUI.id});
+    edClose(); commit(dk); undoDay(dk,sn);
+  },
+  calpick:function(a){ui.calPick=(String(a)!=='0'); render()},
+  calev:function(a){calEvOpen(a)},
+  calstop:function(){},
+  calevcancel:function(){calEvClose()},
+  calevdur:function(a){if(!calEvUI) return; calEvOpen(String(calEvUI.eventId)+'|'+(+calEvUI.begin),+a||60)},
+  calevsave:function(){
+    if(!calEvUI) return;
+    var t=(val('ceT')||'').trim(); if(!t){toast('اكتب اسم الموعد'); return}
+    var body={eventId:calEvUI.eventId,title:t};
+    if(!calEvUI.allDay){
+      var dk=val('ceD')||key(new Date(+calEvUI.begin)), tm=val('ceS')||'09:00';
+      if(!/^\d{1,2}:\d{2}$/.test(tm)){toast('اختار وقت صحيح'); return}
+      var a=String(tm).split(':'), d=parse(dk);
+      d.setHours(+a[0],+a[1],0,0);
+      body.begin=d.getTime(); body.end=body.begin+(+calEvUI.dur||60)*60000;
+    }
+    window.YawmiCal.update(body).then(function(){
+      calEvClose(); CAL.loadedFor=''; toast('اتعدل الموعد');
+      if(ui.tab==='cal') render();
+    }).catch(function(){ toast('التقويم رفض التعديل') });
+  },
+  calevdel:function(){
+    if(!calEvUI) return;
+    if(!confirm('تحذف الموعد ده من تقويم الفون؟')) return;
+    window.YawmiCal.del({eventId:calEvUI.eventId}).then(function(){
+      calEvClose(); CAL.loadedFor=''; toast('اتحذف الموعد');
+      if(ui.tab==='cal') render();
+    }).catch(function(){ toast('التقويم رفض الحذف') });
+  },
   edstop:function(){},
   edcancel:function(){edClose()},
   edsave:function(){
@@ -2856,6 +2956,11 @@ document.addEventListener('change',function(e){
 function growMom(){var t=document.getElementById('momTx'); if(!t) return; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,260)+'px'}
 document.addEventListener('input',function(e){var t=e.target; if(!t) return; if(t.id==='wrW') ui.wrW=t.value; else if(t.id==='wrN') ui.wrN=t.value; if(t.id==='momTx') growMom(); else if(t.id==='tkTx'||t.id==='ntTx'){t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,160)+'px'}});
 document.addEventListener('change',function(e){var t=e.target; if(t&&t.id==='cmRt'&&goals.camp){goals.camp.r=t.value||null; commit('goals')}});
+/* the calendar he picks is remembered, so the list stops coming back */
+document.addEventListener('change',function(e){
+  var t=e.target; if(!t||t.id!=='caC'||!t.value) return;
+  calPickSave(t.value); ui.calPick=false; render();
+});
 /* wird / adhkar reminder time: save into goals.wr, sync settings, then re-sync the worker reminder list */
 document.addEventListener('change',function(e){
   var t=e.target; if(!t||!t.getAttribute||t.getAttribute('data-wr')===null) return;
