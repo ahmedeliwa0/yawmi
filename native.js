@@ -14,6 +14,7 @@
   var TRK = P.YawmiTrack;       // foreground-service trip tracking
   var CAL = P.YawmiCalendar;    // the phone's own calendar (CalendarContract)
   var NOTIFY = P.YawmiNotify;   // appointment alarms: the permission, and which one was tapped
+  var FEED = P.YawmiFeed;       // reads a calendar link for the import page (no CORS in an app)
   var CHANNEL = 'yawmi-reminders';
   var APPT_CHANNEL = 'yawmi-appointments';
   var HORIZON = 30;                 // days of prayer + wird reminders kept scheduled
@@ -70,6 +71,18 @@
       add: function (o) { return CAL.addEvent(o).then(function (r) { return r || {}; }); },
       update: function (o) { return CAL.updateEvent(o).then(function (r) { return r || {}; }); },
       del: function (o) { return CAL.deleteEvent(o).then(function (r) { return r || {}; }); }
+    };
+  }
+
+  /* ---- the calendar import reads its link here, not in the page ----------------- */
+
+  if (FEED) {
+    window.YawmiFeed = {
+      fetch: function (u) {
+        return FEED.fetch({ url: String(u || '') })
+          .then(function (r) { return (r && r.body) || ''; })
+          .catch(function (e) { throw new Error((e && (e.message || e)) || 'تعذّر قراءة الرابط'); });
+      }
     };
   }
 
