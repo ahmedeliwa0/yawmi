@@ -699,7 +699,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.12'};
+var APP_VER={name:'0.1.13'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -2301,7 +2301,7 @@ function edOpen(kind,id){
 }
 /* ---------- التقويم: the phone's own calendar (inside the APK) + يومي's own times ---------- */
 var CAL_KEY='yawmi.cal';
-var CAL={granted:null, canWrite:false, cals:[], primary:'', ev:[], err:'', busy:false, loadedFor:'', asked:false, add:false, saving:false, dur:60, pick:''};
+var CAL={granted:null, canWrite:false, cals:[], primary:'', ev:[], err:'', busy:false, loadedFor:'', asked:false, add:false, saving:false, dur:60, pick:'', wEv:null, wState:'', wAt:0};
 try{CAL.pick=localStorage.getItem(CAL_KEY)||''}catch(e){}
 function calNative(){return !!(window.YawmiCal)}
 function calPickSave(v){CAL.pick=v||''; try{if(v) localStorage.setItem(CAL_KEY,v); else localStorage.removeItem(CAL_KEY)}catch(e){}}
@@ -2450,6 +2450,7 @@ function calEnsure(){
   }).catch(function(e){CAL.err=String((e&&(e.message||e))||'')}).then(function(){
     CAL.busy=false;
     if(ui.tab==='cal') render();
+    calUpStart();
   });
 }
 function calAsk(){
@@ -2461,6 +2462,33 @@ function calAsk(){
     CAL.busy=false; CAL.loadedFor='';
     if(ui.tab==='cal') render();
   });
+}
+/* ---------- what the home-screen calendar card reads ----------
+   The card has to read what the calendar page reads, and it must never say "no appointments"
+   just because the app has not looked at the phone's calendar yet. So the app reads the next
+   two weeks when it starts, not only when the calendar tab is opened, and records why the list
+   could be empty: no permission, still reading, or a read that failed. */
+function calUpStart(){
+  if(!calNative()){CAL.wState='off'; calUpPush(); return}
+  var now=Date.now();
+  window.YawmiCal.status().then(function(s){
+    CAL.granted=!!(s&&s.granted); CAL.canWrite=!!(s&&s.write);
+    if(!CAL.granted){CAL.wState='perm'; return null}
+    return window.YawmiCal.events(now,now+14*86400000).then(function(ev){
+      CAL.wEv=(ev&&ev.events)||[]; CAL.err=(ev&&ev.err)||'';
+      CAL.wState=CAL.err?'err':'ok';
+    });
+  }).catch(function(e){
+    CAL.err=String((e&&(e.message||e))||''); CAL.wState='err';
+  }).then(function(){
+    CAL.wAt=Date.now();
+    calUpPush();
+  });
+}
+/* one push once the answer is in, so the card stops saying "reading" as soon as it can */
+function calUpPush(){
+  if(!CAL.wState||CAL.wState==='wait') return;
+  try{ if(window.yawmiWidgetPush) window.yawmiWidgetPush(true) }catch(e){}
 }
 function calOwnTimes(k){
   var PT=ptimes(k), wr=(goals.wr&&typeof goals.wr==='object')?goals.wr:{}, out=[];
@@ -3070,6 +3098,15 @@ var A_={
   cmvall:function(){var tk=todayKey(); Object.keys(days).forEach(function(k){if(k<tk&&carryMove(k)) commit(k)}); commit(tk)},
   gospend:function(){ui.dayKey=todayKey(); setTab('spend')},
   gofun:function(){ui.dayKey=todayKey(); setTab('fun')},
+  /* a home-screen card was tapped: land on the page it belongs to */
+  wgo:function(a){
+    if(a==='tasks'){ui.dayKey=todayKey(); setTab('day'); A_.openpage('tasks'); return 'tasks'}
+    if(a==='pray'){ui.dayKey=todayKey(); ui.dsub='pray'; ui.page=null; setTab('day'); return 'pray'}
+    if(a==='cal'){setTab('cal'); return 'cal'}
+    if(a==='fun'){A_.gofun(); return 'fun'}
+    if(a==='week'){ui.eMode='week'; ui.eAnchor=weekStart(todayKey()); ui.eMom=false; ui.cs={}; setTab('review'); return 'week'}
+    return ''
+  },
   gocal:function(){setTab('cal')},
   calprev:function(){ui.cM--; if(ui.cM<0){ui.cM=11; ui.cY--} CAL.loadedFor=''; CAL.add=false; render()},
   calnext:function(){ui.cM++; if(ui.cM>11){ui.cM=0; ui.cY++} CAL.loadedFor=''; CAL.add=false; render()},
@@ -3543,7 +3580,7 @@ function addVerLine(){
   d.textContent='الإصدار '+APP_VER.name;
 }
 /* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
-window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals},days:function(){return days},st:function(){return st},cal:function(){return CAL},bikeStats:bikeStats,agg:agg,weekStart:weekStart,prayN:prayN,rideW:rideW,startRide:function(){A_.startride()}};
+window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals},days:function(){return days},st:function(){return st},cal:function(){return CAL},bikeStats:bikeStats,agg:agg,weekStart:weekStart,prayN:prayN,rideW:rideW,startRide:function(){A_.startride()},wgo:function(a){return A_.wgo(a)}};
 /* ---------- boot ---------- */
 (function(){
   var n=new Date();
@@ -3551,6 +3588,10 @@ window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,t
   var h=location.hash.slice(1); if(['day','month','review','goals'].indexOf(h)>=0) ui.tab=h;
   themeLbl(); loadLocal(); loadOutbox(); stSeed(); render(); addVerLine(); setStatus('wait','جاري الاتصال'); initStore(); migrateImgs(); setTimeout(backfill,4000);
   try{ if(st.rideStart&&!st.rideEnd){ tripLoad(); tripWatch(false) } }catch(e){}
+  /* the calendar card needs what the calendar page needs, so read it now instead of waiting
+     for him to open the calendar tab */
+  setTimeout(calUpStart,900);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden&&Date.now()-(CAL.wAt||0)>300000) calUpStart() });
   setInterval(tripLive,1000);
   setInterval(function(){ if(st.rideStart&&!st.rideEnd&&tripNative()) tripPull() },2000);
 })();
