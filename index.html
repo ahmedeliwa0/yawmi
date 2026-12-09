@@ -65,6 +65,9 @@
 .lpanel .x{border:0;background:transparent;color:var(--muted,#888);font-size:18px;line-height:1;padding:2px 8px}
 .lpanel .lfoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--grid)}
 .lpanel .lfoot .btn{width:100%}
+.lpanel .lsec{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;opacity:.8;padding:12px 0 4px;border-top:1px solid var(--grid);margin-top:6px}
+.lpanel .lsec:first-child{border-top:0;margin-top:0}
+.lpanel .lnk{border:0;background:transparent;color:var(--accent);font-size:12px;padding:2px 4px}
 </style><meta name="theme-color" content="#0b1020"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 </head><body>
 <script>(function(){var m='auto';try{m=localStorage.getItem('yawmi.theme')||'auto'}catch(e){}var mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function ap(){var d=m==='dark'||(m==='auto'&&mq&&mq.matches);document.documentElement.setAttribute('data-mode',d?'dark':'light');var t=document.querySelector('meta[name=theme-color]');if(t)t.setAttribute('content',d?'#15120F':'#F4EFE6')}window.__yawmiTheme=function(x){if(x){m=x;try{localStorage.setItem('yawmi.theme',x)}catch(e){}}ap();return m};ap();if(mq&&mq.addEventListener)mq.addEventListener('change',function(){if(m==='auto')ap()})})();</script>
@@ -747,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.22'};
+var APP_VER={name:'0.1.23'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -3787,6 +3790,8 @@ var A_={
   cmdchip:function(a){cmdSend(a)},
   cmdvoice:function(){cmdVoice()},
   cmdgear:function(){cmdGearToggle()},
+  cmdhourdel:function(a){cmdHourDel(a);cmdDrawLearn();toast('مسحت الساعة دي')},
+  cmdhourclear:function(){cmdHourClear();cmdDrawLearn();toast('مسحت الساعات المحفوظة')},
   cmdforget:function(a){cmdLearnDel(a);cmdDrawLearn();toast('مسحت الجملة دي')},
   cmdforgetall:function(){CMDLEARN={};cmdLearnSave();cmdDrawLearn();toast('مسحت الجمل المتعلّمة')},
   cmdundo:function(a){
@@ -4045,7 +4050,7 @@ document.addEventListener('change',function(e){
    كله على الجهاز: مفيش سيرفر ولا مفتاح ولا نت. القارئ هنا بيحوّل الجملة المصرية
    لخطة (أو أكتر)، والمنفّذ بيعملها في بيانات يومي نفسها. */
 /* >>> cmd-core */
-var CMDPEND = null, CMDLAST = null, CMDSLEARN = null;
+var CMDPEND = null, CMDLAST = null, CMDSLEARN = null, CMDNOTE = null;
 
 /* ---------- الجمل اللي اتعلمها من تصحيحه ----------
    أول مرة بيسأل سؤال واحد وبياخد الرد، فبيحفظ الجملة + الرد عشان المرة الجاية
@@ -4204,7 +4209,7 @@ function cmdPeriod(s){
 function cmdApplyPeriod(h, per){
   if (per === 'mid') return 0;
   if (per === 'noon') return 12;
-  if (per === 'pm') return (h < 12) ? h + 12 : h;
+  if (per === 'pm') return h === 12 ? 0 : (h < 12 ? h + 12 : h);   /* ١٢ بالليل = نص الليل */
   if (per === 'am') return (h === 12) ? 0 : h;
   return h;
 }
@@ -4221,11 +4226,60 @@ function cmdTime(s){
     return null;
   }
   if (period) { h = cmdApplyPeriod(h, period) }
-  else if (h < 12) return { h: h, mi: mi, amb: true };
+  else if (h <= 12) return { h: h, mi: mi, amb: true };   /* ١٢ كمان ممكن تكون الضهر أو نص الليل */
   if (h > 23 || mi > 59) return null;
   return { h: h, mi: mi };
 }
 
+/* ---------- الساعة من غير صباح/مساء ----------
+   مش بنسأل «الصبح ولا بالليل» كل مرة: بنشوف تفضيله المحفوظ للساعة،
+   وإلا ناخد أقرب وقت جاي. التفضيل بيتعلم من كلامه الصريح ومن أي جواب. */
+var CMDHOUR = {};
+try { CMDHOUR = JSON.parse(localStorage.getItem('yawmi.hours') || '{}') || {} } catch (e) { CMDHOUR = {} }
+function cmdHourSave(){ try { localStorage.setItem('yawmi.hours', JSON.stringify(CMDHOUR)) } catch (e) {} }
+function cmdHourList(){
+  var o = [], k;
+  for (k in CMDHOUR) if (CMDHOUR[k] === 'am' || CMDHOUR[k] === 'pm') o.push({ h: +k, per: CMDHOUR[k] });
+  o.sort(function (a, b) { return a.h - b.h });
+  return o;
+}
+function cmdHourDel(h){ delete CMDHOUR[String(h)]; cmdHourSave() }
+function cmdHourClear(){ CMDHOUR = {}; cmdHourSave() }
+function cmdHourName(h){ var n = Math.abs(+h) % 12; if (n === 0) n = 12; return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(+d) }) }
+function cmdPerWord(per){ return per === 'am' ? 'الصبح' : 'بالليل' }
+/* بيتعلم من كلامه: «بكرة ٨ بالليل» معناها إن ٨ عنده بالليل. بيرجّع true أول مرة بس */
+function cmdHourLearn(h, per){
+  if (per !== 'am' && per !== 'pm') return false;
+  var hh = Math.abs(+h) % 12; if (hh === 0) hh = 12;
+  if (hh === 12) return false;                     /* ١٢ الضهر/بالليل واضحة أصلًا */
+  if (CMDHOUR[String(hh)] === per) return false;
+  var first = CMDHOUR[String(hh)] === undefined;
+  CMDHOUR[String(hh)] = per; cmdHourSave();
+  return first;
+}
+/* يحوّل ساعة ناقصة لساعة كاملة. بيرجّع {tm, k} وممكن k يتغيّر لبكره لو الساعة عدّت */
+function cmdHourFix(tm, k, noRoll){
+  if (!tm || !tm.amb) return { tm: tm, k: k };
+  var now = Date.now(), hh = tm.h % 12, mi = tm.mi || 0;
+  if (hh === 0) hh = 12;
+  function at(h, key){ return new Date(key + 'T00:00:00').getTime() + (h * 60 + mi) * 60000 }
+  var per = CMDHOUR[String(hh)];
+  if (per === 'am' || per === 'pm') {
+    var hp = per === 'am' ? (hh === 12 ? 0 : hh) : (hh === 12 ? 12 : hh + 12);
+    if (at(hp, k) < now - 60000 && !noRoll) k = addDays(k, 1);
+    return { tm: { h: hp, mi: mi }, k: k };
+  }
+  var a = hh === 12 ? 0 : hh, b = hh === 12 ? 12 : hh + 12;
+  var keys = noRoll ? [k] : [k, addDays(k, 1)], best = null, i, j, hh2, t;
+  for (i = 0; i < keys.length; i++) {
+    for (j = 0; j < 2; j++) {
+      hh2 = j ? b : a; t = at(hh2, keys[i]);
+      if (t > now + 60000 && (best === null || t < best.t)) best = { t: t, h: hh2, k: keys[i] };
+    }
+  }
+  if (!best) return { tm: { h: a, mi: mi }, k: k };
+  return { tm: { h: best.h, mi: mi }, k: best.k };
+}
 /* ---------- اللي بيتشال من العنوان ---------- */
 var CMD_NOUNS = 'مهمه|تاسك|موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله|مصروف|مصاريف|فلوس';
 var CMD_STOP = 'ضيف|ضيفلي|اضف|اضيف|زود|زودلي|حط|حطلي|سجل|سجللي|اعمل|خلي|عايز|عاوز|فكرني|ذكرني|نبهني|افتكرني|افتح|افتحلي|وديني|وريني|روح|خش|ادخل|اذهب|خدني|صرفت|دفعت|اشتريت|صرف|دفع|امسح|امسحي|شيل|احذف|الغي|كنسل|خلصت|خلص|خلصتها|علم|عملتها|تم|غير|عدل|اجل|مد|قدم|علي|على|في|الساعه|ساعه|ساعات|ساعتين|دقيقه|دقايق|جنيه|ج\\.م|ج|ريال|دولار|بعد|بكره|غدا|النهارده|اليوم|امبارح|الضهر|الظهر|العصر|المغرب|الصبح|صباحا|بالليل|الليل|مساء|بالعشا|العشا|الفجر|نص|وربع|ربع|الا|ونص|كمان|بس|دلوقتي|اخر|اول|اللي|ضفت|حاجه|ده|دي|الجاي|الجيه|الاسبوع|اسبوع|اسبوعين|الشهر|شهر|شهرين|يوم|يومين|ايام|سنه|السنه';
@@ -4351,12 +4405,12 @@ function cmdParse1(raw){
       var sign = cmdHas(s, 'قدم') ? -1 : 1;
       return { intent: 'shift', k: ph.k, id: ph.it.id, name: ph.it.t || '', ms: sign * dur.ms, txt: dur.txt, sign: sign };
     }
-    if (tm && tm.amb) {
-      return { intent: 'ask', kind: 'period', amb: tm.h, partial: { intent: 'move', k: (when && when.k) || ph.k, dayLabel: when && when.label, id: ph.it.id, name: ph.it.t || '', kindOf: kind2 }, q: 'الساعة ' + tm.h + ' الصبح ولا بالليل؟' };
-    }
+    var mk = (when && when.k) || ph.k, pw1 = cmdPeriod(s);
+    if (tm && !tm.amb && (pw1 === 'am' || pw1 === 'pm')) cmdHourLearn(tm.h, pw1);
+    if (tm && tm.amb) { var fx1 = cmdHourFix(tm, mk, !!(when && when.wd != null)); tm = fx1.tm; mk = fx1.k }
     if (!tm && !when) return { intent: 'ask', q: 'أحطّه إمتى؟ قول اليوم والساعة.' };
-    if (!tm) return { intent: 'ask', kind: 'time', partial: { intent: 'move', k: (when && when.k) || ph.k, id: ph.it.id, name: ph.it.t || '', kindOf: kind2, dayLabel: when && when.label }, q: 'الساعة كام؟' };
-    return { intent: 'move', k: (when && when.k) || ph.k, id: ph.it.id, name: ph.it.t || '', kindOf: kind2, time: tm, dayLabel: when && when.label };
+    if (!tm) return { intent: 'ask', kind: 'time', partial: { intent: 'move', k: mk, id: ph.it.id, name: ph.it.t || '', kindOf: kind2, dayLabel: when && when.label }, q: 'الساعة كام؟' };
+    return { intent: 'move', k: mk, id: ph.it.id, name: ph.it.t || '', kindOf: kind2, time: tm, dayLabel: when && when.label };
   }
 
   /* 4) افتح قسم */
@@ -4389,9 +4443,12 @@ function cmdParse1(raw){
   if (intent === 'event' && !tm) {
     return { intent: 'ask', kind: 'time', partial: { intent: 'event', k: k, dayLabel: dl, title: title }, q: 'الساعة كام؟' };
   }
-  if (tm && tm.amb) {
-    return { intent: 'ask', kind: 'period', amb: tm.h, partial: { intent: intent, k: k, dayLabel: dl, title: title, time: tm }, q: 'الساعة ' + tm.h + ' الصبح ولا بالليل؟' };
+  var pw2 = cmdPeriod(s);
+  if (tm && !tm.amb && (pw2 === 'am' || pw2 === 'pm')) {
+    var hh3 = Math.abs(tm.h) % 12; if (hh3 === 0) hh3 = 12;
+    if (cmdHourLearn(tm.h, pw2)) CMDNOTE = 'علمت إن الساعة ' + cmdHourName(hh3) + ' عندك ' + cmdPerWord(pw2) + ' — مش هسألك تاني. غيّرها من الترس.';
   }
+  if (tm && tm.amb) { var fx2 = cmdHourFix(tm, k, !!(when && when.wd != null)); tm = fx2.tm; k = fx2.k }
   if (tm && when && when.wd != null) {
     var ms0 = new Date(k + 'T00:00:00').getTime() + (tm.h * 60 + tm.mi) * 60000;
     if (ms0 < Date.now() - 60000) { k = addDays(k, 7); dl = (dl || '') + ' الجاي' }
@@ -4748,14 +4805,21 @@ function cmdDrawLearn(){
   var el = document.getElementById('cmdLearn');
   if (!el) return;
   if (!CMDGEAR) { el.hidden = true; el.innerHTML = ''; return }
-  var list = cmdLearnList();
+  var list = cmdLearnList(), hrs = cmdHourList();
   el.hidden = false;
   el.innerHTML = '<div class="lsheet">' +
-    '<div class="chathead"><button class="ic" data-act="cmdgear" aria-label="اقفل">✕</button><div class="tt">جمل اتعلمتها (' + list.length + ')</div></div>' +
-    '<div class="lbody">' + (list.length ? list.map(function (x) {
-      return '<div class="l"><span>' + esc(x.raw) + '</span><button class="x" data-act="cmdforget" data-arg="' + esc(x.k) + '" aria-label="امسح الجملة">×</button></div>';
-    }).join('') : '<div class="muted" style="padding:14px">لسه مفيش حاجة. أول مرة أسألك وتجاوب، أحفظ الجملة هنا.</div>') + '</div>' +
-    (list.length ? '<div class="lfoot"><button class="btn" data-act="cmdforgetall">امسحهم كلهم</button></div>' : '') +
+    '<div class="chathead"><button class="ic" data-act="cmdgear" aria-label="اقفل">✕</button><div class="tt">اللي اتعلمته منك</div></div>' +
+    '<div class="lbody">' +
+      '<div class="lsec">الساعات' + (hrs.length ? '<button class="lnk" data-act="cmdhourclear">امسح الساعات</button>' : '') + '</div>' +
+      (hrs.length ? hrs.map(function (x) {
+        return '<div class="l"><span>الساعة ' + esc(cmdHourName(x.h)) + ' ' + esc(cmdPerWord(x.per)) + '</span><button class="x" data-act="cmdhourdel" data-arg="' + esc(String(x.h)) + '" aria-label="امسح الساعة">×</button></div>';
+      }).join('') : '<div class="muted" style="padding:6px 0">لسه مفيش ساعة محفوظة. لما تقول «بالليل» أو «الصبح» مع ساعة، هحفظها وأبطل أسأل.</div>') +
+      '<div class="lsec">جمل اتعلمتها (' + list.length + ')</div>' +
+      (list.length ? list.map(function (x) {
+        return '<div class="l"><span>' + esc(x.raw) + '</span><button class="x" data-act="cmdforget" data-arg="' + esc(x.k) + '" aria-label="امسح الجملة">×</button></div>';
+      }).join('') : '<div class="muted" style="padding:6px 0">لسه مفيش حاجة. أول مرة أسألك وتجاوب، أحفظ الجملة هنا.</div>') +
+    '</div>' +
+    (list.length ? '<div class="lfoot"><button class="btn" data-act="cmdforgetall">امسح الجمل</button></div>' : '') +
     '</div>';
 }
 function cmdWebSpeech(){ try { var R = window.SpeechRecognition || window.webkitSpeechRecognition; return R ? new R() : null } catch (e) { return null } }
@@ -4827,6 +4891,7 @@ function cmdFinish(res){
   cmdLogAdd(m);
   if (res.undo) CMDUNDO[m.id] = res.undo;
   if (CMDSLEARN) { cmdLogAdd({ w: 'a', t: 'حفظت الجملة دي — المرة الجاية هنفذها على طول.', sys: 1 }); CMDSLEARN = null }
+  if (CMDNOTE) { cmdLogAdd({ w: 'a', t: CMDNOTE, sys: 1 }); CMDNOTE = null }
   cmdDrawLog();
   if (CMDGEAR) cmdDrawLearn();
   if (res.close) { cmdClose(); toast(say || 'تمام'); return }
