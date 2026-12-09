@@ -33,6 +33,38 @@
 .rr b{font-weight:600; font-size:15px; text-align:end}
 .rr.ok b{color:var(--good)} .rr.no b{color:var(--muted); font-weight:500}
 .rd-empty{padding:8px 0 2px; color:var(--ink2); font-size:14px}
+/* ---- واجهة الشات ---- */
+.chatpg{position:fixed;inset:0;z-index:80;background:var(--surface,#fff);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.chathead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--grid);background:var(--surface);flex:0 0 auto}
+.chathead .tt{flex:1;min-width:0;font-weight:600;font-size:15px;text-align:center}
+.chathead .ic{border:0;background:transparent;color:var(--ink2,#555);font-size:18px;line-height:1;padding:8px;border-radius:10px}
+.thread{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:8px}
+.cbw{display:flex;width:100%}
+.cbw.u{justify-content:flex-start}
+.cbw.a{justify-content:flex-end}
+.bub{max-width:86%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.55;word-break:break-word}
+.bub .sys{opacity:.78;font-size:13px}
+.cbw.u .bub{background:var(--accent);color:#06201b;border-end-end-radius:4px}
+.cbw.a .bub{background:rgba(127,127,127,.12);border:1px solid rgba(127,127,127,.22);border-end-start-radius:4px}
+.bub .lrow{display:flex;gap:6px;align-items:flex-start;padding:5px 0;border-top:1px dashed rgba(127,127,127,.3);font-size:13.5px}
+.bub .lrow:first-child{border-top:0;padding-top:0}
+.bub .lrow b{color:var(--accent);font-weight:700}
+.bub .bact,.bub .bq{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chatbar{flex:0 0 auto;border-top:1px solid var(--grid);background:var(--surface);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+.chatbar .qr{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chatbar .qr::-webkit-scrollbar{display:none}
+.chatbar .qr .chip{white-space:nowrap;flex:0 0 auto}
+.chatbar .row{display:flex;gap:8px;align-items:center}
+.chatbar .row input{flex:1;min-width:0}
+.lpanel{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:2}
+.lpanel .lsheet{width:100%;max-height:80%;background:var(--surface);border-radius:18px 18px 0 0;border:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.lpanel .lbody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:6px 14px}
+.lpanel .l{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:9px 0;border-top:1px solid var(--grid)}
+.lpanel .l:first-child{border-top:0}
+.lpanel .l span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lpanel .x{border:0;background:transparent;color:var(--muted,#888);font-size:18px;line-height:1;padding:2px 8px}
+.lpanel .lfoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--grid)}
+.lpanel .lfoot .btn{width:100%}
 </style><meta name="theme-color" content="#0b1020"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 </head><body>
 <script>(function(){var m='auto';try{m=localStorage.getItem('yawmi.theme')||'auto'}catch(e){}var mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function ap(){var d=m==='dark'||(m==='auto'&&mq&&mq.matches);document.documentElement.setAttribute('data-mode',d?'dark':'light');var t=document.querySelector('meta[name=theme-color]');if(t)t.setAttribute('content',d?'#15120F':'#F4EFE6')}window.__yawmiTheme=function(x){if(x){m=x;try{localStorage.setItem('yawmi.theme',x)}catch(e){}}ap();return m};ap();if(mq&&mq.addEventListener)mq.addEventListener('change',function(){if(m==='auto')ap()})})();</script>
@@ -715,7 +747,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.21'};
+var APP_VER={name:'0.1.22'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -3754,13 +3786,14 @@ var A_={
   cmdsend:function(){cmdSend()},
   cmdchip:function(a){cmdSend(a)},
   cmdvoice:function(){cmdVoice()},
+  cmdgear:function(){cmdGearToggle()},
   cmdforget:function(a){cmdLearnDel(a);cmdDrawLearn();toast('مسحت الجملة دي')},
-  cmdforgetall:function(){CMDLEARN={};cmdLearnSave();cmdDrawLearn();toast('مسحت الجمل المتعلمة')},
-  cmdundo:function(){
-    var fn=CMDLASTUNDO; CMDLASTUNDO=null;
-    if(!fn) return;
+  cmdforgetall:function(){CMDLEARN={};cmdLearnSave();cmdDrawLearn();toast('مسحت الجمل المتعلّمة')},
+  cmdundo:function(a){
+    var fn=CMDUNDO[a]; if(!fn) return;
+    delete CMDUNDO[a];
     try{fn()}catch(e){}
-    CMDLOG.push({w:'a',t:'تراجعت.'}); cmdSaveLog(); cmdDrawLog();
+    cmdLogAdd({w:'a',t:'تراجعت.',sys:1}); cmdDrawLog();
   },
   feedadd:function(){feedAddFromUrl(val('fUrl'))},
   feedpaste:function(){feedAddFromText(val('fTxt'),'ملف مستورد')},
@@ -4641,64 +4674,108 @@ function cmdDo(p){
   }
   return {
     say: says.join('\n'),
+    list: says,
     close: closed,
     undo: undos.length ? function () { for (var j = undos.length - 1; j >= 0; j--) undos[j](); render() } : null
   };
 }
 
-/* ---------- الشريط نفسه ---------- */
-var CMDLOG = [], CMDLASTUNDO = null;
+/* ---------- الشريط والواجهة ---------- */
+var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEAR = false;
 try { CMDLOG = JSON.parse(localStorage.getItem('yawmi.cmd') || '[]') || [] } catch (e) { CMDLOG = [] }
-function cmdSaveLog(){ try { localStorage.setItem('yawmi.cmd', JSON.stringify(CMDLOG.slice(-40))) } catch (e) {} }
-function cmdDrawLog(){
-  var log = document.getElementById('cmdLog');
-  if (!log) return;
-  var rows = CMDLOG.slice(-30);
-  log.innerHTML = rows.map(function (m, i) {
-    var last = (i === rows.length - 1);
-    return '<div class="cmdb ' + (m.w === 'u' ? 'u' : 'a') + '">' + esc(m.t) +
-      (m.w === 'a' && last && CMDLASTUNDO ? '<button class="btn sm cundo" data-act="cmdundo">تراجع</button>' : '') + '</div>';
-  }).join('');
-  log.scrollTop = log.scrollHeight;
+if (!(CMDLOG instanceof Array)) CMDLOG = [];
+function cmdSaveLog(){ try { localStorage.setItem('yawmi.cmd', JSON.stringify(CMDLOG.slice(-200))) } catch (e) {} }
+function cmdLogAdd(m){
+  if (!m.id) { CMDSEQ++; m.id = 'm' + CMDSEQ + Date.now().toString(36) }
+  CMDLOG.push(m);
+  if (CMDLOG.length > 200) CMDLOG = CMDLOG.slice(-200);
+  cmdSaveLog();
+  return m;
 }
-function cmdClose(){ var b = document.getElementById('cmdBox'); if (b && b.parentNode) b.parentNode.removeChild(b) }
+function cmdLogLast(){ return CMDLOG.length ? CMDLOG[CMDLOG.length - 1] : null }
+/* إجابات مقترحة للسؤال المعلّق، على حسب نوعه */
+function cmdOptsFor(){
+  var p = CMDPEND;
+  if (!p || !p.kind) return null;
+  if (p.kind === 'period') return ['الصبح', 'بالليل'];
+  if (p.kind === 'amount') return ['٢٥', '٥٠', '١٠٠', '٢٠٠'];
+  if (p.kind === 'time') return ['٦ الصبح', '١٢ الضهر', '٥ العصر', '٨ بالليل'];
+  return null;
+}
+function cmdChipBtn(t){ return '<button class="chip" data-act="cmdchip" data-arg="' + esc(t) + '">' + esc(t) + '</button>' }
+function cmdDrawLog(){
+  var t = document.getElementById('cmdThread');
+  if (!t) return;
+  var html = '';
+  if (!CMDLOG.length) html = '<div class="cbw a"><div class="bub"><span class="sys">اكتب أو اتكلم وأنا أنفذ. جرّب: «بكره ٥ العصر دكتور» أو «صرفت خمسين جنيه أكل».</span></div></div>';
+  html += CMDLOG.map(function (m) {
+    var u = (m.w === 'u'), inner;
+    if (u) inner = esc(m.t);
+    else if (m.list && m.list.length > 1) {
+      inner = (m.head ? '<div>' + esc(m.head) + '</div>' : '') +
+        m.list.map(function (r) { return '<div class="lrow"><b>•</b><span>' + esc(r) + '</span></div>' }).join('');
+    } else inner = '<span class="' + (m.sys ? 'sys' : '') + '">' + esc(m.t) + '</span>';
+    if (!u && m.opts && m.opts.length) inner += '<div class="bq">' + m.opts.map(cmdChipBtn).join('') + '</div>';
+    if (!u && m.id && CMDUNDO[m.id]) inner += '<div class="bact"><button class="btn sm" data-act="cmdundo" data-arg="' + esc(m.id) + '">تراجع</button></div>';
+    return '<div class="cbw ' + (u ? 'u' : 'a') + '"><div class="bub">' + inner + '</div></div>';
+  }).join('');
+  t.innerHTML = html;
+  t.scrollTop = t.scrollHeight;
+  cmdDrawChips();
+}
+function cmdChips(){
+  var last = cmdLogLast(), out = [], seen = {}, i, m, l = cmdLearnList();
+  if (last && last.w === 'a' && last.opts && last.opts.length) return last.opts.slice();
+  if (!CMDLOG.length) return ['افتح المهمات', 'بكره ٥ العصر دكتور', 'صرفت خمسين جنيه أكل', 'فكرني أذاكر بعد ساعتين'];
+  for (i = CMDLOG.length - 1; i >= 0 && out.length < 3; i--) {
+    m = CMDLOG[i];
+    if (m.w !== 'u' || !m.t || seen[m.t]) continue;
+    seen[m.t] = 1; out.push(m.t);
+  }
+  for (i = 0; i < l.length && out.length < 5; i++) { if (!seen[l[i].raw]) { seen[l[i].raw] = 1; out.push(l[i].raw) } }
+  return out;
+}
+function cmdDrawChips(){
+  var el = document.getElementById('cmdChips');
+  if (!el) return;
+  var c = cmdChips();
+  el.innerHTML = c.map(cmdChipBtn).join('');
+  el.style.display = c.length ? 'flex' : 'none';
+}
+function cmdClose(){ var b = document.getElementById('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b); CMDGEAR = false }
+function cmdGearToggle(){ CMDGEAR = !CMDGEAR; cmdDrawLearn() }
 function cmdDrawLearn(){
   var el = document.getElementById('cmdLearn');
   if (!el) return;
+  if (!CMDGEAR) { el.hidden = true; el.innerHTML = ''; return }
   var list = cmdLearnList();
-  if (!list.length) { el.innerHTML = ''; return }
-  el.innerHTML = '<div class="cmdrow" style="justify-content:space-between;margin-top:10px">' +
-    '<span class="muted" style="font-size:12px">جمل اتعلمتها (' + list.length + ')</span>' +
-    '<button class="btn sm" data-act="cmdforgetall">امسحهم</button></div>' +
-    list.slice(0, 15).map(function (x) {
+  el.hidden = false;
+  el.innerHTML = '<div class="lsheet">' +
+    '<div class="chathead"><button class="ic" data-act="cmdgear" aria-label="اقفل">✕</button><div class="tt">جمل اتعلمتها (' + list.length + ')</div></div>' +
+    '<div class="lbody">' + (list.length ? list.map(function (x) {
       return '<div class="l"><span>' + esc(x.raw) + '</span><button class="x" data-act="cmdforget" data-arg="' + esc(x.k) + '" aria-label="امسح الجملة">×</button></div>';
-    }).join('');
+    }).join('') : '<div class="muted" style="padding:14px">لسه مفيش حاجة. أول مرة أسألك وتجاوب، أحفظ الجملة هنا.</div>') + '</div>' +
+    (list.length ? '<div class="lfoot"><button class="btn" data-act="cmdforgetall">امسحهم كلهم</button></div>' : '') +
+    '</div>';
 }
 function cmdWebSpeech(){ try { var R = window.SpeechRecognition || window.webkitSpeechRecognition; return R ? new R() : null } catch (e) { return null } }
 function cmdVoiceReady(){ return !!(window.YawmiVoice && window.YawmiVoice.start) || !!cmdWebSpeech() }
 function cmdOpen(){
   cmdClose();
-  var chips = ['افتح المهمات', 'بكره ٥ العصر دكتور', 'صرفت خمسين جنيه أكل', 'خلصت مهمة ماث', 'امسح مهمة سلم الواجب', 'ضيف مهمة مذاكرة بكرة ٨ بالليل وامسح مهمة قديمة'];
   var mic = cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : '';
   var box = document.createElement('div');
-  box.id = 'cmdBox'; box.className = 'edb'; box.setAttribute('data-act', 'cmdclose');
-  box.innerHTML = '<div class="sh" role="dialog" aria-label="أوامر يومي" data-act="cmdstop">' +
-    '<h3>أوامر يومي</h3>' +
-    '<div class="muted" style="font-size:12px;margin-bottom:8px">اكتب أو اتكلم وأنا أنفذ. مثال: «بكره ٥ العصر دكتور»، «ضيف مهمه سلم الواجب الجمعه ٥ العصر»، «صرفت خمسين جنيه أكل»، «خلصت مهمة ماث»، «امسح مهمة سلم الواجب»، وأوامر ورا بعض: «ضيف مهمة مذاكرة بكرة ٨ وامسح مهمة قديمة».</div>' +
-    '<div id="cmdLog" class="cmdlog"></div>' +
-    '<div class="cmdrow"><input id="cmdIn" type="text" placeholder="اكتب أمرك" data-enter="cmdsend" autocomplete="off">' +
-    '<button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + '</div>' +
-    '<div class="cmdchips">' + chips.map(function (c) { return '<button class="chip" data-act="cmdchip" data-arg="' + esc(c) + '">' + esc(c) + '</button>' }).join('') + '</div>' +
-    '<div id="cmdLearn" class="cmdlearn"></div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn" data-act="cmdclose" style="flex:1">اقفل</button></div>' +
-    '</div>';
+  box.id = 'cmdPage'; box.className = 'chatpg'; box.setAttribute('dir', 'rtl');
+  box.innerHTML =
+    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div>' +
+    '<div class="thread" id="cmdThread"></div>' +
+    '<div class="lpanel" id="cmdLearn" hidden></div>' +
+    '<div class="chatbar"><div class="qr" id="cmdChips"></div>' +
+    '<div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off">' +
+    '<button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + '</div></div>';
   document.body.appendChild(box);
   cmdDrawLog();
   cmdDrawLearn();
-  setTimeout(function () {
-    var i = document.getElementById('cmdIn');
-    if (i) { i.focus(); try { i.selectionStart = i.selectionEnd = i.value.length } catch (e) {} }
-  }, 80);
+  setTimeout(function () { var i = document.getElementById('cmdIn'); if (i) { i.focus(); try { i.selectionStart = i.selectionEnd = i.value.length } catch (e) {} } }, 80);
 }
 function cmdVoice(){
   var btn = document.getElementById('cmdMic');
@@ -4742,21 +4819,19 @@ function cmdVoice(){
   } catch (e) { reset(); toast('الصوت مش متاح دلوقتي.') }
 }
 function cmdFinish(res){
-  CMDLASTUNDO = res.undo || null;
-  var say = res.say || '';
-  if (CMDSLEARN) { say += '\n(حفظت الجملة دي — المرة الجاية هنفذها على طول.)'; CMDSLEARN = null }
-  CMDLOG.push({ w: 'a', t: say });
-  cmdSaveLog();
-  if (res.close) { cmdClose(); toast(say); return }
+  var say = String(res.say || '');
+  var m = { w: 'a', t: say };
+  if (res.list && res.list.length > 1) { m.list = res.list.slice(); m.head = res.head || ''; m.t = '' }
+  var opts = cmdOptsFor();
+  if (opts) m.opts = opts;
+  cmdLogAdd(m);
+  if (res.undo) CMDUNDO[m.id] = res.undo;
+  if (CMDSLEARN) { cmdLogAdd({ w: 'a', t: 'حفظت الجملة دي — المرة الجاية هنفذها على طول.', sys: 1 }); CMDSLEARN = null }
   cmdDrawLog();
-  cmdDrawLearn();
+  if (CMDGEAR) cmdDrawLearn();
+  if (res.close) { cmdClose(); toast(say || 'تمام'); return }
   try { hap(12) } catch (e) {}
 }
-
-/* ---------- المخ الاختياري (شغّال، وممكن يتقفل) ----------
-   لو القواعد مش فاهمة، يبعت الجملة للوركر بتاعه ويرجع أمر جاهز.
-   المفتاح ساكن في الوركر ومش بيوصل للتطبيق أبدًا؛ التطبيق يبعت توكن Firebase بس.
-   شغّال افتراضيًا؛ لو عايز تقفله: localStorage 'yawmi.ai' = '0'. */
 function cmdAiReady(){
   try { return localStorage.getItem('yawmi.ai') !== '0' && !!cmdAiUrl() } catch (e) { return false }
 }
@@ -4828,7 +4903,7 @@ function cmdSend(txt){
   var raw = String(txt == null ? (val('cmdIn') || '') : txt).trim();
   if (!raw) { var i = document.getElementById('cmdIn'); if (i) i.focus(); return }
   var inp = document.getElementById('cmdIn'); if (inp) inp.value = '';
-  CMDLOG.push({ w: 'u', t: raw });
+  cmdLogAdd({ w: 'u', t: raw });
   var p, res;
   try { p = cmdParse(raw) } catch (e) { p = { intent: 'ask', q: 'مقدرتش أقرا الأمر ده، جرّب صيغة تانية.' } }
   if (p && p.intent === 'ask' && !p.partial && cmdAiReady()) {
