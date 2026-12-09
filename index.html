@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.24'};
+var APP_VER={name:'0.1.25'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -4365,35 +4365,185 @@ function cmdPick(list){
   return best;
 }
 
+/* ---------- تصحيح الكلمة المكتوبة غلط ----------
+   «الغلي» معناها «الغي»، و«النهاردم» معناها «النهارده». بنصلّح بس لما الكلمة قريبة
+   جدًا من كلمة أمر معروفة، وفعل قريب بنصلّحه بس لو في أول الجملة أو بعد رابط،
+   عشان مانلمسش اسم زي «شاي غلي». */
+var CMD_VLEX = ['الغي', 'الغى', 'الغاء', 'الغيه', 'كنسل', 'كانسل', 'امسح', 'امسحي', 'احذف', 'شيل', 'شيلها',
+  'ضيف', 'ضيفلي', 'اضف', 'اضيف', 'زود', 'زودلي', 'حط', 'حطلي', 'سجل', 'سجللي', 'اعمل', 'خلي', 'عايز', 'عاوز',
+  'فكرني', 'ذكرني', 'نبهني', 'افتكرني', 'خلصت', 'خلص', 'علم', 'عملتها', 'تم', 'غير', 'عدل', 'اجل', 'مد', 'قدم',
+  'افتح', 'افتحلي', 'وريني', 'وديني', 'خدني', 'روح', 'خش', 'ادخل', 'اذهب', 'صرفت', 'دفعت', 'اشتريت', 'صرف', 'دفع', 'عرض'];
+var CMD_WLEX = ['النهارده', 'بكره', 'امبارح', 'غدا'];
+function cmdStem(w) { return String(w || '').replace(/^و/, '').replace(/^ال/, '') }
+function cmdLev(a, b) {
+  a = String(a); b = String(b);
+  var m = a.length, n = b.length, i, j, prev = [], cur = [];
+  if (!m) return n;
+  if (!n) return m;
+  for (j = 0; j <= n; j++) prev[j] = j;
+  for (i = 1; i <= m; i++) {
+    cur = [i];
+    for (j = 1; j <= n; j++) {
+      var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+function cmdNearest(body, lex) {
+  var best = null, bd = 9, i, v;
+  for (i = 0; i < lex.length; i++) {
+    v = cmdStem(lex[i]);
+    if (Math.abs(v.length - body.length) > 2) continue;
+    if (v.charAt(0) !== body.charAt(0)) continue;
+    var d = cmdLev(body, v);
+    if (d < bd) { bd = d; best = v }
+  }
+  return best ? { w: best, d: bd } : null;
+}
+function cmdFixWord(t, lex) {
+  var raw = String(t || ''), m = /^(و?)(ال)?(.*)$/.exec(raw), pre = m ? (m[1] || '') + (m[2] || '') : '', body = m ? m[3] : raw;
+  if (body.length < 3) return raw;
+  if (CMD_NUMW[cmdNorm(body)]) return raw;          /* أرقام بالكلام زي «خمسين» مش بنلمسها */
+  var near = cmdNearest(body, lex);
+  if (!near || near.d === 0 || cmdNorm(near.w) === cmdNorm(body)) return raw;
+  var lim = body.length >= 6 ? 2 : 1;
+  return near.d <= lim ? pre + near.w : raw;
+}
+function cmdVerbFix(raw) {
+  var toks = String(raw == null ? '' : raw).split(/\s+/), i;
+  for (i = 0; i < toks.length; i++) {
+    var t = toks[i], n = cmdNorm(t);
+    if (!n || n.length < 3) continue;
+    if (CMD_VLEX.indexOf(n) >= 0) continue;
+    var first = (i === 0 || ['و', 'ثم', 'بعدين', 'وكمان', 'كمان'].indexOf(cmdNorm(toks[i - 1])) >= 0);
+    toks[i] = cmdFixWord(t, first ? CMD_VLEX.concat(CMD_WLEX) : CMD_WLEX);
+  }
+  return toks.join(' ');
+}
+/* عنوان مهمة/موعد مينفعش يكون كلمة أمر أو قريبة منها: «ضيف الغلي» مش مهمة اسمها الغلي */
+function cmdTitleGuard(t) {
+  var toks = String(t || '').split(' '), out = [], i;
+  for (i = 0; i < toks.length; i++) {
+    var w = toks[i], n = cmdNorm(w);
+    if (!n) continue;
+    if (CMD_VLEX.indexOf(n) >= 0) continue;
+    var body = cmdStem(n), near = cmdNearest(body, CMD_VLEX);
+    if (near && near.d > 0 && near.d <= (body.length >= 6 ? 2 : 1)) continue;
+    out.push(w);
+  }
+  return out.join(' ').trim();
+}
+function cmdDayPhrase(k) { var w = cmdDayWord(k); return (w ? w + ' ' : '') + cmdDateTxt(k) }
+function cmdClockAsk(t) {
+  if (!t) return '';
+  if (t.amb) return 'الساعة ' + cmdDigits(t.h) + ' (صبح أو بالليل)';
+  return cmdClockWords(t);
+}
+function cmdItemWords(kind, x, k) {
+  var t = '';
+  if (kind === 'event' && x.s) t = cmdClockWords(cmdTimeFromMs(x.s));
+  else if (kind === 'task' && x.r) t = cmdClockWords(cmdTimeFromR(x.r));
+  else if (kind === 'expense') t = cmdDigits(x.a) + ' جنيه';
+  var nm = x.t || x.n || '';
+  return t ? t + ' «' + nm + '»' : '«' + nm + '»';
+}
+/* مواعيد الساعة كذا في يوم معيّن (بنجرّب الصبح والليل لو الساعة مش محدّدة) */
+function cmdHourHit(kind, tm, k) {
+  var out = [], hs = tm.amb ? [tm.h, (tm.h + 12) % 24] : [tm.h], mi = tm.mi || 0, i, arr;
+  if (kind === 'event') {
+    arr = (getDay(k).evs || []).filter(function (x) { return !x.del });
+    for (i = 0; i < arr.length; i++) { var d = new Date(arr[i].s); if (hs.indexOf(d.getHours()) >= 0 && d.getMinutes() === mi) out.push({ k: k, it: arr[i], kind: 'event' }) }
+  } else if (kind === 'task') {
+    arr = getDay(k).tasks || [];
+    for (i = 0; i < arr.length; i++) { var r = cmdTimeFromR(arr[i].r); if (r && hs.indexOf(r.h) >= 0 && (r.mi || 0) === mi) out.push({ k: k, it: arr[i], kind: 'task' }) }
+  }
+  return out;
+}
+/* لما الكلام يبان إلغاء بس مش مفهوم: نقول له إحنا فاهمين إيه ونقترحه كزرار */
+function cmdGuess(s, when, tm) {
+  if (!/الغ|كنسل|امسح|مسح|شيل|احذف/.test(s)) return null;
+  var k0 = (when && when.k) || todayKey();
+  var arr = (getDay(k0).evs || []).filter(function (x) { return !x.del }), hit = arr, i;
+  if (tm) {
+    hit = [];
+    var hs = [tm.h, (tm.h + 12) % 24];
+    for (i = 0; i < arr.length; i++) { var d = new Date(arr[i].s); if (hs.indexOf(d.getHours()) >= 0) hit.push(arr[i]) }
+  }
+  if (!hit.length) return null;
+  var it = hit[0], nm = it.t || '';
+  return {
+    q: 'مش لاقي الصيغة بالظبط — تقصد تلغي موعد «' + nm + '» ' + cmdWhenTxt({ k: k0, time: cmdTimeFromMs(it.s) }) + '؟',
+    opts: ['الغي موعد ' + nm + ' ' + ((when && when.label) || 'النهارده'), 'افتح التقويم']
+  };
+}
+
 /* ---------- جملة واحدة → خطة ---------- */
 function cmdParse1(raw){
-  var s = cmdNumConvert(cmdNorm(raw)), i;
+  var rawF = cmdVerbFix(raw), s = cmdNumConvert(cmdNorm(rawF)), i;
   if (!s) return { intent: 'ask', q: 'اكتب الأمر الأول.' };
   var when = cmdDayOf(s), rel = cmdRel(s), dur = cmdDur(s);
   var sTime = s;
   if (rel) sTime = s.replace(/بعد\s+(?:\d{1,2}\s*)?(?:نص\s*)?(?:ربع\s*)?(?:ساعه|ساعات|ساعتين|دقيقه|دقايق|يوم|يومين|ايام|اسبوع|اسبوعين|شهر|شهرين)/g, ' ');
   var tm = cmdTime(sTime);
-  var titleN = cmdStripRaw(raw), title = titleN || cmdStripRaw(raw, true);
+  var titleN = cmdStripRaw(rawF), title = cmdTitleGuard(titleN || cmdStripRaw(rawF, true));
   if (!titleN && !tm && /^(مهمه|تاسك|واجب|مصروف|مصاريف|فلوس)$/.test(cmdNorm(title))) title = '';
 
-  /* 1) امسح / شيل */
-  if (cmdHas(s, 'امسح|امسحي|شيل|احذف|الغي|كنسل')) {
+  /* 1) امسح / شيل / الغي */
+  if (cmdHas(s, 'امسح|امسحي|شيل|شيلها|احذف|الغي|الغى|الغاء|الغيه|كنسل|كانسل')) {
     var kind = /مصروف|مصاريف|فلوس/.test(s) ? 'expense'
-      : /موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله|تقويم/.test(s) ? 'event'
-      : /مهمه|تاسك|واجب|مهام/.test(s) ? 'task' : '';
+      : /مواعيد|موعد|ميعاد|اجتماع|محاضره|محاضرات|امتحان|امتحانات|كويز|مقابله|مقابلات|تقويم/.test(s) ? 'event'
+      : /مهمه|مهام|مهمات|تاسك|واجب|واجبات/.test(s) ? 'task' : '';
     var q = titleN, amtM = /(?:^|\s)(\d{1,6})(?=\s|$)/.exec(s);
+    var plural = kind === 'event' ? /مواعيد|اجتماعات|محاضرات|امتحانات|مقابلات/.test(s)
+      : kind === 'task' ? /مهام|مهمات|واجبات/.test(s)
+      : kind === 'expense' ? /مصاريف/.test(s) : false;
+    var dayK = (when && when.k) || null;
+    var noun = kind === 'event' ? 'مواعيد' : kind === 'task' ? 'مهام' : 'مصاريف';
     if (/اخر|اللي ضفت|الجديد/.test(s) && CMDLAST) {
       return { intent: 'del', kind: CMDLAST.kind, k: CMDLAST.k, id: CMDLAST.id, name: CMDLAST.name, auto: true };
     }
+    /* اليوم كله مرة واحدة: «الغي مواعيد النهارده» */
+    if (kind && (plural || /(^|\s)(كل|كلهم|كله|كليهم)(?=\s|$)/.test(s))) {
+      var bk = dayK || todayKey();
+      var arrB = kind === 'event' ? (getDay(bk).evs || []).filter(function (x) { return !x.del })
+        : kind === 'task' ? (getDay(bk).tasks || []).filter(function (x) { return !x.d })
+        : (getDay(bk).expenses || []);
+      if (!arrB.length) return { intent: 'ask', q: 'مفيش ' + noun + ' ' + cmdDayPhrase(bk) + ' — مفيش حاجة ألغيها.' };
+      var linesB = arrB.slice(0, 8).map(function (x) { return cmdItemWords(kind, x, bk) });
+      return {
+        intent: 'ask', kind: 'delall',
+        partial: { intent: 'delall', kind: kind, k: bk, ids: arrB.map(function (x) { return x.id }) },
+        q: 'عندك ' + cmdDigits(arrB.length) + ' ' + noun + ' ' + cmdDayPhrase(bk) + ': ' + linesB.join(' · ') + '. ألغيهم كلهم؟'
+      };
+    }
+    /* إلغاء بالوقت من غير اسم: «الغي موعد الساعة ٩ النهارده» */
+    if (kind === 'event' && tm && !q) {
+      var hk = dayK || todayKey(), hh = cmdHourHit('event', tm, hk);
+      if (!hh.length) {
+        var g1 = cmdGuess(s, when, tm);
+        if (g1) return { intent: 'ask', q: g1.q, opts: g1.opts };
+        return { intent: 'ask', q: 'مفيش موعد ' + cmdDayPhrase(hk) + ' ' + cmdClockAsk(tm) + '.' };
+      }
+      var hp = cmdPick(hh);
+      return { intent: 'del', kind: 'event', k: hp.k, id: hp.it.id, name: hp.it.t || '', others: hh.length - 1 };
+    }
     if (!q && !(kind === 'expense' && amtM)) {
+      var g2 = cmdGuess(s, when, tm);
+      if (g2) return { intent: 'ask', q: g2.q, opts: g2.opts };
       return { intent: 'ask', q: 'أمسح ' + (kind === 'event' ? 'أنهي موعد' : kind === 'expense' ? 'أنهي مصروف' : 'أنهي مهمة') + '؟ اكتب اسمها.' };
     }
     var cands = [];
-    if (kind) cands = cmdFind(kind, q, when && when.k);
-    else { cands = cmdFind('event', q, when && when.k).concat(cmdFind('task', q, when && when.k)) }
+    if (kind) cands = cmdFind(kind, q, dayK);
+    else { cands = cmdFind('event', q, dayK).concat(cmdFind('task', q, dayK)) }
     if (!cands.length && q) { cands = cmdFind('task', q).concat(cmdFind('event', q)).concat(cmdFind('expense', q)) }
     if (kind === 'expense' && amtM) cands = cands.filter(function (c) { return +c.it.a === +amtM[1] });
-    if (!cands.length) return { intent: 'ask', q: 'مفيش حاجة اسمها «' + (q || 'كده') + '» في يومي. عايز تمسح إيه بالظبط؟' };
+    if (!cands.length) {
+      var g3 = cmdGuess(s, when, tm);
+      if (g3) return { intent: 'ask', q: g3.q, opts: g3.opts };
+      return { intent: 'ask', q: 'مفيش حاجة اسمها «' + (q || 'كده') + '» في يومي. عايز تمسح إيه بالظبط؟' };
+    }
     var pick = cmdPick(cands);
     return { intent: 'del', kind: pick.kind, k: pick.k, id: pick.it.id, name: pick.it.t || pick.it.n || '', others: cands.length - 1 };
   }
@@ -4441,7 +4591,7 @@ function cmdParse1(raw){
   /* 5) مصروف */
   if (cmdHas(s, 'صرفت|دفعت|اشتريت|صرف|دفع') || (/مصروف|مصاريف/.test(s) && /(?:^|\s)\d{1,6}(?=\s|$)/.test(s))) {
     var mm = /(?:^|\s)(\d{1,6})(?=\s|$)/.exec(s);
-    var day0 = cmdDayOf(s), note0 = cmdStripRaw(raw) || cmdStripRaw(raw, true);
+    var day0 = cmdDayOf(s), note0 = cmdStripRaw(rawF) || cmdStripRaw(rawF, true);
     if (!mm) return { intent: 'ask', kind: 'amount', partial: { k: (day0 && day0.k) || todayKey(), dayLabel: (day0 && day0.label) || 'النهارده', note: note0, cat: cmdCat(note0) }, q: 'صرفت كام؟' };
     return {
       intent: 'spend', k: (day0 && day0.k) || todayKey(), dayLabel: (day0 && day0.label) || 'النهارده',
@@ -4454,7 +4604,11 @@ function cmdParse1(raw){
   var evW = /موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله|دكتور|عياده|انترفيو|درس|كورس/.test(s);
   var tkW = /مهمه|تاسك|واجب|مهام/.test(s);
   var intent = (addV || remV || tkW || evW) ? ((evW && !tkW) ? 'event' : 'task') : ((tm || when || rel) ? 'event' : '');
-  if (!intent) return { intent: 'ask', q: 'مش فاهم الأمر. جرّب: «افتح المهمات» · «ضيف مهمة سلّم الواجب الجمعة ٥ العصر» · «بكرة ٥ العصر دكتور» · «صرفت خمسين جنيه أكل» · «امسح مهمة الواجب»' };
+  if (!intent) {
+    var g = cmdGuess(s, when, tm);
+    if (g) return { intent: 'ask', q: g.q, opts: g.opts };
+    return { intent: 'ask', q: 'مش فاهم الأمر. جرّب: «افتح المهمات» · «ضيف مهمة سلّم الواجب الجمعة ٥ العصر» · «بكرة ٥ العصر دكتور» · «صرفت خمسين جنيه أكل» · «الغي موعد الساعة ٩ النهارده»' };
+  }
   if (!title) return { intent: 'ask', q: (intent === 'event' ? 'الموعد ده عن إيه؟' : 'المهمة دي إيه؟') };
   var k = (when && when.k) || (rel && rel.k) || todayKey(), dl = (when && when.label) || (rel && rel.txt) || null;
   if (rel && rel.time && !tm) tm = rel.time;
@@ -4502,6 +4656,11 @@ function cmdSplit(raw){
 /* ---------- الرد على السؤال المعلّق ---------- */
 function cmdAnswer(raw){
   var p = CMDPEND, s = cmdNumConvert(cmdNorm(raw)), rest = cmdStripRaw(raw), plan = null, d0, tm0;
+  if (p.kind === 'delall') {
+    if (/سيب|بلاش|لا |مش |استني/.test(s)) { CMDPEND = null; return { intent: 'ask', q: 'تمام، سِبتهم زي ما هم.' } }
+    if (/الكل|كلهم|تمام|ايوه|اكد|الغي|امسح|مسح|شيل/.test(s)) { CMDPEND = null; return p.partial }
+    return null;
+  }
   if (p.kind === 'period' && /^(am|pm|noon|mid)$/.test(String(raw).trim())) {
     CMDPEND = null;
     var per0 = String(raw).trim();
@@ -4582,6 +4741,7 @@ function cmdParse(raw){
   }
   var one = cmdParse1(rawS);
   if (one.intent === 'ask' && one.partial) CMDPEND = { kind: one.kind || 'time', amb: one.amb, partial: one.partial, q: one.q, sent: rawS };
+  else if (one.intent === 'ask' && one.opts) CMDPEND = { kind: 'guess', opts: one.opts, q: one.q };
   return one;
 }
 /* <<< cmd-core */
@@ -4692,6 +4852,9 @@ function cmdDoOne(p){
     }
     CMDLAST = null;
     var what = kindD === 'task' ? 'مهمة' : kindD === 'event' ? 'موعد' : 'مصروف';
+    var whenD = kindD === 'event' && oldRec && oldRec.s ? cmdWhenTxt({ k: kd, time: cmdTimeFromMs(oldRec.s) })
+      : kindD === 'task' && oldRec && oldRec.r ? cmdWhenTxt({ k: kd, time: cmdTimeFromR(oldRec.r) })
+      : cmdDayPhrase(kd);
     var un6 = function () {
         if (!oldRec) return;
         if (kindD === 'task') { editDay(kd).tasks.push(oldRec); commit(kd) }
@@ -4699,10 +4862,40 @@ function cmdDoOne(p){
         else { var dx = editDay(kd); if (!dx.expenses) dx.expenses = []; dx.expenses.push(oldRec); commit(kd) }
         render();
     };
-    un6.say = 'رجعت ' + what + ' «' + nm + '» يوم ' + cmdDateTxt(kd) + '.';
+    un6.say = 'رجعت ' + what + ' «' + nm + '» ' + whenD + '.';
     return {
-      say: 'مسحت ' + what + ' «' + nm + '» بتاع يوم ' + cmdDateTxt(kd) + (p.others ? ' (فيه ' + p.others + ' تانين بالاسم ده لسه موجودين)' : '') + '.',
+      say: (kindD === 'event' ? 'لغيت موعد' : 'مسحت ' + what) + ' «' + nm + '» ' + whenD + (p.others ? ' (فيه ' + p.others + ' تانين بالاسم ده لسه موجودين)' : '') + '.',
       undo: un6
+    };
+  }
+  if (p.intent === 'delall') {
+    var ka = p.k, idsA = p.ids || [], kdA = p.kind || 'event', gone = [], namesA = [], i4;
+    var arrA = kdA === 'event' ? (getDay(ka).evs || []).slice() : kdA === 'task' ? (getDay(ka).tasks || []).slice() : (getDay(ka).expenses || []).slice();
+    for (i4 = 0; i4 < idsA.length; i4++) {
+      var itA = arrA.filter(function (x) { return x.id === idsA[i4] })[0];
+      if (!itA) continue;
+      gone.push(itA);
+      namesA.push(cmdItemWords(kdA, itA, ka));
+      if (kdA === 'event') evDrop(ka, itA.id);
+      else if (kdA === 'task') { var dA = editDay(ka); dA.tasks = (dA.tasks || []).filter(function (x) { return x.id !== itA.id }); commit(ka) }
+      else { var dE = editDay(ka); dE.expenses = (dE.expenses || []).filter(function (x) { return x.id !== itA.id }); commit(ka) }
+    }
+    CMDLAST = null;
+    if (!gone.length) return { say: 'مفيش حاجة ألغيها — يمكن اتلغت خلاص.' };
+    var nounA = kdA === 'event' ? 'مواعيد' : kdA === 'task' ? 'مهام' : 'مصاريف';
+    var unA = function () {
+      for (var z = 0; z < gone.length; z++) {
+        var g = gone[z];
+        if (kdA === 'event') evSave(ka, g);
+        else if (kdA === 'task') { var dz = editDay(ka); dz.tasks = dz.tasks || []; dz.tasks.push(g); commit(ka) }
+        else { var de2 = editDay(ka); de2.expenses = de2.expenses || []; de2.expenses.push(g); commit(ka) }
+      }
+      render();
+    };
+    unA.say = 'رجعت ' + cmdDigits(gone.length) + ' ' + nounA + ' ' + cmdDayPhrase(ka) + '.';
+    return {
+      say: 'لغيت ' + cmdDigits(gone.length) + ' ' + nounA + ' ' + cmdDayPhrase(ka) + ': ' + namesA.join(' · ') + '.',
+      undo: unA
     };
   }
   if (p.intent === 'done') {
@@ -4826,6 +5019,8 @@ function cmdOptsFor(){
   if (p.kind === 'period') return ['الصبح', 'بالليل'];
   if (p.kind === 'amount') return ['٢٥', '٥٠', '١٠٠', '٢٠٠'];
   if (p.kind === 'time') return ['٦ الصبح', '١٢ الضهر', '٥ العصر', '٨ بالليل'];
+  if (p.kind === 'delall') return ['الغي الكل', 'سيبهم'];
+  if (p.kind === 'guess' && p.opts) return p.opts;
   return null;
 }
 function cmdChipBtn(t){ return '<button class="chip" data-act="cmdchip" data-arg="' + esc(t) + '">' + esc(t) + '</button>' }
@@ -5010,6 +5205,28 @@ function cmdSan(j){
     if (it === 'event') { if (!tm) return null; return { intent: 'event', k: k, dayLabel: null, title: t, time: tm } }
     return { intent: 'task', k: k, dayLabel: null, title: t, time: tm, remind: !!tm };
   }
+  /* الإلغاء راجع من المخ: بنحلّه بنفس محرّك القواعد عشان التأكيد والتراجع يبقوا زي بعض */
+  if (it === 'cancel' || it === 'del') {
+    var ckind = /^(event|task|expense)$/.test(String(j.kind || '')) ? String(j.kind) : 'event';
+    var ck = cmdSanDay(j.day), ct = cmdSanTime(j.time), cti = String(j.title || '').trim().slice(0, 80);
+    var ch = cti ? cmdFind(ckind, cti, ck) : [];
+    if (!ch.length && ct) ch = cmdHourHit(ckind, ct, ck);
+    if (!ch.length) {
+      var dayArr = ckind === 'event' ? (getDay(ck).evs || []).filter(function (x) { return !x.del })
+        : ckind === 'task' ? (getDay(ck).tasks || []).filter(function (x) { return !x.d })
+        : (getDay(ck).expenses || []);
+      var nounC = ckind === 'event' ? 'مواعيد' : ckind === 'task' ? 'مهام' : 'مصاريف';
+      if (!dayArr.length) return { intent: 'ask', q: 'مفيش ' + nounC + ' ' + cmdDayPhrase(ck) + ' — مفيش حاجة ألغيها.' };
+      if (dayArr.length === 1) return { intent: 'del', kind: ckind, k: ck, id: dayArr[0].id, name: dayArr[0].t || dayArr[0].n || '', others: 0 };
+      return {
+        intent: 'ask', kind: 'delall',
+        partial: { intent: 'delall', kind: ckind, k: ck, ids: dayArr.map(function (x) { return x.id }) },
+        q: 'عندك ' + cmdDigits(dayArr.length) + ' ' + nounC + ' ' + cmdDayPhrase(ck) + ': ' + dayArr.slice(0, 8).map(function (x) { return cmdItemWords(ckind, x, ck) }).join(' · ') + '. ألغيهم كلهم؟'
+      };
+    }
+    var cp = cmdPick(ch);
+    return { intent: 'del', kind: cp.kind, k: cp.k, id: cp.it.id, name: cp.it.t || cp.it.n || '', others: ch.length - 1 };
+  }
   return null;
 }
 function cmdAiToken(){
@@ -5046,6 +5263,7 @@ function cmdSend(txt){
     cmdAiAsk(raw).then(function (plan) {
       var out;
       if (plan) {
+        if (plan.intent === 'ask' && plan.partial) CMDPEND = { kind: plan.kind || 'time', partial: plan.partial, q: plan.q };
         try { out = cmdDo(plan) } catch (e) { out = { say: 'المخ رجّع أمر مش مفهوم.' } }
         out.say = String(out.say || '') + '\n(فهمتها بالمخ، مش بالقواعد.)';
       } else { out = { say: p.q } }
