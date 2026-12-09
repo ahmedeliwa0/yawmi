@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سياسة الخصوصية — يومي</title>
+<style>
+:root{--ink:#2b211a;--ink2:#6b5b4d;--bg:#faf6f1;--card:#fff;--accent:#a4451f;--line:#eadfd3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 -apple-system,"Segoe UI",Tahoma,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+h1{font-size:28px;margin:8px 0 4px}
+h2{font-size:19px;margin:30px 0 8px;color:var(--accent)}
+p,li{color:var(--ink)}
+small{color:var(--ink2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:16px 0}
+ul{padding-inline-start:20px}
+code{background:#f3ece4;border-radius:6px;padding:1px 5px;font-size:14px}
+.en{direction:ltr;text-align:left;border-top:1px solid var(--line);margin-top:36px;padding-top:18px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>سياسة الخصوصية — يومي</h1>
+<small>آخر تحديث: ٩ ديسمبر ٢٠٢٦</small>
+
+<p>يومي تطبيق مواعيد ومهام ومصاريف بالعامية المصرية. الصفحة دي بتقول بالظبط إيه اللي بيسيب الموبايل وإيه اللي بيفضل عليه.</p>
+
+<h2>اللي بيفضل على الموبايل</h2>
+<div class="card">
+<p>المواعيد، المهام، المصاريف، الرحلات بالـGPS، الورد والأذكار، وكل إعدادات التطبيق بتتخزن <b>جوه الموبايل نفسه</b> (تخزين المتصفح/التطبيق المحلي). مفيش نسخة منها على سيرفر، ومفيش حساب بيزامنها.</p>
+</div>
+
+<h2>اللي بيسيب الموبايل</h2>
+<ul>
+<li><b>نص الأمر اللي بتكتبه أو بتقوله في شريط الأوامر</b> بيتبعت للـCloudflare Worker بتاع التطبيق، وبعدها لـGoogle Gemini API، عشان يفهم المعنى ويرجّع الأمر. ومع النص بيتبعت آخر ٦ أدوار من المحادثة وآخر أمر اتنفذ (النوع والاسم والوقت) عشان يقدر يصحح نفسه. النص مش بيتخزن بعد الرد؛ الـWorker بيحفظ عدّاد يومي للسقف المجاني بس (٣٠٠ سؤال في اليوم).</li>
+<li><b>لو فعّلت الإشعارات:</b> عناوين التذكيرات ومواعيدها بتتبعت للـWorker ويتخزنوا في Cloudflare KV عشان يبعتلك الإشعار في وقته. لو قفلت الإشعارات مش بيتبعت حاجة.</li>
+<li><b>تسجيل الدخول:</b> التطبيق بيستخدم Firebase Authentication (إيميل وباسورد) لبوابة الدخول. Firebase بتشوف بيانات الحساب الأساسية (الإيميل ومعرّف المستخدم) وبتستخدمها للمصادقة بس.</li>
+</ul>
+<p>مفيش تحليلات، مفيش تتبّع، مفيش إعلانات، ومفيش بيع بيانات لأي حد.</p>
+
+<h2>الأذونات وليه محتاجينها</h2>
+<ul>
+<li><b>الإشعارات</b> (POST_NOTIFICATIONS): عشان التذكيرات توصلك.</li>
+<li><b>المنبهات الدقيقة</b> (SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM): عشان التذكير ييجي في نفس الدقيقة اللي حددتها، مش متأخر.</li>
+<li><b>إعادة الجدولة بعد التشغيل</b> (RECEIVE_BOOT_COMPLETED): عشان التذكيرات تفضل شغالة بعد ما الموبايل يقفل ويفتح.</li>
+<li><b>الموقع</b> (ACCESS_FINE/COARSE/BACKGROUND_LOCATION + خدمة أمامية): لتتبّع الرحلات بالعجلة على الخريطة. بيشتغل بس لما تبدأ رحلة، وبيتقفل لما توقفها.</li>
+<li><b>التقويم</b> (READ_CALENDAR / WRITE_CALENDAR): عشان تستورد مواعيدك من تقويم الموبايل وتصدّر مواعيد يومي ليه، لما تطلبها.</li>
+<li><b>تشغيل في الخلفية</b> (WAKE_LOCK, VIBRATE, طلب استثناء من تحسين البطارية): عشان الإشعارات والمنبهات متتقفلش.</li>
+</ul>
+
+<h2>مدة الاحتفاظ والحذف</h2>
+<ul>
+<li>بياناتك على الموبايل: بتفضل لحد ما تمسحها من التطبيق أو تمسح التطبيق نفسه.</li>
+<li>عناوين التذكيرات على الـWorker: بتتحدث مع كل مزامنة، وبتتمسح لما تقفل الإشعارات.</li>
+<li>عدّاد الأسئلة اليومي: بيتشال تلقائيًا بعد يومين.</li>
+<li>عايز تمسح حاجة؟ ابعت من الإيميل اللي تحت وهنمسحها.</li>
+</ul>
+
+<h2>الأطفال</h2>
+<p>التطبيق مش موجّه للأطفال تحت ١٣ سنة، ومفيش فيه محتوى أو إعلانات موجهة لهم.</p>
+
+<h2>التغييرات</h2>
+<p>أي تغيير في الصفحة دي بيتنشر هنا مع تحديث التاريخ اللي فوق.</p>
+
+<h2>التواصل</h2>
+<p>أي سؤال عن الخصوصية: <a href="mailto:ahmedeliwa2007@gmail.com">ahmedeliwa2007@gmail.com</a></p>
+
+<div class="en">
+<h2>Privacy policy — Yawmi (English summary)</h2>
+<p>Yawmi stores your appointments, tasks, expenses, GPS rides and settings <b>on the device</b>. Nothing is synced to a server.</p>
+<p>What leaves the phone: (1) the command text you type or dictate in the command bar, plus the last 6 conversation turns and the last action, sent to our Cloudflare Worker and then to the Google Gemini API to understand the request — not retained after the reply, apart from a daily request counter (300/day) deleted after two days; (2) if you enable notifications, reminder titles and times, stored in Cloudflare KV so the Worker can deliver the notification; (3) Firebase Authentication for the sign-in gate (email + user id only).</p>
+<p>No analytics, no ads, no tracking, no selling of data. Permissions are used for: notifications and exact alarms (reminders on time), boot (reschedule reminders), location + foreground service (bicycle ride tracking, only while a ride is running), calendar read/write (import/export on request), wake lock and battery-optimisation exemption (keep reminders reliable).</p>
+<p>Contact: <a href="mailto:ahmedeliwa2007@gmail.com">ahmedeliwa2007@gmail.com</a></p>
+</div>
+</main>
+</body>
+</html>
