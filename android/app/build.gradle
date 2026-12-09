@@ -6,7 +6,10 @@ android {
     defaultConfig {
         applicationId "com.ahmedeliwa.yawmi"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
+        // The side-loaded APK targets 35 (the behaviour he is already running).
+        // The Play bundle overrides this to 36 with -PyawmiTargetSdk=36, because
+        // Play requires API 36 for new apps since 31 Aug 2026.
+        targetSdkVersion (project.hasProperty('yawmiTargetSdk') ? project.property('yawmiTargetSdk') : rootProject.ext.targetSdkVersion)
         versionCode 30
         versionName "0.1.29"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

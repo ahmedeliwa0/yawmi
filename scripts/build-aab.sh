@@ -26,7 +26,16 @@ node scripts/sync-web.mjs
 npx cap sync android
 rm -f android/app/src/main/assets/public/cordova.js android/app/src/main/assets/public/cordova_plugins.js
 
-(cd android && ./gradlew bundleRelease --no-daemon)
+(cd android && ./gradlew bundleRelease -PyawmiTargetSdk=36 --no-daemon)
+
+# Play needs targetSdk 36 for new apps; fail loudly if the override did not take.
+MERGED=android/app/build/intermediates/merged_manifests/release/AndroidManifest.xml
+if [ -f "$MERGED" ]; then
+  grep -q 'targetSdkVersion="36"' "$MERGED" || { echo "AAB targetSdk is not 36" >&2; exit 1; }
+  echo "targetSdk 36 confirmed in the merged manifest"
+else
+  echo "warning: merged manifest not found, could not confirm targetSdk" >&2
+fi
 
 AAB=android/app/build/outputs/bundle/release/app-release.aab
 [ -f "$AAB" ] || { echo "gradle did not produce $AAB" >&2; exit 1; }
