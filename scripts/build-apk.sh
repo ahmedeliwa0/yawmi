@@ -27,6 +27,18 @@ rm -f android/app/src/main/assets/public/cordova.js android/app/src/main/assets/
 
 (cd android && ./gradlew assembleRelease --no-daemon)
 
+# This path ships what he actually runs, and that build has always been targetSdk 35.
+# The Play bundle overrides to 36 on its own; if this APK ever starts coming out at 36
+# it is a mistake, so check the merged manifest instead of trusting variables.gradle.
+MERGED="$(find android/app/build/intermediates -name AndroidManifest.xml -path '*release*' 2>/dev/null | head -1)"
+if [ -n "$MERGED" ]; then
+  grep -q 'targetSdkVersion="35"' "$MERGED" || { echo "APK targetSdk is not 35 ($MERGED)" >&2; exit 1; }
+  VC="$(grep -o 'versionCode="[0-9]*"' "$MERGED" | head -1)"
+  echo "targetSdk 35 confirmed: $MERGED ($VC)"
+else
+  echo "warning: merged manifest not found under build/intermediates; targetSdk unverified" >&2
+fi
+
 UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
 "$BT/zipalign" -p -f 4 "$UNSIGNED" "$OUT/app-aligned.apk"
 "$BT/apksigner" sign \
