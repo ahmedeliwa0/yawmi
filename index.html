@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.27'};
+var APP_VER={name:'0.1.28'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -4209,7 +4209,7 @@ function cmdRel(s){
 function cmdPeriod(s){
   if (/نص الليل|منتصف الليل/.test(s)) return 'mid';
   if (/قبل الضهر|قبل الظهر|الصبح|صباحا|الفجر/.test(s)) return 'am';
-  if (/العصر|بعد الضهر|بعد الظهر|المغرب|بالليل|الليل|مساء|بالعشا|العشا/.test(s)) return 'pm';
+  if (/العصر|بعد الضهر|بعد الظهر|المغرب|بالليل|بليل|الليل|ليل|مساء|بالعشا|العشا/.test(s)) return 'pm';
   if (/الضهر|الظهر/.test(s)) return 'noon';
   return '';
 }

@@ -178,7 +178,7 @@ async function askAI(env,q,ctx,lastAct){
     'جملة المستخدم: «'+q+'»'
   ].join('\n');
   const models=[
-    {n:'gemini-3.5-flash',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:1024,thinkingConfig:{thinkingBudget:0}},to:12000},
+    {n:'gemini-3.5-flash',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:1024,thinkingConfig:{thinkingBudget:0}},to:7000},
     {n:'gemini-3.5-flash-lite',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256},to:12000},
     {n:'gemini-flash-lite-latest',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256},to:12000}
   ];
