@@ -15,6 +15,7 @@
   var CAL = P.YawmiCalendar;    // the phone's own calendar (CalendarContract)
   var NOTIFY = P.YawmiNotify;   // appointment alarms: the permission, and which one was tapped
   var FEED = P.YawmiFeed;       // reads a calendar link for the import page (no CORS in an app)
+  var SPEECH = P.YawmiSpeech;   // the phone's own speech recogniser, for the command bar
   var CHANNEL = 'yawmi-reminders';
   var APPT_CHANNEL = 'yawmi-appointments';
   var HORIZON = 30;                 // days of prayer + wird reminders kept scheduled
@@ -668,6 +669,16 @@
   function initMenu() { addMenuEntry(); addVersionLine(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMenu);
   else initMenu();
+
+  /* voice for the command bar: the phone's recogniser, no key and no cost */
+  if (SPEECH) {
+    window.YawmiVoice = {
+      available: true,
+      start: function () {
+        return SPEECH.listen().then(function (r) { return (r && r.text) || '' });
+      }
+    };
+  }
 
   /* keep the schedule fresh: on open, on return to the app, and when data changes */
   document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });

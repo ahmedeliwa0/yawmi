@@ -662,6 +662,10 @@ label.btn{display:inline-block; cursor:pointer}
 .cmdrow{display:flex;gap:8px;align-items:center}
 .cmdrow input{flex:1;min-width:0}
 .cmdchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.cmdlearn{margin-top:6px}
+.cmdlearn .l{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid var(--grid)}
+.cmdlearn .l span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmdlearn .x{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;padding:2px 8px}
 </style>
 
 <div class="wrap" id="app" dir="rtl" lang="ar">
@@ -711,7 +715,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.19'};
+var APP_VER={name:'0.1.20'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -3749,6 +3753,9 @@ var A_={
   cmdstop:function(){},
   cmdsend:function(){cmdSend()},
   cmdchip:function(a){cmdSend(a)},
+  cmdvoice:function(){cmdVoice()},
+  cmdforget:function(a){cmdLearnDel(a);cmdDrawLearn();toast('مسحت الجملة دي')},
+  cmdforgetall:function(){CMDLEARN={};cmdLearnSave();cmdDrawLearn();toast('مسحت الجمل المتعلمة')},
   cmdundo:function(){
     var fn=CMDLASTUNDO; CMDLASTUNDO=null;
     if(!fn) return;
@@ -4005,7 +4012,32 @@ document.addEventListener('change',function(e){
    كله على الجهاز: مفيش سيرفر ولا مفتاح ولا نت. القارئ هنا بيحوّل الجملة المصرية
    لخطة (أو أكتر)، والمنفّذ بيعملها في بيانات يومي نفسها. */
 /* >>> cmd-core */
-var CMDPEND = null, CMDLAST = null;
+var CMDPEND = null, CMDLAST = null, CMDSLEARN = null;
+
+/* ---------- الجمل اللي اتعلمها من تصحيحه ----------
+   أول مرة بيسأل سؤال واحد وبياخد الرد، فبيحفظ الجملة + الرد عشان المرة الجاية
+   ينفذها على طول. المحفوظ هو الرد بس (بالليل / 20:00 / 50)، مش تاريخ ثابت،
+   فلو قلتها بكرة تتحسب من بكرة. */
+var CMDLEARN = {};
+try { CMDLEARN = JSON.parse(localStorage.getItem('yawmi.cmdlearn') || '{}') || {} } catch (e) { CMDLEARN = {} }
+function cmdLearnSave(){ try { localStorage.setItem('yawmi.cmdlearn', JSON.stringify(CMDLEARN)) } catch (e) {} }
+function cmdLearnGet(s){ var k = cmdNorm(s); return k ? (CMDLEARN[k] || null) : null }
+function cmdLearnSet(s, kind, value, label){
+  var key = cmdNorm(s);
+  if (!key || !kind || value == null || value === '') return;
+  CMDLEARN[key] = { kind: kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
+  var keys = Object.keys(CMDLEARN);
+  if (keys.length > 120) {
+    keys.sort(function (a, b) { return (CMDLEARN[a].t || 0) - (CMDLEARN[b].t || 0) });
+    delete CMDLEARN[keys[0]];
+  }
+  cmdLearnSave();
+}
+function cmdLearnDel(key){ if (CMDLEARN[key]) { delete CMDLEARN[key]; cmdLearnSave() } }
+function cmdLearnList(){
+  return Object.keys(CMDLEARN).map(function (k) { return { k: k, raw: CMDLEARN[k].raw || k, t: CMDLEARN[k].t || 0 } })
+    .sort(function (a, b) { return b.t - a.t });
+}
 
 /* الحروف والأرقام: تشكيل وتطويل وأرقام عربية وهندية وألف ويا وتاء مربوطة */
 function cmdNorm(s){
@@ -4355,6 +4387,11 @@ function cmdSplit(raw){
 /* ---------- الرد على السؤال المعلّق ---------- */
 function cmdAnswer(raw){
   var p = CMDPEND, s = cmdNumConvert(cmdNorm(raw)), rest = cmdStripRaw(raw), plan = null, d0, tm0;
+  if (p.kind === 'period' && /^(am|pm|noon|mid)$/.test(String(raw).trim())) {
+    CMDPEND = null;
+    var per0 = String(raw).trim();
+    return { intent: p.partial.intent, k: p.partial.k, dayLabel: p.partial.dayLabel, title: p.partial.title, id: p.partial.id, name: p.partial.name, kindOf: p.partial.kindOf, time: { h: cmdApplyPeriod(p.amb, per0), mi: (p.partial.time && p.partial.time.mi) || 0 } };
+  }
   if (p.kind === 'period' && !rest) {
     var per = cmdPeriod(s);
     if (per) plan = { intent: p.partial.intent, k: p.partial.k, dayLabel: p.partial.dayLabel, title: p.partial.title, id: p.partial.id, name: p.partial.name, kindOf: p.partial.kindOf, time: { h: cmdApplyPeriod(p.amb, per), mi: (p.partial.time && p.partial.time.mi) || 0 } };
@@ -4372,6 +4409,13 @@ function cmdAnswer(raw){
   }
   if (!plan) { CMDPEND = null; return null }
   CMDPEND = null;
+  if (p.sent && p.kind) {
+    var lv = null;
+    if (p.kind === 'period') lv = cmdPeriod(s);
+    else if (p.kind === 'amount') { var am2 = /(?:^|\s)(\d{1,6})(?=\s|$)/.exec(s); lv = am2 ? am2[1] : null }
+    else if (p.kind === 'time' && plan.time) lv = p2(plan.time.h) + ':' + p2(plan.time.mi);
+    if (lv) { cmdLearnSet(p.sent, p.kind, lv, String(raw).trim()); CMDSLEARN = p.sent }
+  }
   var plans = [], i;
   if (p.plans) plans = p.plans.slice();
   plans.push(plan);
@@ -4386,6 +4430,20 @@ function cmdAnswer(raw){
   return plans[0];
 }
 
+function cmdAutoAnswer(rawS){
+  var l = cmdLearnGet(rawS);
+  if (!l || !l.kind || l.value == null) return null;
+  var first = cmdParse1(rawS);
+  if (!first || first.intent !== 'ask' || !first.partial) return null;
+  if (first.kind !== l.kind) return null;
+  CMDPEND = { kind: first.kind, amb: first.amb, partial: first.partial, q: first.q, sent: rawS };
+  var plan = cmdAnswer(String(l.value));
+  CMDPEND = null;
+  if (!plan) return null;
+  plan.learned = l.label || l.value;
+  return plan;
+}
+
 function cmdParse(raw){
   var rawS = String(raw == null ? '' : raw).trim();
   if (!rawS) return { intent: 'ask', q: 'اكتب الأمر الأول.' };
@@ -4393,12 +4451,14 @@ function cmdParse(raw){
     var ans = cmdAnswer(rawS);
     if (ans) return ans;
   }
+  var auto = cmdAutoAnswer(rawS);
+  if (auto) return auto;
   var parts = cmdSplit(rawS), plans = [], i;
   if (parts.length > 1) {
     for (i = 0; i < parts.length; i++) {
       var pl = cmdParse1(parts[i]);
       if (pl.intent === 'ask') {
-        if (pl.partial) CMDPEND = { plans: plans, rest: parts.slice(i + 1), kind: pl.kind || 'time', amb: pl.amb, partial: pl.partial, q: pl.q };
+        if (pl.partial) CMDPEND = { plans: plans, rest: parts.slice(i + 1), kind: pl.kind || 'time', amb: pl.amb, partial: pl.partial, q: pl.q, sent: rawS };
         return { intent: 'ask', q: pl.q };
       }
       plans.push(pl);
@@ -4406,7 +4466,7 @@ function cmdParse(raw){
     return { intent: 'multi', plans: plans };
   }
   var one = cmdParse1(rawS);
-  if (one.intent === 'ask' && one.partial) CMDPEND = { kind: one.kind || 'time', amb: one.amb, partial: one.partial, q: one.q };
+  if (one.intent === 'ask' && one.partial) CMDPEND = { kind: one.kind || 'time', amb: one.amb, partial: one.partial, q: one.q, sent: rawS };
   return one;
 }
 /* <<< cmd-core */
@@ -4602,25 +4662,152 @@ function cmdDrawLog(){
   log.scrollTop = log.scrollHeight;
 }
 function cmdClose(){ var b = document.getElementById('cmdBox'); if (b && b.parentNode) b.parentNode.removeChild(b) }
+function cmdDrawLearn(){
+  var el = document.getElementById('cmdLearn');
+  if (!el) return;
+  var list = cmdLearnList();
+  if (!list.length) { el.innerHTML = ''; return }
+  el.innerHTML = '<div class="cmdrow" style="justify-content:space-between;margin-top:10px">' +
+    '<span class="muted" style="font-size:12px">جمل اتعلمتها (' + list.length + ')</span>' +
+    '<button class="btn sm" data-act="cmdforgetall">امسحهم</button></div>' +
+    list.slice(0, 15).map(function (x) {
+      return '<div class="l"><span>' + esc(x.raw) + '</span><button class="x" data-act="cmdforget" data-arg="' + esc(x.k) + '" aria-label="امسح الجملة">×</button></div>';
+    }).join('');
+}
+function cmdWebSpeech(){ try { var R = window.SpeechRecognition || window.webkitSpeechRecognition; return R ? new R() : null } catch (e) { return null } }
+function cmdVoiceReady(){ return !!(window.YawmiVoice && window.YawmiVoice.start) || !!cmdWebSpeech() }
 function cmdOpen(){
   cmdClose();
   var chips = ['افتح المهمات', 'بكره ٥ العصر دكتور', 'صرفت خمسين جنيه أكل', 'خلصت مهمة ماث', 'امسح مهمة سلم الواجب', 'ضيف مهمة مذاكرة بكرة ٨ بالليل وامسح مهمة قديمة'];
+  var mic = cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : '';
   var box = document.createElement('div');
   box.id = 'cmdBox'; box.className = 'edb'; box.setAttribute('data-act', 'cmdclose');
   box.innerHTML = '<div class="sh" role="dialog" aria-label="أوامر يومي" data-act="cmdstop">' +
     '<h3>أوامر يومي</h3>' +
-    '<div class="muted" style="font-size:12px;margin-bottom:8px">اكتب وأنا أنفذ. مثال: «بكره ٥ العصر دكتور»، «ضيف مهمه سلم الواجب الجمعه ٥ العصر»، «صرفت خمسين جنيه أكل»، «خلصت مهمة ماث»، ولو عايز حاجتين ورا بعض: «ضيف مهمة مذاكرة بكرة ٨ وامسح مهمة قديمة».</div>' +
+    '<div class="muted" style="font-size:12px;margin-bottom:8px">اكتب أو اتكلم وأنا أنفذ. مثال: «بكره ٥ العصر دكتور»، «ضيف مهمه سلم الواجب الجمعه ٥ العصر»، «صرفت خمسين جنيه أكل»، «خلصت مهمة ماث»، «امسح مهمة سلم الواجب»، وأوامر ورا بعض: «ضيف مهمة مذاكرة بكرة ٨ وامسح مهمة قديمة».</div>' +
     '<div id="cmdLog" class="cmdlog"></div>' +
-    '<div class="cmdrow"><input id="cmdIn" type="text" placeholder="اكتب أمرك" data-enter="cmdsend" autocomplete="off"><button class="btn primary" data-act="cmdsend">نفّذ</button></div>' +
+    '<div class="cmdrow"><input id="cmdIn" type="text" placeholder="اكتب أمرك" data-enter="cmdsend" autocomplete="off">' +
+    '<button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + '</div>' +
     '<div class="cmdchips">' + chips.map(function (c) { return '<button class="chip" data-act="cmdchip" data-arg="' + esc(c) + '">' + esc(c) + '</button>' }).join('') + '</div>' +
+    '<div id="cmdLearn" class="cmdlearn"></div>' +
     '<div class="row" style="margin-top:10px"><button class="btn" data-act="cmdclose" style="flex:1">اقفل</button></div>' +
     '</div>';
   document.body.appendChild(box);
   cmdDrawLog();
+  cmdDrawLearn();
   setTimeout(function () {
     var i = document.getElementById('cmdIn');
     if (i) { i.focus(); try { i.selectionStart = i.selectionEnd = i.value.length } catch (e) {} }
   }, 80);
+}
+function cmdVoice(){
+  var btn = document.getElementById('cmdMic');
+  function reset(){ if (btn) btn.textContent = '🎤' }
+  if (!cmdVoiceReady()) { toast('الصوت مش متاح هنا. اكتب الأمر دلوقتي.'); return }
+  if (!(window.YawmiVoice && window.YawmiVoice.start)) {
+    var r = cmdWebSpeech();
+    if (!r) { toast('الصوت مش متاح هنا. اكتب الأمر دلوقتي.'); return }
+    if (btn) btn.textContent = '…';
+    r.lang = 'ar-EG';
+    r.maxAlternatives = 3;
+    r.interimResults = false;
+    r.onresult = function (ev) {
+      reset();
+      var t = (ev.results && ev.results[0] && ev.results[0][0]) ? ev.results[0][0].transcript : '';
+      t = String(t || '').trim();
+      if (!t) { toast('مسمعتش حاجة، جرّب تاني.'); return }
+      var inp0 = document.getElementById('cmdIn'); if (inp0) inp0.value = t;
+      cmdSend(t);
+    };
+    r.onerror = function () { reset(); toast('مفيش تعرّف صوت شغال دلوقتي. اكتبها وأنا أنفذ.') };
+    r.onend = function () { reset() };
+    try { r.start(); return } catch (e) { reset() }
+    toast('الصوت مش متاح دلوقتي.');
+    return;
+  }
+  if (btn) btn.textContent = '…';
+  try {
+    window.YawmiVoice.start().then(function (txt) {
+      reset();
+      txt = String(txt || '').trim();
+      if (!txt) { toast('مسمعتش حاجة، جرّب تاني.'); return }
+      var i = document.getElementById('cmdIn');
+      if (i) i.value = txt;
+      cmdSend(txt);
+    }).catch(function () {
+      reset();
+      var i = document.getElementById('cmdIn'); if (i) i.focus();
+      toast('مفيش تعرّف صوت شغال على الجهاز ده. اكتبها وأنا أنفذ.');
+    });
+  } catch (e) { reset(); toast('الصوت مش متاح دلوقتي.') }
+}
+function cmdFinish(res){
+  CMDLASTUNDO = res.undo || null;
+  var say = res.say || '';
+  if (CMDSLEARN) { say += '\n(حفظت الجملة دي — المرة الجاية هنفذها على طول.)'; CMDSLEARN = null }
+  CMDLOG.push({ w: 'a', t: say });
+  cmdSaveLog();
+  if (res.close) { cmdClose(); toast(say); return }
+  cmdDrawLog();
+  cmdDrawLearn();
+  try { hap(12) } catch (e) {}
+}
+
+/* ---------- مخ اختياري (متقفل لحد ما يتفعّل) ----------
+   لو القواعد مش فاهمة، ممكن يبعت الجملة للوركر بتاعه ويرجع أمر جاهز.
+   متقفل افتراضيًا: لازم localStorage 'yawmi.ai' = '1' والرابط يكون موجود. */
+function cmdAiReady(){
+  try { return localStorage.getItem('yawmi.ai') === '1' && !!cmdAiUrl() } catch (e) { return false }
+}
+function cmdAiUrl(){
+  try {
+    var u = localStorage.getItem('yawmi.ai.url');
+    if (u) return u;
+    var w = (window.YAWMI && window.YAWMI.worker) || '';
+    return w ? w.replace(/\/+$/, '') + '/ai' : '';
+  } catch (e) { return '' }
+}
+function cmdSanDay(d){
+  var t = todayKey();
+  if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    var diff = (new Date(d + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000;
+    if (diff >= -1 && diff <= 120) return d;
+  }
+  return t;
+}
+function cmdSanTime(x){
+  if (typeof x !== 'string' || !/^\d{1,2}:\d{2}$/.test(x)) return null;
+  var p = x.split(':'), h = +p[0], mi = +p[1];
+  if (h > 23 || mi > 59) return null;
+  return { h: h, mi: mi };
+}
+/* أي أمر راجع من برّه بيتفلتر هنا قبل ما يلمس بيانات يومي */
+function cmdSan(j){
+  if (!j || typeof j !== 'object') return null;
+  var it = String(j.intent || '');
+  if (it === 'open') { var sec = String(j.sec || ''); return CMD_SECNAME[sec] ? { intent: 'open', sec: sec } : null }
+  if (it === 'spend') {
+    var a = +j.amount;
+    if (!(a > 0 && a < 1000000)) return null;
+    var note = String(j.note || '').slice(0, 80);
+    return { intent: 'spend', k: cmdSanDay(j.day), dayLabel: null, amount: a, note: note, cat: cmdCat(note) };
+  }
+  if (it === 'task' || it === 'event') {
+    var t = String(j.title || '').trim().slice(0, 80);
+    if (!t) return null;
+    var k = cmdSanDay(j.day), tm = cmdSanTime(j.time);
+    if (it === 'event') { if (!tm) return null; return { intent: 'event', k: k, dayLabel: null, title: t, time: tm } }
+    return { intent: 'task', k: k, dayLabel: null, title: t, time: tm, remind: !!tm };
+  }
+  return null;
+}
+function cmdAiAsk(raw){
+  var url = cmdAiUrl();
+  if (!url) return Promise.resolve(null);
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: raw, v: 1 }) })
+    .then(function (r) { return r.ok ? r.json() : null })
+    .then(function (j) { return cmdSan(j) })
+    .catch(function () { return null });
 }
 function cmdSend(txt){
   var raw = String(txt == null ? (val('cmdIn') || '') : txt).trim();
@@ -4629,13 +4816,20 @@ function cmdSend(txt){
   CMDLOG.push({ w: 'u', t: raw });
   var p, res;
   try { p = cmdParse(raw) } catch (e) { p = { intent: 'ask', q: 'مقدرتش أقرا الأمر ده، جرّب صيغة تانية.' } }
+  if (p && p.intent === 'ask' && !p.partial && cmdAiReady()) {
+    cmdDrawLog();
+    cmdAiAsk(raw).then(function (plan) {
+      var out;
+      if (plan) {
+        try { out = cmdDo(plan) } catch (e) { out = { say: 'المخ رجّع أمر مش مفهوم.' } }
+        out.say = String(out.say || '') + '\n(فهمتها بالمخ، مش بالقواعد.)';
+      } else { out = { say: p.q } }
+      cmdFinish(out);
+    });
+    return;
+  }
   try { res = cmdDo(p) } catch (e) { res = { say: 'مقدرتش أنفذ: ' + ((e && e.message) || e) } }
-  CMDLASTUNDO = res.undo || null;
-  CMDLOG.push({ w: 'a', t: res.say });
-  cmdSaveLog();
-  if (res.close) { cmdClose(); toast(res.say); return }
-  cmdDrawLog();
-  try { hap(12) } catch (e) {}
+  cmdFinish(res);
 }
 
 /* ---------- boot ---------- */
