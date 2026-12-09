@@ -131,6 +131,58 @@ async function freshItems(env){
     return o.items;
   }catch(e){ return null }
 }
+/* ---- /ai: the free fallback when the on-device rules give up ----
+   One sentence in, one structured command out. The key lives here as a secret and never
+   reaches the app; only the owner's Firebase ID token (or a temporary test header) may call it. */
+const AI_SCHEMA={type:'object',properties:{intent:{type:'string',enum:['task','event','spend','open','none']},title:{type:'string'},day:{type:'string'},time:{type:'string'},amount:{type:'number'},note:{type:'string'},sec:{type:'string',enum:['tasks','notes','spend','fun','cal','study','habits','pray','week','moments','goals']}},required:['intent','title','day','time','amount','note']};
+async function askAI(env,q){
+  const n=now(), dt=dkey(n);
+  const wd=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][new Date(Date.UTC(n.Y,n.M-1,n.D)).getUTCDay()];
+  const prompt=[
+    'أنت محوّل أوامر لتطبيق «يومي». اليوم '+dt+' ('+wd+') والتوقيت Africa/Cairo، والساعة دلوقتي '+pad2(Math.floor(n.min/60))+':'+pad2(n.min%60)+'.',
+    'حوّل جملة المستخدم لأمر واحد بس:',
+    '- intent: task لمهمة، event لموعد له وقت في التقويم، spend لمصروف بمبلغ، open لفتح قسم، none لو مش أمر واضح.',
+    '- title: عنوان قصير بالعامية المصرية زي ما قاله، من غير كلمات زي «ضيف مهمة» أو «فكرني».',
+    '- day: تاريخ YYYY-MM-DD. «بكرة» غدًا، «بعد بكرة» بعد غد، «امبارح» أمس، «الجمعة» أقرب جمعة جاية، «الأسبوع الجاي» بعد ٧ أيام، «آخر الشهر» آخر يوم في الشهر. لو مفيش يوم مذكور خليها تاريخ اليوم.',
+    '- time: HH:MM بنظام 24 ساعة. «٥ العصر»=17:00، «٨ بالليل»=20:00، «الضهر»=12:00، «نص الليل»=00:00، «بعد ساعة» يعني وقت دلوقتي + ساعة، «بعد ساعتين» زيها بالظبط زائد ساعتين. لو مفيش وقت مذكور، أو الجملة مصروف، خليها "".',
+    '- amount: المبلغ بالجنيه لو spend، وإلا 0. note: وصف المصروف لو spend.',
+    '- sec: القسم لو open (tasks, notes, spend, fun, cal, study, habits, pray, week, moments, goals)، وإلا "".',
+    'ممنوع تخترع يوم أو مبلغ مش مذكور. لو الجملة مش أمر واضح خلي intent=none.',
+    'جملة المستخدم: «'+q+'»'
+  ].join('\n');
+  const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256}};
+  const models=['gemini-3.5-flash-lite','gemini-flash-lite-latest'];
+  let last='no_model', why='';
+  for(const model of models){
+    let r=null;
+    try{
+      r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':env.GEMINI_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+    }catch(e){ last='ex'; continue }
+    if(r.status===404){ last='no_model'; continue }
+    if(r.status===429) return {intent:'none',err:'rate',model:model};
+    if(!r.ok){
+      last='http_'+r.status;
+      try{ const t=await r.text(); const m=JSON.parse(t); why=String((m&&m.error&&m.error.message)||'').slice(0,180) }catch(e){}
+      continue;
+    }
+    let j=null; try{ j=await r.json() }catch(e){ j=null }
+    const t=(j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0])?j.candidates[0].content.parts[0].text:'';
+    let o=null; try{ o=JSON.parse(t) }catch(e){ o=null }
+    if(o&&typeof o==='object'){
+      if(typeof o.sec!=='string') o.sec='';
+      if(typeof o.amount!=='number') o.amount=0;
+      if(typeof o.title!=='string') o.title='';
+      if(typeof o.day!=='string') o.day='';
+      if(typeof o.time!=='string') o.time='';
+      if(typeof o.note!=='string') o.note='';
+      o.model=model;
+      return o;
+    }
+    last='bad_json';
+  }
+  return {intent:'none',err:last,why:why};
+}
+
 export default {
   async scheduled(_e,env,ctx){
     const n=now();
@@ -191,6 +243,25 @@ export default {
       }
       if(!okA) return new Response('unauthorized',{status:401,headers:cors});
       return new Response((await env.KV.get('last'))||'{"title":"يومي","body":"تذكير"}',{headers:{...cors,'content-type':'application/json'}});
+    }
+    if(u.pathname==='/ai'&&req.method==='POST'){
+      const h=req.headers.get('Authorization')||'';
+      let v=null;
+      if(h.indexOf('Bearer ')===0) v=await verifyToken(h.slice(7).trim(),env);
+      const tk=env.AI_TEST||'';
+      const isTest=!!tk&&(req.headers.get('X-AI-Test')||'')===tk;
+      if(!(v&&v.ok)&&!isTest){ await note(env,{t:Date.now(),status:401,reason:'ai_unauth'}); return new Response('unauthorized',{status:401,headers:cors}); }
+      let b=null; try{ b=await req.json() }catch(e){ b=null }
+      const q=(b&&typeof b.q==='string')?b.q.trim().slice(0,300):'';
+      if(!q) return new Response('bad',{status:400,headers:cors});
+      if(!env.GEMINI_KEY) return new Response('nokey',{status:503,headers:cors});
+      const dk=dkey(now());
+      const cap=+(env.AI_DAILY||300);
+      let used=0; try{ used=+(await env.KV.get('ai:'+dk))||0 }catch(e){}
+      if(used>=cap) return new Response('cap',{status:429,headers:cors});
+      try{ await env.KV.put('ai:'+dk,String(used+1),{expirationTtl:172800}); }catch(e){}
+      const out=await askAI(env,q);
+      return new Response(JSON.stringify(out||{intent:'none'}),{headers:{...cors,'content-type':'application/json'}});
     }
     return new Response('yawmi',{headers:cors});
   }

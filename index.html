@@ -715,7 +715,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.20'};
+var APP_VER={name:'0.1.21'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -4753,11 +4753,12 @@ function cmdFinish(res){
   try { hap(12) } catch (e) {}
 }
 
-/* ---------- مخ اختياري (متقفل لحد ما يتفعّل) ----------
-   لو القواعد مش فاهمة، ممكن يبعت الجملة للوركر بتاعه ويرجع أمر جاهز.
-   متقفل افتراضيًا: لازم localStorage 'yawmi.ai' = '1' والرابط يكون موجود. */
+/* ---------- المخ الاختياري (شغّال، وممكن يتقفل) ----------
+   لو القواعد مش فاهمة، يبعت الجملة للوركر بتاعه ويرجع أمر جاهز.
+   المفتاح ساكن في الوركر ومش بيوصل للتطبيق أبدًا؛ التطبيق يبعت توكن Firebase بس.
+   شغّال افتراضيًا؛ لو عايز تقفله: localStorage 'yawmi.ai' = '0'. */
 function cmdAiReady(){
-  try { return localStorage.getItem('yawmi.ai') === '1' && !!cmdAiUrl() } catch (e) { return false }
+  try { return localStorage.getItem('yawmi.ai') !== '0' && !!cmdAiUrl() } catch (e) { return false }
 }
 function cmdAiUrl(){
   try {
@@ -4801,11 +4802,25 @@ function cmdSan(j){
   }
   return null;
 }
+function cmdAiToken(){
+  return new Promise(function (res) {
+    try {
+      var f = window.firebase;
+      if (!f || !f.auth) return res('');
+      var cu = f.auth().currentUser;
+      if (!cu) return res('');
+      cu.getIdToken().then(function (t) { res(t || '') }).catch(function () { res('') });
+    } catch (e) { res('') }
+  });
+}
 function cmdAiAsk(raw){
   var url = cmdAiUrl();
   if (!url) return Promise.resolve(null);
-  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: raw, v: 1 }) })
-    .then(function (r) { return r.ok ? r.json() : null })
+  return cmdAiToken().then(function (tk) {
+    var hd = { 'Content-Type': 'application/json' };
+    if (tk) hd.Authorization = 'Bearer ' + tk;
+    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 1 }) });
+  }).then(function (r) { return r.ok ? r.json() : null })
     .then(function (j) { return cmdSan(j) })
     .catch(function () { return null });
 }
@@ -4831,7 +4846,6 @@ function cmdSend(txt){
   try { res = cmdDo(p) } catch (e) { res = { say: 'مقدرتش أنفذ: ' + ((e && e.message) || e) } }
   cmdFinish(res);
 }
-
 /* ---------- boot ---------- */
 (function(){
   var n=new Date();
