@@ -148,7 +148,7 @@ const AI_SCHEMA={type:'object',properties:{
   actions:{type:'array',items:AI_ACT},
   answer:{type:'string'},clarify:{type:'string'}},
   required:['intent','actions','answer','clarify']};
-async function askAI(env,q){
+async function askAI(env,q,ctx,lastAct){
   const n=now(), dt=dkey(n);
   const wd=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][new Date(Date.UTC(n.Y,n.M-1,n.D)).getUTCDay()];
   const prompt=[
@@ -172,18 +172,26 @@ async function askAI(env,q){
     'ممنوع تخترع يوم أو مبلغ أو اسم مش مذكور. لو مش متأكد من حاجة ضرورية استخدم clarify بدل التخمين.',
     'لكن لو المستخدم قال اسم واضح («دكتور»، «الاجتماع»، «سلم الواجب») أو ساعة، نفّذ الإلغاء أو التعديل أو الإنجاز على طول من غير سؤال — التطبيق بيلاقي الحاجة بنفسه وبيتأكد بعدها. متسألش إلا لو مفيش أي اسم ولا وقت ولا نوع.',
     'أمثلة: «فكرني أذاكر فيزيا بكره» → act, [{op:add,kind:task,title:مذاكرة فيزيا,day:غدًا}]. «الغاء المواعيد النهاردم» → act, [{op:cancel,kind:event,scope:day,day:اليوم}]. «بكره عندي إيه؟» → act, [{op:list,day:غدًا}].',
+    (ctx&&ctx.length?('سياق آخر الأدوار (من الأقدم للأحدث):\n'+ctx.slice(-6).map(function(t){return 'المستخدم: '+(t&&t.u?t.u:'')+'\nأنتي: '+(t&&t.a?t.a:'')}).join('\n')):''),
+    (lastAct&&lastAct.id?('آخر أمر اتنفذ: '+String(lastAct.op||'')+' '+String(lastAct.kind||'')+' «'+String(lastAct.name||'')+'» يوم '+String(lastAct.k||'')+(lastAct.time?(' الساعة '+String(lastAct.time.h)+':'+(lastAct.time.mi<10?'0':'')+String(lastAct.time.mi)):'')+'.'):''),
+    'لو المستخدم بيصحّح حاجة قالها قبل كده («لا ١٠ بليل»، «خليها بكره»، «خليها ١١ الصبح»، «امسحها») لازم تستخدم edit أو delete على نفس الحاجة اللي في السياق — ممنوع add جديد. لو قال «مش دي» اسأله سؤال واحد قصير.',
     'جملة المستخدم: «'+q+'»'
   ].join('\n');
-  const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256}};
-  const models=['gemini-3.5-flash-lite','gemini-flash-lite-latest'];
-  let last='no_model', why='';
-  for(const model of models){
+  const models=[
+    {n:'gemini-3.5-flash',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:1024,thinkingConfig:{thinkingBudget:0}},to:12000},
+    {n:'gemini-3.5-flash-lite',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256},to:12000},
+    {n:'gemini-flash-lite-latest',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256},to:12000}
+  ];
+  let last='no_model', why='', sawRate=false;
+  for(const M of models){
+    const model=M.n;
+    const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:M.gc};
     let r=null;
     try{
-      r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':env.GEMINI_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+      r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':env.GEMINI_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(M.to)});
     }catch(e){ last='ex'; continue }
     if(r.status===404){ last='no_model'; continue }
-    if(r.status===429) return {intent:'none',err:'rate',model:model};
+    if(r.status===429){ last='rate'; sawRate=true; continue }
     if(!r.ok){
       last='http_'+r.status;
       try{ const t=await r.text(); const m=JSON.parse(t); why=String((m&&m.error&&m.error.message)||'').slice(0,180) }catch(e){}
@@ -290,7 +298,9 @@ export default {
       let used=0; try{ used=+(await env.KV.get('ai:'+dk))||0 }catch(e){}
       if(used>=cap) return new Response('cap',{status:429,headers:cors});
       try{ await env.KV.put('ai:'+dk,String(used+1),{expirationTtl:172800}); }catch(e){}
-      const out=await askAI(env,q);
+      const ctxA=(b&&Array.isArray(b.ctx))?b.ctx.slice(-6).map(x=>({u:String((x&&x.u)||'').slice(0,160),a:String((x&&x.a)||'').slice(0,160)})):[];
+      const lastA=(b&&b.last&&typeof b.last==='object')?{id:'x',op:String(b.last.op||'').slice(0,12),kind:String(b.last.kind||'').slice(0,10),name:String(b.last.name||'').slice(0,40),k:String(b.last.k||'').slice(0,10),time:(b.last.time&&typeof b.last.time==='object')?{h:+b.last.time.h||0,mi:+b.last.time.mi||0}:null}:null;
+      const out=await askAI(env,q,ctxA,lastA);
       return new Response(JSON.stringify(out||{intent:'none'}),{headers:{...cors,'content-type':'application/json'}});
     }
     return new Response('yawmi',{headers:cors});
