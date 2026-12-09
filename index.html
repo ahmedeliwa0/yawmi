@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.25'};
+var APP_VER={name:'0.1.26'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -4827,6 +4827,20 @@ function cmdDoOne(p){
       undo: un2
     };
   }
+  if (p.intent === 'brief') {
+    var kb = p.k || todayKey(), rows2 = [], i5;
+    var evsB = (getDay(kb).evs || []).filter(function (x) { return !x.del }).sort(function (a, b) { return (a.s || 0) - (b.s || 0) });
+    var tksB = (getDay(kb).tasks || []).filter(function (x) { return !x.d });
+    for (i5 = 0; i5 < evsB.length; i5++) rows2.push('موعد ' + cmdClockWords(cmdTimeFromMs(evsB[i5].s)) + ' «' + (evsB[i5].t || '') + '»');
+    for (i5 = 0; i5 < tksB.length; i5++) rows2.push('مهمة «' + (tksB[i5].t || '') + '»' + (tksB[i5].r ? ' الساعة ' + cmdClockWords(cmdTimeFromR(tksB[i5].r)) : ''));
+    if (!rows2.length) return { say: 'مفيش حاجة ' + cmdDayPhrase(kb) + ' — يومك فاضي.' };
+    return { say: cmdDayPhrase(kb) + ' عندك ' + cmdDigits(rows2.length) + ': ' + rows2.join(' · ') + '.' };
+  }
+  if (p.intent === 'gear') {
+    CMDGEAR = true;
+    try { cmdOpen(); cmdDrawLearn() } catch (e) {}
+    return { say: 'فتحتلك الترس — فيه الساعات المحفوظة والجمل اللي اتعلمتها.', close: false };
+  }
   if (p.intent === 'spend') {
     var dd2 = editDay(p.k), n = new Date();
     if (!dd2.expenses) dd2.expenses = [];
@@ -5188,7 +5202,7 @@ function cmdSanTime(x){
   return { h: h, mi: mi };
 }
 /* أي أمر راجع من برّه بيتفلتر هنا قبل ما يلمس بيانات يومي */
-function cmdSan(j){
+function cmdSanOld(j){
   if (!j || typeof j !== 'object') return null;
   var it = String(j.intent || '');
   if (it === 'open') { var sec = String(j.sec || ''); return CMD_SECNAME[sec] ? { intent: 'open', sec: sec } : null }
@@ -5229,6 +5243,91 @@ function cmdSan(j){
   }
   return null;
 }
+/* ---------- المخ: فهم حر ----------
+   المخ بيرجّع قايمة أوامر مرتبة، وهنا بنحوّلها لأوامر يومي المحلية اللي بتتنفذ
+   وبتتأكد وبتتراجع زي ما هي. مفيش أمر بيلمس بياناته قبل الفلتر ده. */
+/* البحث اللي المخ بيطلبه: عنوان زي «موعد دكتور» أو «الدكتور» لازم يلاقي «دكتور» */
+function cmdFindLoose(kind, ti, k) {
+  var hit = cmdFind(kind, ti, k), s2, toks, i, out = [];
+  if (hit.length) return hit;
+  s2 = cmdStripRaw(ti);
+  if (s2 && s2 !== ti) { hit = cmdFind(kind, s2, k); if (hit.length) return hit }
+  toks = String(s2 || ti || '').split(' ').filter(Boolean);
+  for (i = 0; i < toks.length; i++) out = out.concat(cmdFind(kind, toks[i], k));
+  return out;
+}
+function cmdActPlan(a) {
+  if (!a || typeof a !== 'object') return null;
+  var op = String(a.op || ''), kind = /^(event|task|expense)$/.test(String(a.kind || '')) ? String(a.kind) : '';
+  var k = cmdSanDay(a.day), tm = cmdSanTime(a.time), ti = String(a.title || '').trim().slice(0, 80);
+  var amt = +a.amount || 0, note = String(a.note || '').trim().slice(0, 60);
+  var nk = a.newDay ? cmdSanDay(a.newDay) : null, nt = cmdSanTime(a.newTime);
+  if (op === 'add') {
+    if (!ti && amt > 0) op = 'spend';
+    else {
+      if (!ti) return null;
+      if (kind === 'expense') return { intent: 'spend', k: k, amount: amt > 0 ? amt : 0, note: ti };
+      if (kind === 'event') { if (!tm) return { intent: 'ask', q: 'الساعة كام في «' + ti + '»؟' }; return { intent: 'event', k: k, title: ti, time: tm, remind: true } }
+      return { intent: 'task', k: k, title: ti, time: tm, remind: !!tm };
+    }
+  }
+  if (op === 'spend') {
+    if (!(amt > 0 && amt < 1000000)) return null;
+    return { intent: 'spend', k: k, amount: amt, note: note || ti };
+  }
+  if (op === 'open') return CMD_SECNAME[String(a.sec || '')] ? { intent: 'open', sec: String(a.sec) } : null;
+  if (op === 'settings') return { intent: 'gear' };
+  if (op === 'list' || op === 'query') return { intent: 'brief', k: k, kind: kind || 'event' };
+  /* الباقي محتاج نلاقي الحاجة في بياناته */
+  var scopeDay = String(a.scope || '') === 'day', hit = [];
+  if (kind === 'expense') hit = cmdFindLoose('expense', ti || note, k);
+  else if (ti) {
+    hit = cmdFindLoose(kind || 'event', ti, k);
+    /* اليوم اللي قاله المخ مش مضمون — بندوّر في كل الأيام قبل ما نقول مش لاقي */
+    if (!hit.length) hit = cmdFindLoose(kind || 'event', ti).concat(cmdFindLoose('task', ti)).concat(cmdFindLoose('event', ti));
+  }
+  if (!hit.length && tm && kind !== 'expense') {
+    hit = cmdHourHit(kind || 'event', tm, k);
+    if (!hit.length) hit = cmdHourHit('event', tm, k);
+  }
+  if (scopeDay && !ti && !tm) {
+    var arr = kind === 'task' ? (getDay(k).tasks || []).filter(function (x) { return !x.d })
+      : (getDay(k).evs || []).filter(function (x) { return !x.del });
+    if (!arr.length) return { intent: 'ask', q: 'مفيش ' + (kind === 'task' ? 'مهام' : 'مواعيد') + ' ' + cmdDayPhrase(k) + ' — مفيش حاجة ألغيها.' };
+    return { intent: 'delall', kind: kind || 'event', k: k, ids: arr.map(function (x) { return x.id }) };
+  }
+  if (!hit.length) {
+    if (op === 'cancel' || op === 'delete') {
+      return { intent: 'ask', q: 'مفيش ' + (kind === 'task' ? 'مهمة' : kind === 'expense' ? 'مصروف' : 'موعد') + ' ' + cmdDayPhrase(k) + (ti ? ' اسمه «' + ti + '»' : '') + ' — مفيش حاجة ألغيها.' };
+    }
+    return { intent: 'ask', q: 'مش لاقي ' + (ti ? '«' + ti + '»' : 'الحاجة دي') + ' ' + cmdDayPhrase(k) + '.' };
+  }
+  var pick = cmdPick(hit);
+  if (op === 'complete') {
+    return pick.kind === 'task' ? { intent: 'done', k: pick.k, id: pick.it.id, name: pick.it.t } : { intent: 'ask', q: '«' + (pick.it.t || '') + '» مش مهمة، فمش هعلّمها خلصت.' };
+  }
+  if (op === 'edit') {
+    var mtime = nt || tm;
+    if (!mtime) return { intent: 'ask', q: 'أحطّه إمتى؟' };
+    return { intent: 'move', k: nk || k, id: pick.it.id, name: pick.it.t || '', kindOf: pick.kind, time: mtime };
+  }
+  return { intent: 'del', kind: pick.kind, k: pick.k, id: pick.it.id, name: pick.it.t || pick.it.n || '', others: hit.length - 1 };
+}
+function cmdSan(j) {
+  if (!j || typeof j !== 'object') return null;
+  var acts = j.actions instanceof Array ? j.actions : null, plans = [], i, pl;
+  if (acts) for (i = 0; i < acts.length && i < 6; i++) { pl = cmdActPlan(acts[i]); if (pl) plans.push(pl) }
+  if (plans.length) {
+    var ans = String(j.answer || '').trim().slice(0, 400);
+    return plans.length === 1 ? { plan: plans[0], answer: ans } : { plan: { intent: 'multi', plans: plans }, answer: ans };
+  }
+  var it = String(j.intent || '');
+  if (it === 'clarify') { var cq = String(j.clarify || '').trim().slice(0, 160); if (cq) return { ask: cq } }
+  if (it === 'answer') { var an = String(j.answer || '').trim().slice(0, 400); if (an) return { answer: an } }
+  var old = cmdSanOld(j);
+  return old ? { plan: old, answer: '' } : null;
+}
+
 function cmdAiToken(){
   return new Promise(function (res) {
     try {
@@ -5251,30 +5350,50 @@ function cmdAiAsk(raw){
     .then(function (j) { return cmdSan(j) })
     .catch(function () { return null });
 }
+/* المسار السريع: أوامر قصيرة معروفة بالحرف، عشان الدوسة المتكررة تفضل فورية */
+var CMD_FAST_RE = [
+  /^(افتح|افتحلي|وريني|وديني|روح)\s+\S+/,
+  /^(امسح|شيل|احذف|الغي|كنسل|الغاء)\s+(مهمه|موعد|ميعاد|مصروف)\s+\S+/,
+  /^(خلصت|علم|علّم)\s+(مهمه\s+)?\S+/
+];
+function cmdFast(raw) {
+  var s = cmdNorm(raw), t = s.split(' ');
+  if (!s || t.length > 6) return false;
+  for (var i = 0; i < CMD_FAST_RE.length; i++) if (CMD_FAST_RE[i].test(s)) return true;
+  return false;
+}
 function cmdSend(txt){
   var raw = String(txt == null ? (val('cmdIn') || '') : txt).trim();
   if (!raw) { var i = document.getElementById('cmdIn'); if (i) i.focus(); return }
   var inp = document.getElementById('cmdIn'); if (inp) inp.value = '';
   cmdLogAdd({ w: 'u', t: raw });
-  var p, res;
+  var hadPend = !!CMDPEND, p;
   try { p = cmdParse(raw) } catch (e) { p = { intent: 'ask', q: 'مقدرتش أقرا الأمر ده، جرّب صيغة تانية.' } }
-  if (p && p.intent === 'ask' && !p.partial && cmdAiReady()) {
-    cmdDrawLog();
-    cmdAiAsk(raw).then(function (plan) {
-      var out;
-      if (plan) {
-        if (plan.intent === 'ask' && plan.partial) CMDPEND = { kind: plan.kind || 'time', partial: plan.partial, q: plan.q };
-        try { out = cmdDo(plan) } catch (e) { out = { say: 'المخ رجّع أمر مش مفهوم.' } }
-        out.say = String(out.say || '') + '\n(فهمتها بالمخ، مش بالقواعد.)';
-      } else { out = { say: p.q } }
-      cmdFinish(out);
-    });
-    return;
+  function local(note) {
+    var res;
+    try { res = cmdDo(p || { intent: 'ask', q: 'مش فاهم.' }) } catch (e) { res = { say: 'مقدرتش أنفذ: ' + ((e && e.message) || e) } }
+    if (note) {
+      var s0 = String(res.say || '');
+      res.say = s0 + (p && p.intent === 'ask'
+        ? '\n(المخ مش متاح دلوقتي — دي أقرب حاجة فهمتها من الكلمات، اكتبها ببساطة أكتر لو مش هي.)'
+        : '\n(المخ مش متاح دلوقتي، فهمت الجزء الواضح بس.)');
+    }
+    cmdFinish(res);
   }
-  try { res = cmdDo(p) } catch (e) { res = { say: 'مقدرتش أنفذ: ' + ((e && e.message) || e) } }
-  cmdFinish(res);
-}
-/* ---------- boot ---------- */
+  /* إجابة على سؤال معلّق (زرار) أو أمر قصير معروف: القواعد فورًا */
+  if (hadPend || (cmdFast(raw) && p && p.intent !== 'ask')) { local(false); return }
+  if (!cmdAiReady()) { local(true); return }
+  cmdDrawLog();
+  cmdAiAsk(raw).then(function (out) {
+    if (!out) { local(true); return }
+    if (out.ask) { cmdFinish({ say: out.ask }); return }
+    if (!out.plan) { cmdFinish({ say: out.answer }); return }
+    var res;
+    try { res = cmdDo(out.plan) } catch (e) { res = { say: 'المخ رجّع أمر مش مفهوم.' } }
+    if (out.answer) res.say = String(res.say || '') + '\n' + out.answer;
+    cmdFinish(res);
+  });
+}/* ---------- boot ---------- */
 (function(){
   var n=new Date();
   document.getElementById('todayLabel').textContent=WD[wIdx(key(n))]+' '+n.getDate()+' '+MONTHS[n.getMonth()];

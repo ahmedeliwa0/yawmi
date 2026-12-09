@@ -134,21 +134,44 @@ async function freshItems(env){
 /* ---- /ai: the free fallback when the on-device rules give up ----
    One sentence in, one structured command out. The key lives here as a secret and never
    reaches the app; only the owner's Firebase ID token (or a temporary test header) may call it. */
-const AI_SCHEMA={type:'object',properties:{intent:{type:'string',enum:['task','event','spend','open','cancel','none']},kind:{type:'string',enum:['event','task','expense']},title:{type:'string'},day:{type:'string'},time:{type:'string'},amount:{type:'number'},note:{type:'string'},sec:{type:'string',enum:['tasks','notes','spend','fun','cal','study','habits','pray','week','moments','goals']}},required:['intent','title','day','time','amount','note']};
+const AI_ACT={type:'object',properties:{
+  op:{type:'string',enum:['add','edit','delete','cancel','complete','list','query','spend','open','settings']},
+  kind:{type:'string',enum:['event','task','expense']},
+  title:{type:'string'},day:{type:'string'},time:{type:'string'},
+  newDay:{type:'string'},newTime:{type:'string'},
+  amount:{type:'number'},note:{type:'string'},
+  sec:{type:'string',enum:['tasks','notes','spend','fun','cal','study','habits','pray','week','moments','goals']},
+  scope:{type:'string',enum:['one','day']}},
+  required:['op','kind','title','day','time','newDay','newTime','amount','note','sec','scope']};
+const AI_SCHEMA={type:'object',properties:{
+  intent:{type:'string',enum:['act','answer','clarify','none']},
+  actions:{type:'array',items:AI_ACT},
+  answer:{type:'string'},clarify:{type:'string'}},
+  required:['intent','actions','answer','clarify']};
 async function askAI(env,q){
   const n=now(), dt=dkey(n);
   const wd=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][new Date(Date.UTC(n.Y,n.M-1,n.D)).getUTCDay()];
   const prompt=[
-    'أنت محوّل أوامر لتطبيق «يومي». اليوم '+dt+' ('+wd+') والتوقيت Africa/Cairo، والساعة دلوقتي '+pad2(Math.floor(n.min/60))+':'+pad2(n.min%60)+'.',
-    'حوّل جملة المستخدم لأمر واحد بس:',
-    '- intent: task لمهمة، event لموعد له وقت في التقويم، spend لمصروف بمبلغ، open لفتح قسم، cancel لإلغاء/مسح موعد أو مهمة أو مصروف موجود، none لو مش أمر واضح.',
-    '- لو intent=cancel: حدد kind (event أو task أو expense)، وtitle اسم الحاجة لو مذكور، وtime وقتها لو مذكور، وday يومها. لو قال «مواعيد النهارده» كلها: kind=event وtitle فاضي. الكلمات اللي معناها إلغاء: الغي، الغاء، ألغي، امسح، شيل، كنسل، احذف — حتى لو مكتوبة غلط بحرف أو اتنين (زي «الغلي»).',
-    '- title: عنوان قصير بالعامية المصرية زي ما قاله، من غير كلمات زي «ضيف مهمة» أو «فكرني».',
-    '- day: تاريخ YYYY-MM-DD. «بكرة» غدًا، «بعد بكرة» بعد غد، «امبارح» أمس، «الجمعة» أقرب جمعة جاية، «الأسبوع الجاي» بعد ٧ أيام، «آخر الشهر» آخر يوم في الشهر. لو مفيش يوم مذكور خليها تاريخ اليوم.',
-    '- time: HH:MM بنظام 24 ساعة. «٥ العصر»=17:00، «٨ بالليل»=20:00، «الضهر»=12:00، «نص الليل»=00:00، «بعد ساعة» يعني وقت دلوقتي + ساعة، «بعد ساعتين» زيها بالظبط زائد ساعتين. لو مفيش وقت مذكور، أو الجملة مصروف، خليها "".',
-    '- amount: المبلغ بالجنيه لو spend، وإلا 0. note: وصف المصروف لو spend.',
-    '- sec: القسم لو open (tasks, notes, spend, fun, cal, study, habits, pray, week, moments, goals)، وإلا "".',
-    'ممنوع تخترع يوم أو مبلغ مش مذكور. لو الجملة مش أمر واضح خلي intent=none.',
+    'أنت عقل تطبيق «يومي» المصري. اليوم '+dt+' ('+wd+') والتوقيت Africa/Cairo، والساعة دلوقتي '+pad2(Math.floor(n.min/60))+':'+pad2(n.min%60)+'.',
+    'المستخدم بيكلمك بالعامية المصرية، وأحيانًا بأخطاء كتابة أو slang. افهم المعنى مش الحروف: «الغلي» = الغي، «النهاردم» = النهارده، «مش عايز» = إلغاء، «اتعمل» = خلص.',
+    'رجّع JSON واحد بالشكل: intent + actions + answer + clarify.',
+    '- intent=act لما يكون فيه شغل يتعمل (حتى لو جملة واحدة). actions: مصفوفة بالترتيب اللي المستخدم قاله (١-٤ أوامر).',
+    '- intent=answer لما يسأل سؤال عن بياناته أو عن حاجة عامة ومش مطلوب كتابة. حط الرد بالعامية في answer (سطرين كتير).',
+    '- intent=clarify لما الجملة ناقصة حاجة ضرورية (زي موعد من غير ساعة). حط سؤال واحد قصير بالعامية في clarify — سؤال واحد بس، من غير قايمة اختيارات.',
+    '- intent=none لو مش أمر ولا سؤال مفهوم.',
+    'كل action: op واحد من:',
+    '  add (مهمة أو موعد أو مصروف جديد) · edit (تغيير ميعاد) · delete (مسح حاجة واحدة) · cancel (إلغاء موعد أو كل مواعيد اليوم) · complete (خلّص مهمة) · list أو query (يعرض له يومه) · spend (مصروف بمبلغ) · open (يفتح قسم) · settings (الترس/الإعدادات).',
+    'kind: event للمواعيد والاجتماعات والامتحانات والدكاترة، task للمهام، expense للمصروف.',
+    'day: تاريخ YYYY-MM-DD. «بكره» غدًا، «بعد بكرة» بعده، «الجمعة» أقرب جمعة جاية، «الأسبوع الجاي» +٧ أيام، «آخر الشهر» آخر يوم في الشهر. لو مفيش يوم خليها تاريخ اليوم.',
+    'time: HH:MM بنظام ٢٤ ساعة. «٥ العصر»=17:00، «٨ بالليل»=20:00، «الضهر»=12:00، «نص الليل»=00:00. لو مفيش وقت مذكور سيبها "".',
+    'title: اسم الحاجة زي ما قاله من غير كلمات الأمر («فكرني»، «ضيف مهمة»، «الغي») ومن غير الوقت واليوم.',
+    'edit: day/time الحاليين لو مذكورين، وnewDay/newTime الجداد.',
+    'cancel: لو قال «كل مواعيد النهارده» أو «النهارده كله» خلي scope=day وtitle فاضي. لو موعد واحد بالاسم أو بالساعة خلي scope=one وحط title أو time.',
+    'list/query: حط day اللي بيسأل عنه (فاضي = النهارده).',
+    'spend: amount بالجنيه وnote وصف المصروف.',
+    'ممنوع تخترع يوم أو مبلغ أو اسم مش مذكور. لو مش متأكد من حاجة ضرورية استخدم clarify بدل التخمين.',
+    'لكن لو المستخدم قال اسم واضح («دكتور»، «الاجتماع»، «سلم الواجب») أو ساعة، نفّذ الإلغاء أو التعديل أو الإنجاز على طول من غير سؤال — التطبيق بيلاقي الحاجة بنفسه وبيتأكد بعدها. متسألش إلا لو مفيش أي اسم ولا وقت ولا نوع.',
+    'أمثلة: «فكرني أذاكر فيزيا بكره» → act, [{op:add,kind:task,title:مذاكرة فيزيا,day:غدًا}]. «الغاء المواعيد النهاردم» → act, [{op:cancel,kind:event,scope:day,day:اليوم}]. «بكره عندي إيه؟» → act, [{op:list,day:غدًا}].',
     'جملة المستخدم: «'+q+'»'
   ].join('\n');
   const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256}};
@@ -172,6 +195,11 @@ async function askAI(env,q){
     if(o&&typeof o==='object'){
       if(typeof o.sec!=='string') o.sec='';
       if(typeof o.kind!=='string') o.kind='';
+      if(!Array.isArray(o.actions)) o.actions=[];
+      o.actions=o.actions.slice(0,4).filter(x=>x&&typeof x==='object').map(x=>({op:String(x.op||''),kind:String(x.kind||''),title:String(x.title||''),day:String(x.day||''),time:String(x.time||''),newDay:String(x.newDay||''),newTime:String(x.newTime||''),amount:+(x.amount||0),note:String(x.note||''),sec:String(x.sec||''),scope:String(x.scope||'one')}));
+      if(typeof o.answer!=='string') o.answer='';
+      if(typeof o.clarify!=='string') o.clarify='';
+      if(typeof o.intent!=='string') o.intent='none';
       if(typeof o.amount!=='number') o.amount=0;
       if(typeof o.title!=='string') o.title='';
       if(typeof o.day!=='string') o.day='';
