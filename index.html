@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.26'};
+var APP_VER={name:'0.1.27'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -3787,7 +3787,7 @@ var A_={
   cmdclose:function(){cmdClose()},
   cmdstop:function(){},
   cmdsend:function(){cmdSend()},
-  cmdchip:function(a){cmdSend(a)},
+  cmdchip:function(a){ if(typeof CMDHITS!=='undefined'&&CMDHITS[a]){var _cp=CMDHITS[a];delete CMDHITS[a];cmdRunPlan(_cp)}else cmdSend(a) },
   cmdvoice:function(){cmdVoice()},
   cmdgear:function(){cmdGearToggle()},
   cmdhourdel:function(a){cmdHourDel(a);cmdDrawLearn();toast('مسحت الساعة دي')},
@@ -4300,7 +4300,7 @@ function cmdHourFix(tm, k, noRoll){
 }
 /* ---------- اللي بيتشال من العنوان ---------- */
 var CMD_NOUNS = 'مهمه|تاسك|موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله|مصروف|مصاريف|فلوس';
-var CMD_STOP = 'ضيف|ضيفلي|اضف|اضيف|زود|زودلي|حط|حطلي|سجل|سجللي|اعمل|خلي|عايز|عاوز|فكرني|ذكرني|نبهني|افتكرني|افتح|افتحلي|وديني|وريني|روح|خش|ادخل|اذهب|خدني|صرفت|دفعت|اشتريت|صرف|دفع|امسح|امسحي|شيل|احذف|الغي|كنسل|خلصت|خلص|خلصتها|علم|عملتها|تم|غير|عدل|اجل|مد|قدم|علي|على|في|الساعه|ساعه|ساعات|ساعتين|دقيقه|دقايق|جنيه|ج\\.م|ج|ريال|دولار|بعد|بكره|غدا|النهارده|اليوم|امبارح|الضهر|الظهر|العصر|المغرب|الصبح|صباحا|بالليل|الليل|مساء|بالعشا|العشا|الفجر|نص|وربع|ربع|الا|ونص|كمان|بس|دلوقتي|اخر|اول|اللي|ضفت|حاجه|ده|دي|الجاي|الجيه|الاسبوع|اسبوع|اسبوعين|الشهر|شهر|شهرين|يوم|يومين|ايام|سنه|السنه';
+var CMD_STOP = 'ضيف|ضيفلي|اضف|اضيف|زود|زودلي|حط|حطلي|سجل|سجللي|اعمل|خلي|عايز|عاوز|فكرني|ذكرني|نبهني|افتكرني|انه|إنه|ان|أن|إن|افتح|افتحلي|وديني|وريني|روح|خش|ادخل|اذهب|خدني|صرفت|دفعت|اشتريت|صرف|دفع|امسح|امسحي|شيل|احذف|الغي|كنسل|خلصت|خلص|خلصتها|علم|عملتها|تم|غير|عدل|اجل|مد|قدم|علي|على|في|الساعه|ساعه|ساعات|ساعتين|دقيقه|دقايق|جنيه|ج\\.م|ج|ريال|دولار|بعد|بكره|غدا|النهارده|اليوم|امبارح|الضهر|الظهر|العصر|المغرب|الصبح|صباحا|بالليل|الليل|مساء|بالعشا|العشا|الفجر|نص|وربع|ربع|الا|ونص|كمان|بس|دلوقتي|اخر|اول|اللي|ضفت|حاجه|ده|دي|الجاي|الجيه|الاسبوع|اسبوع|اسبوعين|الشهر|شهر|شهرين|يوم|يومين|ايام|سنه|السنه';
 var CMD_NUMKEYS = Object.keys(CMD_NUMW).join('|');
 function cmdLoose(w){ return w.replace(/ا/g, '[اأإآ]').replace(/ه/g, '[هة]').replace(/ي/g, '[يى]').replace(/و/g, '[وؤ]') }
 function cmdRe(words){ return new RegExp('(^|\\s)(?:ال)?[لبك]?(?:' + words.split('|').map(cmdLoose).join('|') + ')(?=\\s|$)', 'g') }
@@ -4795,7 +4795,10 @@ var CMDNAV = {
   goals: function () { setTab('goals') }
 };
 function cmdDoOne(p){
-  if (p.intent === 'ask') return { say: p.q };
+  if (p.intent === 'ask') {
+    if (p.kind === 'delall' && p.partial) CMDPEND = { kind: 'delall', partial: p.partial, q: p.q };
+    return { say: p.q };
+  }
   if (p.intent === 'open') {
     var go = CMDNAV[p.sec];
     if (!go) return { say: 'القسم ده مش موجود.' };
@@ -4805,7 +4808,7 @@ function cmdDoOne(p){
   if (p.intent === 'task') {
     var d = editDay(p.k), rec = { id: uid(), t: p.title, k: 'other', d: false, c: Date.now(), r: p.time ? p2(p.time.h) + ':' + p2(p.time.mi) : null };
     d.tasks.push(rec); commit(p.k);
-    CMDLAST = { kind: 'task', k: p.k, id: rec.id, name: rec.t };
+    CMDLAST = { op: 'add', kind: 'task', k: p.k, id: rec.id, name: rec.t, time: p.time || null };
     var whenT = cmdWhenTxt(p);
     var un1 = function () { var dd = editDay(p.k); dd.tasks = dd.tasks.filter(function (x) { return x.id !== rec.id }); commit(p.k); render() };
     un1.say = 'شلت مهمة «' + p.title + '» من ' + whenT + '.';
@@ -4818,7 +4821,7 @@ function cmdDoOne(p){
     var ms = new Date(p.k + 'T00:00:00').getTime() + (p.time.h * 60 + p.time.mi) * 60000;
     var id = uid();
     evSave(p.k, { id: id, t: p.title, s: ms, e: ms + 30 * 60000, cal: '', pid: '', loc: '', w: 'app' });
-    CMDLAST = { kind: 'event', k: p.k, id: id, name: p.title };
+    CMDLAST = { op: 'add', kind: 'event', k: p.k, id: id, name: p.title, time: p.time || null };
     var whenE = cmdWhenTxt(p);
     var un2 = function () { evDrop(p.k, id); render() };
     un2.say = 'شلت موعد «' + p.title + '» من ' + whenE + '.';
@@ -4846,7 +4849,7 @@ function cmdDoOne(p){
     if (!dd2.expenses) dd2.expenses = [];
     var er = { id: uid(), c: p.cat, a: r2(p.amount), n: p.cat === 'other' ? (p.note || '') : '', at: p2(n.getHours()) + ':' + p2(n.getMinutes()) };
     dd2.expenses.push(er); commit(p.k);
-    CMDLAST = { kind: 'expense', k: p.k, id: er.id, name: p.note || String(p.amount) };
+    CMDLAST = { op: 'add', kind: 'expense', k: p.k, id: er.id, name: p.note || String(p.amount), time: null };
     return {
       say: 'سجلت ' + num(p.amount) + ' جنيه' + (p.note ? ' على «' + p.note + '»' : '') + ' ' + (p.dayLabel || 'النهارده') + '.',
       undo: function () { var d3 = editDay(p.k); d3.expenses = d3.expenses.filter(function (x) { return x.id !== er.id }); commit(p.k); render() }
@@ -4895,7 +4898,10 @@ function cmdDoOne(p){
       else { var dE = editDay(ka); dE.expenses = (dE.expenses || []).filter(function (x) { return x.id !== itA.id }); commit(ka) }
     }
     CMDLAST = null;
-    if (!gone.length) return { say: 'مفيش حاجة ألغيها — يمكن اتلغت خلاص.' };
+    if (!gone.length) {
+      if (CMDBATCH && CMDBATCH.k === ka && CMDBATCH.undo) return { say: 'الحاجات دي كانت اتلغت خلاص — مفيش حاجة لسه موجودة. لو غلط، زرار التراجع اللي فوق بيرجّعهم.', undo: CMDBATCH.undo };
+      return { say: 'مفيش حاجة ألغيها — يمكن اتلغت خلاص.' };
+    }
     var nounA = kdA === 'event' ? 'مواعيد' : kdA === 'task' ? 'مهام' : 'مصاريف';
     var unA = function () {
       for (var z = 0; z < gone.length; z++) {
@@ -4907,6 +4913,7 @@ function cmdDoOne(p){
       render();
     };
     unA.say = 'رجعت ' + cmdDigits(gone.length) + ' ' + nounA + ' ' + cmdDayPhrase(ka) + '.';
+    CMDBATCH = { k: ka, undo: unA };
     return {
       say: 'لغيت ' + cmdDigits(gone.length) + ' ' + nounA + ' ' + cmdDayPhrase(ka) + ': ' + namesA.join(' · ') + '.',
       undo: unA
@@ -4927,6 +4934,7 @@ function cmdDoOne(p){
   }
   if (p.intent === 'move') {
     var km = p.k, idm = p.id;
+    if (CMDLAST && CMDLAST.id === idm) { CMDLAST.op = 'edit'; CMDLAST.k = km; CMDLAST.time = p.time || CMDLAST.time; }
     if (p.kindOf === 'task') {
       var found = null, srcK = null, k2;
       var ks = cmdDays();
@@ -4995,6 +5003,11 @@ function cmdDoOne(p){
   return { say: 'مش عارف أنفذ الأمر ده.' };
 }
 function cmdDo(p){
+  if (p && typeof p.title === 'string' && p.title) {
+    var _tt = cmdTitleFix(p.title);
+    if (!_tt) return { say: 'اسم إيه بالظبط؟' };
+    p.title = _tt;
+  }
   if (!p) return { say: 'مش فاهم.' };
   if (p.intent === 'ask') return { say: p.q };
   if (p.intent !== 'multi') return cmdDoOne(p);
@@ -5017,6 +5030,15 @@ function cmdDo(p){
 var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEAR = false;
 try { CMDLOG = JSON.parse(localStorage.getItem('yawmi.cmd') || '[]') || [] } catch (e) { CMDLOG = [] }
 if (!(CMDLOG instanceof Array)) CMDLOG = [];
+var CMDCTX = [];
+try { CMDCTX = JSON.parse(localStorage.getItem('yawmi.ctx') || '[]') || [] } catch (e) { CMDCTX = [] }
+if (!(CMDCTX instanceof Array)) CMDCTX = [];
+try { var _cl0 = JSON.parse(localStorage.getItem('yawmi.last') || 'null'); if (_cl0 && typeof _cl0 === 'object') CMDLAST = _cl0 } catch (e) {}
+function cmdCtxAdd(u, a){
+  CMDCTX.push({ u: String(u || '').slice(0, 160), a: String(a || '').slice(0, 160) });
+  if (CMDCTX.length > 6) CMDCTX = CMDCTX.slice(-6);
+  try { localStorage.setItem('yawmi.ctx', JSON.stringify(CMDCTX)) } catch (e) {}
+}
 function cmdSaveLog(){ try { localStorage.setItem('yawmi.cmd', JSON.stringify(CMDLOG.slice(-200))) } catch (e) {} }
 function cmdLogAdd(m){
   if (!m.id) { CMDSEQ++; m.id = 'm' + CMDSEQ + Date.now().toString(36) }
@@ -5033,11 +5055,27 @@ function cmdOptsFor(){
   if (p.kind === 'period') return ['الصبح', 'بالليل'];
   if (p.kind === 'amount') return ['٢٥', '٥٠', '١٠٠', '٢٠٠'];
   if (p.kind === 'time') return ['٦ الصبح', '١٢ الضهر', '٥ العصر', '٨ بالليل'];
-  if (p.kind === 'delall') return ['الغي الكل', 'سيبهم'];
+  if (p.kind === 'delall') return [{ t: 'الغي الكل', p: p.partial, label: 'الغي الكل' }, { t: 'سيبهم', p: { intent: 'ask', q: 'تمام، سِبتهم زي ما هم.' }, label: 'سيبهم' }];
+  if (p.kind === 'amb') return ['الصبح', 'بالليل'];
   if (p.kind === 'guess' && p.opts) return p.opts;
   return null;
 }
-function cmdChipBtn(t){ return '<button class="chip" data-act="cmdchip" data-arg="' + esc(t) + '">' + esc(t) + '</button>' }
+var CMDHITS = {}, CMDHITN = 0;
+function cmdChipAdd(p){ CMDHITN++; CMDHITS['h' + CMDHITN] = p; return 'h' + CMDHITN }
+function cmdChipBtn(c){
+  var label = (c && typeof c === 'object') ? String(c.t || '') : String(c == null ? '' : c);
+  var arg = (c && typeof c === 'object' && c.p) ? cmdChipAdd(c.p) : label;
+  return '<button class="chip" data-act="cmdchip" data-arg="' + esc(arg) + '">' + esc(label) + '</button>';
+}
+/* الدوسة على زرار بتنفذ الحاجة اللي اتخزنت معاه زي ما هي — مش بتعيد قراءة الكلام */
+function cmdRunPlan(p){
+  CMDPEND = null;
+  var label = (p && p.label) || 'تمام';
+  cmdLogAdd({ w: 'u', t: label });
+  var res;
+  try { res = cmdDo(p) } catch (e) { res = { say: 'مش قدرت أنفذ.' } }
+  cmdDone(label, res);
+}
 function cmdDrawLog(){
   var t = document.getElementById('cmdThread');
   if (!t) return;
@@ -5161,6 +5199,46 @@ function cmdVoice(){
     });
   } catch (e) { reset(); toast('الصوت مش متاح دلوقتي.') }
 }
+var CMDAMB = null;
+function cmdFix(raw){
+  var s = cmdNumConvert(cmdNorm(raw)), L = CMDLAST, m, rest, t, dk;
+  if (!s) return null;
+  if (CMDAMB) {
+    var amb = CMDAMB; CMDAMB = null;
+    if (/^(الصبح|صباحا|الصبحيه|بالليل|بليل|الليل|مساء|العصر|الضهر|الظهر|بعد الضهر|بعد الظهر)$/.test(s)) {
+      var per = cmdPeriod(s) || 'pm';
+      var hh = cmdApplyPeriod(amb.h, per);
+      if (L) return { intent: 'move', k: L.k, id: L.id, kindOf: L.kind, name: L.name, time: { h: hh, mi: amb.mi || 0 }, fix: 1 };
+    }
+  }
+  if (!L) return null;
+  if (/^(امسحها|امسحه|شيلها|شيله|الغيها|الغيه|احذفها|مسحها|كنسلها)$/.test(s)) {
+    return { intent: 'del', kind: L.kind, k: L.k, id: L.id, name: L.name, fix: 1 };
+  }
+  if (/^(مش دي|مش ده|لا مش دي|لا مش ده|مش هي|مش هو)$/.test(s)) {
+    return { intent: 'ask', q: 'طيب هي إيه؟ اكتب اسمها أو الساعة وأنا أظبطها.' };
+  }
+  m = /^(لا|لأ|لاء|مش|بلاش|خليها|خليها ل|خليها في|حولها|انقلها|غيرها)\s+(.*)$/.exec(s);
+  if (!m) return null;
+  rest = m[2];
+  if (/بعد بكره|بعد بكرة/.test(rest)) dk = addDays(todayKey(), 2);
+  else if (/بكره|بكرة/.test(rest)) dk = addDays(todayKey(), 1);
+  else if (/النهارده|النهاردة/.test(rest)) dk = todayKey();
+  t = cmdTime(rest);
+  if (t && t.h != null && t.amb) {
+    CMDAMB = { h: t.h, mi: t.mi };
+    CMDPEND = { kind: 'amb', q: 'الساعة كام؟' };
+    return { intent: 'ask', q: 'الساعة ' + cmdDigits(t.h) + ' الصبح ولا بالليل؟' };
+  }
+  var tt = (t && t.h != null) ? { h: t.h, mi: t.mi } : (L.time || null);
+  if (!dk && !(t && t.h != null)) return null;
+  if (L.kind === 'event' && !tt) return null;
+  return { intent: 'move', k: dk || L.k, id: L.id, kindOf: L.kind, name: L.name, time: tt, fix: 1 };
+}
+function cmdDone(raw, res){
+  try { cmdCtxAdd(raw, (res && res.say) || '') } catch (e) {}
+  cmdFinish(res);
+}
 function cmdFinish(res){
   var say = String(res.say || '');
   var m = { w: 'a', t: say };
@@ -5171,6 +5249,7 @@ function cmdFinish(res){
   if (res.undo) CMDUNDO[m.id] = res.undo;
   if (CMDSLEARN) { cmdLogAdd({ w: 'a', t: 'حفظت الجملة دي — المرة الجاية هنفذها على طول.', sys: 1 }); CMDSLEARN = null }
   if (CMDNOTE) { cmdLogAdd({ w: 'a', t: CMDNOTE.t, sys: 1, act: CMDNOTE.act }); CMDNOTE = null }
+  try { localStorage.setItem('yawmi.last', JSON.stringify(CMDLAST)) } catch (e) {}
   cmdDrawLog();
   if (CMDGEAR) cmdDrawLearn();
   if (res.close) { cmdClose(); toast(say || 'تمام'); return }
@@ -5256,11 +5335,18 @@ function cmdFindLoose(kind, ti, k) {
   for (i = 0; i < toks.length; i++) out = out.concat(cmdFind(kind, toks[i], k));
   return out;
 }
+function cmdTitleFix(t){
+  var s = String(t || '').replace(/\s+/g, ' ').trim(), i;
+  for (i = 0; i < 3; i++) s = s.replace(/^(انه|إنه|ان|أن|إن|في|على|علي|بقى|كمان)\s+/, '');
+  if (/^(ان|أن|إن|في|ده|دي|هو|هي|حاجه|حاجة|على|علي)$/.test(s)) return '';
+  return s;
+}
 function cmdActPlan(a) {
   if (!a || typeof a !== 'object') return null;
   var op = String(a.op || ''), kind = /^(event|task|expense)$/.test(String(a.kind || '')) ? String(a.kind) : '';
   var k = cmdSanDay(a.day), tm = cmdSanTime(a.time), ti = String(a.title || '').trim().slice(0, 80);
   var amt = +a.amount || 0, note = String(a.note || '').trim().slice(0, 60);
+  ti = cmdTitleFix(ti);
   var nk = a.newDay ? cmdSanDay(a.newDay) : null, nt = cmdSanTime(a.newTime);
   if (op === 'add') {
     if (!ti && amt > 0) op = 'spend';
@@ -5293,8 +5379,11 @@ function cmdActPlan(a) {
   if (scopeDay && !ti && !tm) {
     var arr = kind === 'task' ? (getDay(k).tasks || []).filter(function (x) { return !x.d })
       : (getDay(k).evs || []).filter(function (x) { return !x.del });
-    if (!arr.length) return { intent: 'ask', q: 'مفيش ' + (kind === 'task' ? 'مهام' : 'مواعيد') + ' ' + cmdDayPhrase(k) + ' — مفيش حاجة ألغيها.' };
-    return { intent: 'delall', kind: kind || 'event', k: k, ids: arr.map(function (x) { return x.id }) };
+    var nounS = kind === 'task' ? 'مهام' : 'مواعيد';
+    if (!arr.length) return { intent: 'ask', q: 'مفيش ' + nounS + ' ' + cmdDayPhrase(k) + ' — مفيش حاجة ألغيها.' };
+    return { intent: 'ask', kind: 'delall',
+      partial: { intent: 'delall', kind: kind || 'event', k: k, ids: arr.map(function (x) { return x.id }) },
+      q: 'عندك ' + cmdDigits(arr.length) + ' ' + nounS + ' ' + cmdDayPhrase(k) + ': ' + arr.slice(0, 8).map(function (x) { return cmdItemWords(kind || 'event', x, k) }).join(' · ') + '. ألغيهم كلهم؟' };
   }
   if (!hit.length) {
     if (op === 'cancel' || op === 'delete') {
@@ -5345,7 +5434,8 @@ function cmdAiAsk(raw){
   return cmdAiToken().then(function (tk) {
     var hd = { 'Content-Type': 'application/json' };
     if (tk) hd.Authorization = 'Bearer ' + tk;
-    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 1 }) });
+    var lastA = CMDLAST ? { op: CMDLAST.op || '', kind: CMDLAST.kind || '', name: CMDLAST.name || '', k: CMDLAST.k || '', time: CMDLAST.time || null } : null;
+    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 2, ctx: CMDCTX, last: lastA }) });
   }).then(function (r) { return r.ok ? r.json() : null })
     .then(function (j) { return cmdSan(j) })
     .catch(function () { return null });
@@ -5367,8 +5457,10 @@ function cmdSend(txt){
   if (!raw) { var i = document.getElementById('cmdIn'); if (i) i.focus(); return }
   var inp = document.getElementById('cmdIn'); if (inp) inp.value = '';
   cmdLogAdd({ w: 'u', t: raw });
-  var hadPend = !!CMDPEND, p;
+  var hadPend = !!CMDPEND, p, fixp = null;
   try { p = cmdParse(raw) } catch (e) { p = { intent: 'ask', q: 'مقدرتش أقرا الأمر ده، جرّب صيغة تانية.' } }
+  try { fixp = cmdFix(raw) } catch (e) { fixp = null }
+  if (fixp) { CMDPEND = null; p = fixp }
   function local(note) {
     var res;
     try { res = cmdDo(p || { intent: 'ask', q: 'مش فاهم.' }) } catch (e) { res = { say: 'مقدرتش أنفذ: ' + ((e && e.message) || e) } }
@@ -5378,20 +5470,20 @@ function cmdSend(txt){
         ? '\n(المخ مش متاح دلوقتي — دي أقرب حاجة فهمتها من الكلمات، اكتبها ببساطة أكتر لو مش هي.)'
         : '\n(المخ مش متاح دلوقتي، فهمت الجزء الواضح بس.)');
     }
-    cmdFinish(res);
+    cmdDone(raw, res);
   }
   /* إجابة على سؤال معلّق (زرار) أو أمر قصير معروف: القواعد فورًا */
-  if (hadPend || (cmdFast(raw) && p && p.intent !== 'ask')) { local(false); return }
+  if (hadPend || fixp || (cmdFast(raw) && p && p.intent !== 'ask')) { local(false); return }
   if (!cmdAiReady()) { local(true); return }
   cmdDrawLog();
   cmdAiAsk(raw).then(function (out) {
     if (!out) { local(true); return }
-    if (out.ask) { cmdFinish({ say: out.ask }); return }
-    if (!out.plan) { cmdFinish({ say: out.answer }); return }
+    if (out.ask) { cmdDone(raw, { say: out.ask }); return }
+    if (!out.plan) { cmdDone(raw, { say: out.answer }); return }
     var res;
     try { res = cmdDo(out.plan) } catch (e) { res = { say: 'المخ رجّع أمر مش مفهوم.' } }
     if (out.answer) res.say = String(res.say || '') + '\n' + out.answer;
-    cmdFinish(res);
+    cmdDone(raw, res);
   });
 }/* ---------- boot ---------- */
 (function(){
