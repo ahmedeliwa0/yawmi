@@ -168,6 +168,43 @@ function dataLines(d){
   }
   return out.join('\n');
 }
+/* كل رد من أي موديل بيعدي من هنا: نفس الشكل ونفس الحدود، عشان الفلتر اللي بعد كده يبقى واحد */
+function normOut(o, model){
+  if(!o||typeof o!=='object'||Array.isArray(o)) return null;
+  if(typeof o.sec!=='string') o.sec='';
+  if(typeof o.kind!=='string') o.kind='';
+  if(!Array.isArray(o.actions)) o.actions=[];
+  o.actions=o.actions.slice(0,12).filter(x=>x&&typeof x==='object').map(x=>({op:String(x.op||''),kind:String(x.kind||''),title:String(x.title||''),day:String(x.day||''),time:String(x.time||''),newDay:String(x.newDay||''),newTime:String(x.newTime||''),amount:+(x.amount||0),note:String(x.note||''),sec:String(x.sec||''),scope:String(x.scope||'one')}));
+  if(typeof o.answer!=='string') o.answer='';
+  if(typeof o.clarify!=='string') o.clarify='';
+  if(typeof o.intent!=='string') o.intent='none';
+  if(typeof o.amount!=='number') o.amount=0;
+  if(typeof o.title!=='string') o.title='';
+  if(typeof o.day!=='string') o.day='';
+  if(typeof o.time!=='string') o.time='';
+  if(typeof o.note!=='string') o.note='';
+  o.model=String(model||'');
+  return o;
+}
+/* Groq: نفس البرومبت ونفس شكل JSON، أسرع من الفري تير بتاع جوجل. بيشتغل بس لو المفتاح موجود */
+const GROQ_MODELS=['llama-3.3-70b-versatile','llama-3.1-8b-instant'];
+async function groqAsk(env,prompt){
+  if(!env.GROQ_KEY) return null;
+  let last='no_key';
+  for(const model of GROQ_MODELS){
+    let r=null;
+    try{
+      r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+env.GROQ_KEY},body:JSON.stringify({model:model,temperature:0,max_tokens:1200,response_format:{type:'json_object'},messages:[{role:'system',content:'انت بترجع JSON بس، من غير أي كلام حواليه.'},{role:'user',content:prompt}]}),signal:AbortSignal.timeout(12000)});
+    }catch(e){ last='groq_ex'; continue }
+    if(!r.ok){ last='groq_'+r.status; continue }
+    let j=null; try{ j=await r.json() }catch(e){ j=null }
+    const t=(j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)?j.choices[0].message.content:'';
+    let o=null; try{ o=JSON.parse(t) }catch(e){ o=null }
+    if(o&&typeof o==='object') return normOut(o,'groq-'+model);
+    last='groq_json';
+  }
+  return {err:last};
+}
 async function askAI(env,q,ctx,lastAct,data,ask,pend){
   const n=now(), dt=dkey(n);
   const wd=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][new Date(Date.UTC(n.Y,n.M-1,n.D)).getUTCDay()];
@@ -213,6 +250,11 @@ async function askAI(env,q,ctx,lastAct,data,ask,pend){
     {n:'gemini-flash-lite-latest',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:1024},to:12000}
   ];
   let last='no_model', why='', sawRate=false;
+  if(env.GROQ_KEY){
+    const g=await groqAsk(env,prompt);
+    if(g&&!g.err) return g;
+    last=(g&&g.err)?String(g.err):last;
+  }
   for(const M of models){
     const model=M.n;
     const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:M.gc};
@@ -227,25 +269,11 @@ async function askAI(env,q,ctx,lastAct,data,ask,pend){
       try{ const t=await r.text(); const m=JSON.parse(t); why=String((m&&m.error&&m.error.message)||'').slice(0,180) }catch(e){}
       continue;
     }
-    let j=null; try{ j=await r.json() }catch(e){ j=null }
-    const t=(j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0])?j.candidates[0].content.parts[0].text:'';
-    let o=null; try{ o=JSON.parse(t) }catch(e){ o=null }
-    if(o&&typeof o==='object'){
-      if(typeof o.sec!=='string') o.sec='';
-      if(typeof o.kind!=='string') o.kind='';
-      if(!Array.isArray(o.actions)) o.actions=[];
-      o.actions=o.actions.slice(0,12).filter(x=>x&&typeof x==='object').map(x=>({op:String(x.op||''),kind:String(x.kind||''),title:String(x.title||''),day:String(x.day||''),time:String(x.time||''),newDay:String(x.newDay||''),newTime:String(x.newTime||''),amount:+(x.amount||0),note:String(x.note||''),sec:String(x.sec||''),scope:String(x.scope||'one')}));
-      if(typeof o.answer!=='string') o.answer='';
-      if(typeof o.clarify!=='string') o.clarify='';
-      if(typeof o.intent!=='string') o.intent='none';
-      if(typeof o.amount!=='number') o.amount=0;
-      if(typeof o.title!=='string') o.title='';
-      if(typeof o.day!=='string') o.day='';
-      if(typeof o.time!=='string') o.time='';
-      if(typeof o.note!=='string') o.note='';
-      o.model=model;
-      return o;
-    }
+    let jj=null; try{ jj=await r.json() }catch(e){ jj=null }
+    const t=(jj&&jj.candidates&&jj.candidates[0]&&jj.candidates[0].content&&jj.candidates[0].content.parts&&jj.candidates[0].content.parts[0])?jj.candidates[0].content.parts[0].text:'';
+    let j=null; try{ j=JSON.parse(t) }catch(e){ j=null }
+    const o=normOut(j,model);
+    if(o) return o;
     last='bad_json';
   }
   return {intent:'none',err:last,why:why};

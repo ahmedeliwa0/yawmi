@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.33'};
+var APP_VER={name:'0.1.34'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -4840,11 +4840,16 @@ function cmdVoice(){
   } catch (e) { reset(); toast('الصوت مش متاح دلوقتي.') }
 }
 var CMDAMB = null;
+/* سطر مؤقت بيقول إنه بيفكر، عشان الشريط ما يبقاش ساكت والمستخدم يفتكره واقف */
+function cmdWaitClear() {
+  for (var i = CMDLOG.length - 1; i >= 0; i--) if (CMDLOG[i] && CMDLOG[i].wait) CMDLOG.splice(i, 1);
+}
 function cmdDone(raw, res){
   try { cmdCtxAdd(raw, (res && res.say) || '') } catch (e) {}
   cmdFinish(res);
 }
 function cmdFinish(res){
+  cmdWaitClear();
   var say = String(res.say || '');
   var m = { w: 'a', t: say };
   if (res.list && res.list.length > 1) { m.list = res.list.slice(); m.head = res.head || ''; m.t = '' }
@@ -5146,13 +5151,14 @@ function cmdSend(txt) {
   var pend0 = CMDPEND, pendAsk = !!(pend0 && (pend0.kind === 'batch' || pend0.kind === 'delall')), yn = pendAsk ? cmdYesNo(raw) : '';
   /* خطة معروضة + «تمام»/«سيبها»: تنفيذ محلي بحت، من غير نداء للمخ */
   if (yn) {
-    CMDPEND = null; CMDASK = null;
+    CMDPEND = null; CMDASK = null; cmdWaitClear();
     if (yn === 'no') { cmdDone(raw, { say: 'تمام، مفيش حاجة اتكتبت.' }); return }
     var r0;
     try { r0 = cmdDo(pend0.partial) } catch (e) { r0 = { say: 'مقدرتش أنفذ: ' + ((e && e.message) || e) } }
     cmdDone(raw, r0); return;
   }
   if (pendAsk && pend0.q) CMDASK = pend0.q;
+  CMDLOG.push({ w: 'a', t: 'بفكر…', sys: 1, wait: 1 });
   cmdDrawLog();
   cmdAiAsk(raw).then(function (out) {
     CMDPEND = null;
