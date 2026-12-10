@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">يومي</string>
+    <string name="title_activity_main">يومي</string>
+    <string name="package_name">com.ahmedeliwa.yawmi</string>
+    <string name="custom_url_scheme">com.ahmedeliwa.yawmi</string>
+    <string name="widget_label">الصلاة الجاية</string>
+    <string name="widget_ride_label">رحلات</string>
+    <string name="widget_tasks_label">مهام</string>
+    <string name="widget_cal_label">تقويم</string>
+    <string name="widget_week_label">إنجاز الأسبوع</string>
+</resources>

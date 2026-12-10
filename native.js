@@ -8,6 +8,7 @@
 
   var P = C.Plugins || {};
   var LN = P.LocalNotifications;
+  var ALARM = P.YawmiAlarm;
   var WIDGET = P.YawmiWidget;
   var SHELL = P.YawmiShell;
   var SEC = P.YawmiSecure;      // Android Keystore backed password store
@@ -211,13 +212,21 @@
         if (!pending.length) return;
         return LN.cancel({ notifications: pending.map(function (n) { return { id: n.id }; }) });
       }).then(function () {
-        var now = Date.now() + 10000, notifs = [], keep = [];
+        var now = Date.now() + 10000, notifs = [], keep = [], alarms = [];
         items.forEach(function (it) {
           var when = at(it.date, it.time);
           if (!when) return;
           var ms = when.getTime();
           if (!it.date && ms < now) ms += 86400000;   // goal/habit reminder with no date: next occurrence
           if (ms < now) return;
+          /* every reminder goes to the native scheduler: the plugin builds its notifications as
+             VISIBILITY_PRIVATE and cannot attach a full-screen intent, so a prayer or a wird would
+             stay hidden on a locked screen. The plugin stays only as the fallback for a build that
+             has no native alarm plugin. */
+          if (ALARM && ALARM.sync) {
+            alarms.push({ id: it.id, title: it.title || 'يومي', body: it.body || '', ms: ms, full: it.chan === APPT_CHANNEL });
+            return;
+          }
           keep.push(it.id);
           notifs.push({
             id: nid(it.id),
@@ -230,6 +239,7 @@
           });
         });
         saveIds(keep);
+        pushAlarms(alarms);
         log('scheduled ' + notifs.length + '/' + items.length + ' reminders, permission=' + granted);
         if (!notifs.length) return;
         return LN.schedule({ notifications: notifs });
@@ -238,6 +248,34 @@
       });
     });
   }
+
+  /* The notifications plugin cannot attach a full-screen intent and always builds its
+     notifications private, so every reminder is scheduled natively instead: same AlarmManager,
+     but our own notification with explicit public visibility, and a full-screen intent for an
+     appointment. The list is replaced whole every time, so an edit, a delete or a restart lands
+     here the same way it lands in the plugin's own list. */
+  function pushAlarms(alarms) {
+    if (!ALARM || !ALARM.sync) return;
+    var now = Date.now(), out = [];
+    (alarms || []).forEach(function (a) {
+      if (!a || !a.id || !a.ms) return;
+      if (+a.ms < now + 5000) return;
+      out.push(a);
+    });
+    ALARM.sync({ alarms: JSON.stringify(out) }).catch(function (e) {
+      log('alarm sync failed: ' + ((e && e.message) || e));
+    });
+  }
+
+  /* the settings screen asks whether the phone will let an appointment take the screen */
+  window.yawmiAlarmState = function () {
+    if (!ALARM || !ALARM.state) return Promise.resolve(null);
+    return ALARM.state().catch(function () { return null; });
+  };
+  window.yawmiAlarmSettings = function () {
+    if (!ALARM || !ALARM.openSettings) return Promise.resolve(null);
+    return ALARM.openSettings().catch(function () { return null; });
+  };
 
   var running = false, dirty = false;
   function schedule() {
