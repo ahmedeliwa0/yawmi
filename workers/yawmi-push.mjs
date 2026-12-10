@@ -171,6 +171,7 @@ async function askAI(env,q,ctx,lastAct,data){
     'رجّع JSON واحد بالشكل: intent + actions + answer + clarify.',
     '- intent=act لما يكون فيه شغل يتعمل (حتى لو جملة واحدة). actions: مصفوفة بالترتيب اللي المستخدم قاله (١-٤ أوامر).',
     '- intent=answer لما يسأل سؤال عن بياناته أو عن حاجة عامة ومش مطلوب كتابة. حط الرد بالعامية في answer (سطرين كتير).',
+    'لو طلب عدد من الحاجات مرة واحدة («ضيف ٦ مهام»، «٣ مواعيد بكره») اعمل action لكل واحدة فيهم بالترتيب في نفس المصفوفة (سقف ١٢)، والعنوان قصير ومتسلسل زي «فيزياء فصل ١»، ولو قال كمان «والغي المهام الحالية» ضيف cancel بـscope=day في آخر المصفوفة. التطبيق بيعرض الخطة كلها قبل التنفيذ.',
     '- intent=clarify لما الجملة ناقصة حاجة ضرورية (زي موعد من غير ساعة). حط سؤال واحد قصير بالعامية في clarify — سؤال واحد بس، من غير قايمة اختيارات.',
     '- intent=none لو مش أمر ولا سؤال مفهوم.',
     'كل action: op واحد من:',
@@ -224,7 +225,7 @@ async function askAI(env,q,ctx,lastAct,data){
       if(typeof o.sec!=='string') o.sec='';
       if(typeof o.kind!=='string') o.kind='';
       if(!Array.isArray(o.actions)) o.actions=[];
-      o.actions=o.actions.slice(0,4).filter(x=>x&&typeof x==='object').map(x=>({op:String(x.op||''),kind:String(x.kind||''),title:String(x.title||''),day:String(x.day||''),time:String(x.time||''),newDay:String(x.newDay||''),newTime:String(x.newTime||''),amount:+(x.amount||0),note:String(x.note||''),sec:String(x.sec||''),scope:String(x.scope||'one')}));
+      o.actions=o.actions.slice(0,12).filter(x=>x&&typeof x==='object').map(x=>({op:String(x.op||''),kind:String(x.kind||''),title:String(x.title||''),day:String(x.day||''),time:String(x.time||''),newDay:String(x.newDay||''),newTime:String(x.newTime||''),amount:+(x.amount||0),note:String(x.note||''),sec:String(x.sec||''),scope:String(x.scope||'one')}));
       if(typeof o.answer!=='string') o.answer='';
       if(typeof o.clarify!=='string') o.clarify='';
       if(typeof o.intent!=='string') o.intent='none';
