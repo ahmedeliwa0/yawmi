@@ -164,6 +164,19 @@ button{cursor:pointer}
 .mbtn[aria-expanded="true"] i:nth-child(2){width:12px}
 .menuP{position:absolute; top:calc(100% + 6px); left:0; min-width:176px; max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:6px; box-shadow:0 14px 34px rgba(0,0,0,.2); z-index:30; display:grid; gap:2px; direction:rtl; transform-origin:top left; animation:mIn .16s ease}
 .menuP[hidden]{display:none}
+#shareSheet{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#shareSheet .shp{background:var(--surface);color:var(--ink);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:90vh;overflow-y:auto}
+#shareSheet .shh{display:flex;justify-content:space-between;align-items:center;font-size:17px;margin-bottom:6px}
+#shareSheet .shh button{border:0;background:transparent;color:var(--ink2);font-size:18px;padding:6px 10px}
+#shareSheet .shd{color:var(--ink2);font-size:13px;margin-bottom:12px}
+#shareSheet .shs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}
+#shareSheet .shi{display:flex;align-items:center;gap:8px;text-align:right;border:1px solid var(--line);background:var(--sunk);color:var(--ink);border-radius:12px;padding:11px 12px;font-size:14px;width:100%}
+#shareSheet .shi[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+#shareSheet .shk{flex:none;width:18px;height:18px;border:1.5px solid var(--muted);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:var(--accent)}
+#shareSheet .shi[aria-pressed="true"] .shk{border-color:var(--accent)}
+#shareSheet .shg{width:100%;border:0;border-radius:12px;background:var(--accent);color:#06201b;font-size:16px;font-weight:700;padding:13px}
+#shareSheet .shg:disabled{opacity:.45}
+
 .wk h2{margin:0 0 4px}.wk .rw{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.wk .rw b{font-weight:600}
 .wk .nudge{background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:10px 12px;font-size:13px;margin:10px 0}
 .wk textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface);margin:4px 0 8px;font-size:14px}
@@ -726,6 +739,7 @@ label.btn{display:inline-block; cursor:pointer}
           <button data-act="tab" data-arg="camp">المعسكر</button>
           <button data-act="gospend">المصروفات</button>
           <button data-act="gomoments">لحظات مثيرة</button>
+          <button data-act="shareopen">مشاركة البيانات</button>
           <button data-act="gofun">الرحلات</button>
           <button data-act="tab" data-arg="cal">التقويم</button>
           <button data-act="tab" data-arg="study">الدراسة</button>
@@ -750,7 +764,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.41'};
+var APP_VER={name:'0.1.42'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -3565,6 +3579,11 @@ var A_={
     });
   },
   gomoments:function(){setTab('moments')},
+  shareopen:function(){shareOpen()},
+  shareclose:function(){shareClose()},
+  sharetog:function(a){SHARE_ON[a]=!SHARE_ON[a]; shareDraw()},
+  shareall:function(){var on=!SHARE_SEC.every(function(x){return SHARE_ON[x[0]]}); SHARE_SEC.forEach(function(x){SHARE_ON[x[0]]=on}); shareDraw()},
+  sharego:function(){shareGo()},
   gocarry:function(){ui.dsub='carry'; setTab('day')},
   goglow:function(){setTab('goals')},
   gocamp:function(){setTab('camp')},
@@ -4930,6 +4949,7 @@ function cmdSanTime(x){
 function cmdSanOld(j){
   if (!j || typeof j !== 'object') return null;
   var it = String(j.intent || '');
+  if (it === 'open' || it === 'spend' || it === 'gear') return null;
   if (it === 'open') { var sec = String(j.sec || ''); return CMD_SECNAME[sec] ? { intent: 'open', sec: sec } : null }
   if (it === 'spend') {
     var a = +j.amount;
@@ -4991,6 +5011,7 @@ function cmdTitleFix(t){
 }
 function cmdActPlan(a) {
   if (!a || typeof a !== 'object') return null;
+  if (/^(spend|open|settings)$/.test(String(a.op || '')) || String(a.kind || '') === 'expense') return { intent: 'oos' };
   var op = String(a.op || ''), kind = /^(event|task|expense)$/.test(String(a.kind || '')) ? String(a.kind) : '';
   var k = cmdSanDay(a.day), tm = cmdSanTime(a.time), ti = String(a.title || '').trim().slice(0, 80);
   var amt = +a.amount || 0, note = String(a.note || '').trim().slice(0, 60);
@@ -5051,10 +5072,13 @@ function cmdActPlan(a) {
   }
   return { intent: 'del', kind: pick.kind, k: pick.k, id: pick.it.id, name: pick.it.t || pick.it.n || '', others: hit.length - 1 };
 }
+var CMD_OOS = 'الشريط للمواعيد والمهام بس، والباقي من زر المشاركة';
 function cmdSan(j) {
   if (!j || typeof j !== 'object') return null;
   var acts = j.actions instanceof Array ? j.actions : null, plans = [], i, pl;
-  if (acts) for (i = 0; i < acts.length && i < 12; i++) { pl = cmdActPlan(acts[i]); if (pl) plans.push(pl) }
+  var oos = false;
+  if (acts) for (i = 0; i < acts.length && i < 12; i++) { pl = cmdActPlan(acts[i]); if (pl && pl.intent === 'oos') oos = true; else if (pl) plans.push(pl) }
+  if (oos) return { answer: CMD_OOS };
   if (plans.length) {
     var ans = '';
     return plans.length === 1 ? { plan: plans[0], answer: ans } : { plan: cmdMultiAsk(plans), answer: ans };
@@ -5083,15 +5107,14 @@ function cmdDataCtx(){
   for (i = 0; i < 2; i++) {
     k = i ? addDays(todayKey(), 1) : todayKey();
     d = getDay(k) || {};
-    var evs = (d.evs || []).filter(function (x) { return !x.del }), tasks = d.tasks || [], ex = d.expenses || [];
+    var evs = (d.evs || []).filter(function (x) { return !x.del }), tasks = d.tasks || [];
     out[nm[i]] = {
-      ne: evs.length, nt: tasks.length, nx: ex.length,
+      ne: evs.length, nt: tasks.length,
       evs: evs.slice(0, 8).map(function (x) {
         var t = new Date(x.s);
         return { t: String(x.t || '').slice(0, 22), hm: p2(t.getHours()) + ':' + p2(t.getMinutes()) };
       }),
-      tasks: tasks.slice(0, 8).map(function (x) { return { t: String(x.t || '').slice(0, 22), d: !!x.d } }),
-      expenses: ex.slice(0, 8).map(function (x) { return { n: String(x.n || '').slice(0, 22) } })
+      tasks: tasks.slice(0, 8).map(function (x) { return { t: String(x.t || '').slice(0, 22), d: !!x.d } })
     };
   }
   return out;
@@ -5290,7 +5313,87 @@ function cmdSend(txt) {
     if (out.answer) res.say = String(res.say || '') + '\n' + out.answer;
     cmdDone(raw, res);
   });
-}/* ---------- boot ---------- */
+}
+/* ---------- Share: export chosen sections up to today ---------- */
+var SHARE_SEC = [
+  ['cal', 'التقويم والمهام', ['evs', 'tasks']],
+  ['spend', 'المصاريف', ['expenses', 'cash']],
+  ['trips', 'الرحلات', ['bike']],
+  ['pray', 'الصلاة والأذكار', ['pray', 'wd']],
+  ['habits', 'العادات والأهداف', ['hb', 'glow', 'cg']],
+  ['study', 'الدراسة', ['study']],
+  ['notes', 'الملاحظات واللحظات', ['notes']],
+  ['perf', 'الأداء والمراجعة', ['rv']],
+  ['events', 'الأحداث (نوم وأكل وغيره)', ['ev']]
+];
+var SHARE_ON = {};
+function shareEmpty(v){ return v == null || v === '' || (v instanceof Array && !v.length) || (typeof v === 'object' && !(v instanceof Array) && !Object.keys(v).length) }
+function shareClock(ms){ var d = new Date(ms); return p2(d.getHours()) + ':' + p2(d.getMinutes()) }
+function shareLine(f, it){
+  if (f === 'evs') return it.del ? '' : 'موعد ' + shareClock(it.s) + ' ' + (it.t || '');
+  if (f === 'tasks') return 'مهمة ' + (it.d ? '[تمت] ' : '') + (it.t || '') + (it.r ? ' ' + it.r : '');
+  if (f === 'expenses') return 'مصروف ' + (it.a || 0) + ' جنيه ' + (it.n || it.c || '') + (it.at ? ' ' + it.at : '');
+  if (f === 'bike') return 'رحلة ' + (it.km || 0) + ' كم في ' + (it.m || 0) + ' دقيقة' + (it.s ? ' من ' + it.s + ' لـ ' + (it.e || '') : '');
+  if (f === 'notes') return 'ملاحظة ' + (it.at ? it.at + ' ' : '') + (it.t || '');
+  if (f === 'study') return 'دراسة ' + Object.keys(it || {}).filter(function (x) { return x !== 'id' && it[x] !== '' && it[x] != null }).map(function (x) { return x + ': ' + it[x] }).join('، ');
+  if (f === 'ev') return 'حدث ' + (it.k || '') + (it.at ? ' ' + shareClock(it.at) : '');
+  return JSON.stringify(it);
+}
+function shareBuild(){
+  var chosen = SHARE_SEC.filter(function (x) { return SHARE_ON[x[0]] }), tk = todayKey(), out = { app: 'يومي', exportedAt: new Date().toISOString(), upTo: tk, sections: chosen.map(function (x) { return x[0] }), days: {} };
+  var fields = {}, lines = [], keys = Object.keys(days).filter(function (k) { return k <= tk }).sort(), i, j, c;
+  chosen.forEach(function (x) { x[2].forEach(function (f) { fields[f] = x[0] }) });
+  lines.push('بيانات يومي لحد ' + tk, 'اتصدّرت: ' + new Date().toLocaleString('ar-EG'), 'الأقسام: ' + chosen.map(function (x) { return x[1] }).join('، '), '');
+  keys.forEach(function (k) {
+    var d = days[k] || {}, rec = {}, ls = [];
+    Object.keys(fields).forEach(function (f) {
+      var v = d[f]; if (shareEmpty(v)) return;
+      if (f === 'bike') v = v.map(function (b) { var o = {}; Object.keys(b).forEach(function (q) { if (q !== 'p') o[q] = b[q] }); return o });
+      rec[f] = v;
+      if (v instanceof Array) v.forEach(function (it) { var l = shareLine(f, it); if (l) ls.push(l) });
+      else if (f === 'cash') ls.push('الكاش ' + v);
+      else if (f === 'pray') ls.push('الصلاة: ' + PR.filter(function (x) { return v[x[0]] }).map(function (x) { return x[1] }).join('، '));
+      else if (f === 'wd') ls.push('الأذكار والورد: ' + WRD.filter(function (x) { return v[x[0]] }).map(function (x) { return x[1] }).join('، '));
+      else if (f === 'rv') ls.push('المراجعة: الطاقة ' + (v.e || '-') + '/5، المزاج ' + (v.m || '-') + '/5، التركيز ' + (v.f || '-') + '/5' + (v.l ? ' · ' + v.l : ''));
+      else ls.push(f + ': ' + Object.keys(v).map(function (q) { return q + '=' + (typeof v[q] === 'object' ? JSON.stringify(v[q]) : v[q]) }).join('، '));
+    });
+    if (Object.keys(rec).length) { out.days[k] = rec; lines.push('== ' + k + ' ==', ls.join('\n'), '') }
+  });
+  if (SHARE_ON.habits) out.goals = goals;
+  if (SHARE_ON.notes) { out.moments = Object.keys(moms).map(function (i2) { var m = moms[i2]; return { k: m.k, at: m.at, t: m.t } }).filter(function (m) { return m.k <= tk }); out.moments.forEach(function (m) { lines.push('لحظة ' + m.k + ' ' + (m.at || '') + ': ' + (m.t || '')) }) }
+  var n = Object.keys(out.days).length;
+  lines.splice(3, 0, 'عدد الأيام: ' + n);
+  return { json: JSON.stringify(out, null, 1), text: lines.join('\n'), days: n };
+}
+function shareClose(){ var e = document.getElementById('shareSheet'); if (e) e.remove() }
+function shareDraw(){
+  var e = document.getElementById('shareSheet'); if (!e) return;
+  var all = SHARE_SEC.every(function (x) { return SHARE_ON[x[0]] });
+  var h = '<div class="shp" role="dialog" aria-label="مشاركة البيانات"><div class="shh"><b>مشاركة البيانات</b><button type="button" data-act="shareclose" aria-label="إغلاق">✕</button></div>' +
+    '<div class="shd">كل اللي اتسجل لحد النهارده ' + cmdDigits(new Date().getDate()) + ' ' + MONTHS[new Date().getMonth()] + '. بتختار تبعته فين بنفسك.</div>' +
+    '<button type="button" class="shi" data-act="shareall" aria-pressed="' + all + '"><span class="shk">' + (all ? '✓' : '') + '</span>كل البيانات</button><div class="shs">';
+  SHARE_SEC.forEach(function (x) { h += '<button type="button" class="shi" data-act="sharetog" data-arg="' + x[0] + '" aria-pressed="' + !!SHARE_ON[x[0]] + '"><span class="shk">' + (SHARE_ON[x[0]] ? '✓' : '') + '</span>' + x[1] + '</button>' });
+  h += '</div><button type="button" class="shg" data-act="sharego"' + (SHARE_SEC.some(function (x) { return SHARE_ON[x[0]] }) ? '' : ' disabled') + '>مشاركة</button></div>';
+  e.innerHTML = h;
+}
+function shareOpen(){
+  shareClose(); SHARE_SEC.forEach(function (x) { SHARE_ON[x[0]] = true });
+  var e = document.createElement('div'); e.id = 'shareSheet'; document.body.appendChild(e); shareDraw();
+}
+function shareGo(){
+  var b = shareBuild(), tk = todayKey(), nm = 'yawmi-' + tk;
+  var files = [new File([b.text], nm + '.txt', { type: 'text/plain' }), new File([b.json], nm + '.json', { type: 'application/json' })];
+  var done = function () { toast('تمت المشاركة'); shareClose() };
+  var dl = function () {
+    files.forEach(function (f, i) { setTimeout(function () { var u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u) }, 4000) }, i * 400) });
+    toast('نزّلت الملفين'); shareClose();
+  };
+  try {
+    if (navigator.canShare && navigator.canShare({ files: files })) { navigator.share({ files: files, title: 'بيانات يومي لحد ' + tk }).then(done).catch(function (er) { if (er && er.name === 'AbortError') return; dl() }); return }
+  } catch (er) {}
+  dl();
+}
+/* ---------- boot ---------- */
 (function(){
   var n=new Date();
   document.getElementById('todayLabel').textContent=WD[wIdx(key(n))]+' '+n.getDate()+' '+MONTHS[n.getMonth()];

@@ -137,14 +137,12 @@ async function freshItems(env){
    One sentence in, one structured command out. The key lives here as a secret and never
    reaches the app; only the owner's Firebase ID token (or a temporary test header) may call it. */
 const AI_ACT={type:'object',properties:{
-  op:{type:'string',enum:['add','edit','delete','cancel','complete','list','query','spend','open','settings']},
-  kind:{type:'string',enum:['event','task','expense']},
+  op:{type:'string',enum:['add','edit','delete','cancel','complete','list','query']},
+  kind:{type:'string',enum:['event','task']},
   title:{type:'string'},day:{type:'string'},time:{type:'string'},
   newDay:{type:'string'},newTime:{type:'string'},
-  amount:{type:'number'},note:{type:'string'},
-  sec:{type:'string',enum:['tasks','notes','spend','fun','cal','study','habits','pray','week','moments','goals']},
   scope:{type:'string',enum:['one','day']}},
-  required:['op','kind','title','day','time','newDay','newTime','amount','note','sec','scope']};
+  required:['op','kind','title','day','time','newDay','newTime','scope']};
 const AI_SCHEMA={type:'object',properties:{
   intent:{type:'string',enum:['act','answer','clarify','none','need_data']},
   actions:{type:'array',items:AI_ACT},
@@ -213,12 +211,11 @@ function dataLines(d){
   const lst=(arr,f)=>{ const r=arr.slice(0,8).map(f).join('، '); return arr.length>8?(r+' +'+(arr.length-8)):r };
   for(const nm of ['النهارده','بكره']){
     const x=d[nm]; if(!x||typeof x!=='object') continue;
-    const ev=Array.isArray(x.evs)?x.evs:[], tk=Array.isArray(x.tasks)?x.tasks:[], ex=Array.isArray(x.expenses)?x.expenses:[];
+    const ev=Array.isArray(x.evs)?x.evs:[], tk=Array.isArray(x.tasks)?x.tasks:[];
     const p=[];
     const count=(key,a)=>Number.isSafeInteger(x[key])&&x[key]>=a.length?x[key]:a.length;
     if(ev.length) p.push('مواعيد('+count('ne',ev)+'): '+lst(ev,e=>cut(e&&e.hm,5)+' '+cut(e&&e.t,22)));
     if(tk.length) p.push('مهام('+count('nt',tk)+'): '+lst(tk,t=>(t&&t.d?'✔':'')+cut(t&&t.t,22)));
-    if(ex.length) p.push('مصاريف('+count('nx',ex)+'): '+lst(ex,e=>cut(e&&e.n,22)));
     out.push(nm+' '+(p.length?p.join(' | '):'فاضي'));
   }
   return out.join('\n');
@@ -271,7 +268,7 @@ async function askAI(env,q,ctx,lastAct,data,ask,pend,prov,canIndex){
   const prompt=!canIndex?legacyPrompt(q,ctx,lastAct,data,ask,pend,n,dt,wd):[
     `Yawmi Egyptian daily planner. Cairo ${dt} ${wd} ${pad2(Math.floor(n.min/60))}:${pad2(n.min%60)}. Understand Egyptian Arabic, including typos. Reply in Egyptian Arabic.`,
     'JSON {intent,actions,answer,clarify}. intent=act for changes or local views, answer for conversation or general questions (no actions), clarify for missing essentials (one short question), none only if unintelligible.',
-    'Action {op,kind,day,title,time,newDay,newTime,scope,amount,note,sec}. op add/edit/delete/cancel/complete/list/query/spend/open/settings; kind task/event/expense. Omit unused fields. Use list/query for what is on a day (client reads exact records); kind=expense for expenses, kind=task for tasks, omit kind for day overview.',
+    'You only handle the calendar (events) and tasks. Action {op,kind,day,title,time,newDay,newTime,scope}. op add/edit/delete/cancel/complete/list/query; kind task/event. Omit unused fields. Use list/query for what is on a day (client reads exact records); kind=task for tasks, kind=event for events, omit kind for a day overview. Anything else (expenses, trips/rides, stats, prayer, notes, settings, opening sections) is out of scope: intent=answer, no actions, answer exactly «الشريط للمواعيد والمهام بس، والباقي من زر المشاركة».',
     'Dates YYYY-MM-DD, default today. Times HH:MM; do not invent them. Missing event time -> clarify. A bare hour 1-12 with no period word (صبح/مساء/ضهر/عصر/ليل) is not a question: never ask about it; the client picks the next upcoming occurrence, so just return the hour as spoken. «مش الصبح» means evening, «مش بالليل» means morning. «بعد شوية» is vague, never an offset: keep the stated hour exactly, minutes 00. Titles short labels, never the command. Do not invent records, amounts or unspecified tasks.',
     'For multiple items, emit one action per explicitly named item or numbered chapter (max 12). Six chapters = six short numbered titles even with a shared name. If canceling existing tasks too, use one task cancel with scope=day, not individual deletes. Scope day targets old records only. For one record use title/name or time. Edits use day/time for the original, newDay/newTime for the replacement.',
     `Next days: ${[1,2,3,4,5,6,7].map(k=>{const d=new Date(Date.UTC(n.Y,n.M-1,n.D+k));return ['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][d.getUTCDay()]+'='+d.toISOString().slice(0,10)}).join(' ')}. A weekday name means the upcoming one; use these dates exactly.`,
