@@ -124,7 +124,50 @@ public class YawmiAlarmPlugin extends Plugin {
         o.put("sdk", Build.VERSION.SDK_INT);
         o.put("exact", exactAllowed(c));
         o.put("fullScreen", canFullScreen(c));
+        int armed = 0;
+        long next = 0;
+        String nextTitle = "";
+        long now = System.currentTimeMillis();
+        try {
+            JSONArray arr = new JSONArray(prefs(c).getString(KEY, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject it = arr.getJSONObject(i);
+                long ms = it.optLong("ms", 0);
+                if (ms < now) continue;
+                armed++;
+                if (next == 0 || ms < next) { next = ms; nextTitle = it.optString("title", ""); }
+            }
+        } catch (Exception ignored) {
+        }
+        o.put("armed", armed);
+        o.put("next", next);
+        o.put("nextTitle", nextTitle);
+        o.put("lastFire", prefs(c).getLong("lastFire", 0));
+        o.put("lastTitle", prefs(c).getString("lastTitle", ""));
+        o.put("notif", !needsNotif(c));
         return o;
+    }
+
+    static boolean needsNotif(Context c) {
+        if (Build.VERSION.SDK_INT < 33) return false;
+        try {
+            return c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Arm one alert ten seconds from now, so he can see the whole thing without waiting for an appointment. */
+    @PluginMethod
+    public void test(PluginCall call) {
+        Context c = getContext();
+        ensureChannel(c);
+        String id = "test-" + System.currentTimeMillis();
+        long ms = System.currentTimeMillis() + 10000;
+        schedule(c, id, "تجربة التنبيه", "لو شفت الشاشة دي، المنبه شغال", ms, true);
+        JSObject o = stateOf(c);
+        o.put("testAt", ms);
+        call.resolve(o);
     }
 
     /** The channel the alert is posted to: alarm importance, alarm sound, visible on the lock screen. */

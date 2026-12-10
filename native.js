@@ -272,6 +272,10 @@
     if (!ALARM || !ALARM.state) return Promise.resolve(null);
     return ALARM.state().catch(function () { return null; });
   };
+  window.yawmiAlarmTest = function () {
+    if (!ALARM || !ALARM.test) return Promise.resolve(null);
+    return ALARM.test().catch(function () { return null; });
+  };
   window.yawmiAlarmSettings = function () {
     if (!ALARM || !ALARM.openSettings) return Promise.resolve(null);
     return ALARM.openSettings().catch(function () { return null; });
@@ -402,9 +406,36 @@
   else initMenu();
 
   /* keep the schedule fresh: on open, on return to the app, and when data changes */
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
-  window.addEventListener('pageshow', function () { schedule(); });
-  window.addEventListener('load', function () { setTimeout(schedule, 2500); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+  window.addEventListener('pageshow', function () { tick(); });
+
+  /* The first schedule after an install is the one that matters. On a fresh install the app has
+     no data yet when the page finishes loading, so a single attempt used to find nothing and the
+     appointments stayed unarmed until the app happened to be opened again. This keeps trying
+     until the app and its data are there, then watches the appointment list for changes. */
+  var firstOk = false, tries = 0, lastSig = '';
+  function sig() {
+    var A = app(); if (!A) return '';
+    var out = [], D = A.days() || {};
+    Object.keys(D).forEach(function (k) {
+      ((D[k] && D[k].evs) || []).forEach(function (x) {
+        if (x && !x.del && x.id && +x.s) out.push(x.id + ':' + x.s);
+      });
+    });
+    return out.sort().join(',');
+  }
+  function tick() {
+    if (!app()) { retry(); return; }
+    var s = sig();
+    if (!firstOk) { firstOk = true; lastSig = s; schedule(); return; }
+    if (s !== lastSig) { lastSig = s; schedule(); }
+  }
+  function retry() {
+    if (tries++ > 15) return;
+    setTimeout(tick, Math.min(15000, 1500 * tries));
+  }
+  window.addEventListener('load', function () { setTimeout(tick, 2500); });
+  setInterval(function () { if (!document.hidden) tick(); }, 60000);
 
   /* the app is served from the bundle; a service worker would only cache stale copies */
   try {

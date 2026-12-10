@@ -34,6 +34,13 @@ public class AlarmReceiver extends BroadcastReceiver {
     static void post(Context c, String id, String title, String body, boolean full) {
         YawmiAlarmPlugin.ensureChannel(c);
         YawmiAlarmPlugin.ensureReminderChannel(c);
+        try {
+            YawmiAlarmPlugin.prefs(c).edit()
+                    .putLong("lastFire", System.currentTimeMillis())
+                    .putString("lastTitle", title)
+                    .apply();
+        } catch (Exception ignored) {
+        }
         int code = YawmiAlarmPlugin.reqCode(id);
 
         Intent fullIntent = new Intent(c, FullScreenAlarmActivity.class);
