@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.38'};
+var APP_VER={name:'0.1.39'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -5118,8 +5118,18 @@ function cmdPeriodGuard(raw, j){
     }
   }
   if (hit && dig && !neg && !mark) {
-    var hn = /(^|[^\d:])(1[0-2]|[1-9])(?![\d:])/.exec(t)[2];
-    return { ask: 'الساعة ' + cmdDigits(hn) + ' صبح ولا مساءً؟' };
+    /* a bare hour is never asked about: take its next upcoming occurrence from the clock */
+    var hn = +/(^|[^\d:])(1[0-2]|[1-9])(?![\d:])/.exec(t)[2], nw = new Date(), nowM = nw.getHours() * 60 + nw.getMinutes();
+    for (i = 0; i < j.actions.length; i++) {
+      a = j.actions[i];
+      var tk = a.newTime ? 'newTime' : 'time', dk = a.newTime ? 'newDay' : 'day', mm = /^(\d{1,2}):(\d{2})$/.exec(String(a[tk] || ''));
+      if (!mm || (+mm[1]) % 12 !== hn % 12) continue;
+      var dd = a[dk] || a.day || todayKey();
+      if (dd !== todayKey()) continue;
+      var mi2 = +mm[2], c1 = (hn % 12) * 60 + mi2, c2 = c1 + 720, pick = c1 > nowM ? c1 : c2 > nowM ? c2 : -1;
+      if (pick < 0) { pick = c1; a[dk] = addDays(todayKey(), 1); if (a.newTime && !a.newDay) a.newDay = a[dk] }
+      a[tk] = p2(Math.floor(pick / 60)) + ':' + p2(pick % 60);
+    }
   }
   return j;
 }
