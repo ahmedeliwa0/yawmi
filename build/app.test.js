@@ -1,0 +1,743 @@
+(function() {
+  "use strict";
+  function gid(id) {
+    return document.getElementById(id);
+  }
+  function tgt(e) {
+    return e && e.target;
+  }
+  var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+  var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
+  var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
+  var LS = "yawmi.v1";
+  var APP_VER = { name: "0.1.44" };
+  function p2(n) {
+    return n < 10 ? "0" + n : "" + n;
+  }
+  function key(d) {
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  }
+  function parse(k) {
+    var a = k.split("-");
+    return new Date(+a[0], +a[1] - 1, +a[2], 12);
+  }
+  function addDays(k, n) {
+    var d = parse(k);
+    d.setDate(d.getDate() + n);
+    return key(d);
+  }
+  function wIdx(k) {
+    return (parse(k).getDay() + 1) % 7;
+  }
+  function weekStart(k) {
+    return addDays(k, -wIdx(k));
+  }
+  function daysIn(y, m) {
+    return new Date(y, m + 1, 0).getDate();
+  }
+  function dayNum(k) {
+    return +k.slice(8);
+  }
+  function monthOf(k) {
+    return +k.slice(5, 7) - 1;
+  }
+  function todayKey() {
+    return key(/* @__PURE__ */ new Date());
+  }
+  function longDate(k) {
+    var d = parse(k);
+    return WD[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+  }
+  function rangeLabel(a, b) {
+    var da = parse(a), db = parse(b);
+    if (da.getMonth() === db.getMonth()) return da.getDate() + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
+    return da.getDate() + " " + MONTHS[da.getMonth()] + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
+  }
+  function monthWeeks(y, m) {
+    var first = y + "-" + p2(m + 1) + "-01", last = y + "-" + p2(m + 1) + "-" + p2(daysIn(y, m));
+    var s = weekStart(first), out = [];
+    while (s <= last) {
+      out.push(s);
+      s = addDays(s, 7);
+    }
+    return out;
+  }
+  var days = {}, goals = { pray: 5, taskRate: 80 }, st = { u: 0 };
+  var moms = {}, gone = {};
+  var ui = {
+    tab: "day",
+    dayKey: todayKey(),
+    mY: (/* @__PURE__ */ new Date()).getFullYear(),
+    mM: (/* @__PURE__ */ new Date()).getMonth(),
+    sel: {},
+    cY: (/* @__PURE__ */ new Date()).getFullYear(),
+    cM: (/* @__PURE__ */ new Date()).getMonth(),
+    cSel: todayKey(),
+    cs: {},
+    eMode: "week",
+    eAnchor: todayKey(),
+    gMode: "week",
+    gAnchor: todayKey(),
+    dsub: "pray"
+  };
+  var col = null, synced = false, dirty = {}, ver = {}, timers = {}, chain = {}, loadTimer = null;
+  function uid() {
+    return Math.random().toString(36).slice(2, 9);
+  }
+  function digits(t) {
+    return String(t).replace(/[\u0660-\u0669]/g, function(c) {
+      return "" + (c.charCodeAt(0) - 1632);
+    }).replace(/[\u06F0-\u06F9]/g, function(c) {
+      return "" + (c.charCodeAt(0) - 1776);
+    }).replace(/[\u066B\u060C]/g, ".");
+  }
+  function numval(id) {
+    var el = gid(id);
+    return el ? parseFloat(digits(el.value)) : NaN;
+  }
+  function r2(x) {
+    return Math.round(x * 100) / 100;
+  }
+  function clock(ms) {
+    var d = new Date(ms), h = d.getHours();
+    return (h % 12 || 12) + ":" + p2(d.getMinutes()) + " " + (h >= 12 ? "م" : "ص");
+  }
+  function dur(ms) {
+    var t = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(t / 60), m = t % 60;
+    return h ? h + " س" + (m ? " و" + m + " د" : "") : m + " د";
+  }
+  var toastT = null;
+  function hap(n) {
+    try {
+      navigator.vibrate && navigator.vibrate(n);
+    } catch (e) {
+    }
+  }
+  function undoDay(k, sn) {
+    toast("اتحذف", function() {
+      days[k] = norm(JSON.parse(sn));
+      commit(k);
+    });
+  }
+  function toast(msg, undo) {
+    var el = gid("toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "toast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      document.body.appendChild(el);
+    }
+    el.textContent = undo ? "" : msg;
+    el.style.pointerEvents = "";
+    if (undo) {
+      var ub = document.createElement("button");
+      ub.type = "button";
+      ub.className = "tund";
+      ub.textContent = "تراجع";
+      el.style.pointerEvents = "auto";
+      ub.onclick = function() {
+        clearTimeout(toastT);
+        el.className = "";
+        el.style.pointerEvents = "";
+        try {
+          undo();
+        } catch (e) {
+        }
+      };
+      el.appendChild(ub);
+    }
+    el.className = "show";
+    hap(undo ? [14, 40, 14] : 12);
+    clearTimeout(toastT);
+    toastT = setTimeout(function() {
+      el.className = "";
+      el.style.pointerEvents = "";
+    }, undo ? 2e3 : 2200);
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function norm(d) {
+    try {
+      d = JSON.parse(JSON.stringify(d || {}));
+    } catch (e) {
+      d = {};
+    }
+    return {
+      u: typeof d.u === "number" ? d.u : 0,
+      study: Array.isArray(d.study) ? d.study : [],
+      tasks: Array.isArray(d.tasks) ? d.tasks : [],
+      notes: Array.isArray(d.notes) ? d.notes : [],
+      bike: Array.isArray(d.bike) ? d.bike : [],
+      expenses: Array.isArray(d.expenses) ? d.expenses : [],
+      cash: typeof d.cash === "number" && isFinite(d.cash) && d.cash >= 0 ? d.cash : null,
+      pray: d.pray && typeof d.pray === "object" && !Array.isArray(d.pray) ? d.pray : {},
+      glow: d.glow && typeof d.glow === "object" && !Array.isArray(d.glow) ? d.glow : {},
+      ev: Array.isArray(d.ev) ? d.ev : [],
+      evs: Array.isArray(d.evs) ? d.evs : [],
+      hb: d.hb && typeof d.hb === "object" && !Array.isArray(d.hb) ? d.hb : {},
+      cg: d.cg && typeof d.cg === "object" && !Array.isArray(d.cg) ? d.cg : {},
+      wd: d.wd && typeof d.wd === "object" && !Array.isArray(d.wd) ? d.wd : {},
+      rv: d.rv && typeof d.rv === "object" && !Array.isArray(d.rv) ? d.rv : {}
+    };
+  }
+  function getDay(k) {
+    return days[k] || norm();
+  }
+  function editDay(k) {
+    if (!days[k]) days[k] = norm();
+    return days[k];
+  }
+  function lsFull() {
+    if (saveLocal.w) return;
+    saveLocal.w = 1;
+    setTimeout(function() {
+      saveLocal.w = 0;
+    }, 6e4);
+    setTimeout(function() {
+      toast("مساحة الجهاز امتلأت");
+    }, 0);
+  }
+  function saveLocal() {
+    try {
+      localStorage.setItem(LS, JSON.stringify({ days, goals, state: st }));
+    } catch (e) {
+      lsFull();
+    }
+    try {
+      localStorage.setItem(LS + ".m", JSON.stringify(moms));
+    } catch (e) {
+      lsFull();
+    }
+  }
+  function loadLocal() {
+    try {
+      var mm = JSON.parse(localStorage.getItem(LS + ".m") || "{}");
+      Object.keys(mm).forEach(function(i) {
+        moms[i] = normMom(mm[i], i);
+      });
+    } catch (e) {
+    }
+    try {
+      var raw = localStorage.getItem(LS);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (o.days) Object.keys(o.days).forEach(function(k) {
+        days[k] = norm(o.days[k]);
+      });
+      if (o.goals) goals = Object.assign(goals, o.goals);
+      if (o.state) st = Object.assign(st, o.state);
+    } catch (e) {
+    }
+  }
+  var conn = { s: "wait", t: "جاري الاتصال", at: 0, lastUp: 0 };
+  function agoTxt(ts) {
+    if (!ts) return "لسه";
+    var d = Math.round((Date.now() - ts) / 1e3);
+    if (d < 10) return "دلوقتي";
+    if (d < 60) return "من " + d + " ثانية";
+    var m = Math.round(d / 60);
+    if (m < 60) return "من " + m + " دقيقة";
+    var hh = Math.round(m / 60);
+    if (hh < 24) return "من " + hh + " ساعة";
+    return "من " + Math.round(hh / 24) + " يوم";
+  }
+  function setStatus(s, t) {
+    conn.s = s;
+    conn.t = t;
+    conn.at = Date.now();
+    var el = gid("sync");
+    if (el) {
+      el.setAttribute("data-s", s);
+      el.setAttribute("aria-label", t);
+      el.setAttribute("title", t);
+      var sp = el.querySelector("span");
+      if (sp) sp.textContent = t;
+    }
+    paintConn();
+  }
+  function crow(lab, ok, txt) {
+    return '<div class="cnr"><span>' + lab + '</span><b class="' + (ok === 1 ? "cnok" : ok === 0 ? "cnbad" : "cnwait") + '">' + esc(txt) + "</b></div>";
+  }
+  function connBody() {
+    var C = window.__yawmiConn || {}, n = pending();
+    var db = C.db === "ok" ? 1 : C.db === "err" ? 0 : -1;
+    var au = C.auth === "ok" ? 1 : C.auth === "none" || C.auth === "err" ? 0 : -1;
+    var up = conn.s === "ok" ? 1 : conn.s === "err" ? 0 : -1;
+    var h = "";
+    h += crow("قاعدة البيانات", db, db === 1 ? "متصل" : db === 0 ? "غير متصل" : "جاري الاتصال");
+    h += crow("الحساب", au, au === 1 ? "مسجّل دخول" : au === 0 ? "مش مسجّل دخول" : "جاري التحقق");
+    h += crow("المزامنة", up, conn.s === "ok" ? "كل حاجة متزامنة" : conn.s === "err" ? "فيه مشكلة" : "جاري المزامنة");
+    h += crow("الرفع", up, n ? "مستني يرفع: " + n + " تعديل" : conn.lastUp ? "آخر رفع ناجح " + agoTxt(conn.lastUp) : "مفيش حاجة في الانتظار");
+    if (C.err || conn.s === "err") h += '<div class="cnerr"><b>تفاصيل الخطأ</b><div>' + esc(C.err || conn.t) + "</div></div>";
+    h += '<div class="cnfoot">آخر تحديث ' + agoTxt(conn.at || Date.now()) + "</div>";
+    return h;
+  }
+  function paintConn() {
+    var b = gid("cnBody");
+    if (b) b.innerHTML = connBody();
+  }
+  setInterval(paintConn, 5e3);
+  document.addEventListener("yawmi-conn", function() {
+    if (!col) return;
+    var C = window.__yawmiConn || {};
+    if (C.db === "err") setStatus("err", C.err || "فشل الاتصال بالقاعدة");
+    else if (C.db === "ok" && conn.s === "err") showStatus();
+    else paintConn();
+  });
+  var QK = LS + ".q", retry = { n: 0 };
+  function loadOutbox() {
+    try {
+      var q = JSON.parse(localStorage.getItem(QK) || "{}");
+      dirty = q.dirty || {};
+      gone = q.gone || {};
+      Object.keys(dirty).forEach(function(k) {
+        ver[k] = 1;
+      });
+    } catch (e) {
+    }
+  }
+  function saveOutbox() {
+    try {
+      localStorage.setItem(QK, JSON.stringify({ dirty, gone }));
+    } catch (e) {
+    }
+  }
+  function pending() {
+    return Object.keys(dirty).length;
+  }
+  var lastOk = 0;
+  function showStatus() {
+    if (!col) return;
+    var C0 = window.__yawmiConn || {};
+    if (C0.db === "err") {
+      setStatus("err", C0.err || "فشل الاتصال بالقاعدة");
+      return;
+    }
+    var n = pending();
+    if (n && !navigator.onLine && Date.now() - lastOk > 15e3) setStatus("err", "أوفلاين، " + n + " في الانتظار");
+    else if (n) setStatus("wait", "جاري الرفع (" + n + ")");
+    else setStatus("ok", "متزامن");
+  }
+  var CMD_NUMW = {
+    "واحد": 1,
+    "واحده": 1,
+    "اتنين": 2,
+    "اثنين": 2,
+    "تلاته": 3,
+    "ثلاثه": 3,
+    "اربع": 4,
+    "اربعه": 4,
+    "خمسه": 5,
+    "سته": 6,
+    "سبعه": 7,
+    "تمانيه": 8,
+    "ثمانيه": 8,
+    "تسعه": 9,
+    "عشره": 10,
+    "حداشر": 11,
+    "احدعشر": 11,
+    "اتناشر": 12,
+    "اثناعشر": 12,
+    "تلاتاشر": 13,
+    "اربعطاشر": 14,
+    "خمستاشر": 15,
+    "ستاشر": 16,
+    "سبعتاشر": 17,
+    "تمنتاشر": 18,
+    "تسعتاشر": 19,
+    "عشرين": 20,
+    "تلاتين": 30,
+    "ثلاثين": 30,
+    "اربعين": 40,
+    "خمسين": 50,
+    "ستين": 60,
+    "سبعين": 70,
+    "تمانين": 80,
+    "ثمانين": 80,
+    "تسعين": 90,
+    "ميه": 100,
+    "مايه": 100,
+    "مئه": 100,
+    "ميتين": 200,
+    "تلتميه": 300,
+    "ربعميه": 250,
+    "خمسميه": 500,
+    "ستميه": 600,
+    "سبعميه": 700,
+    "تمنميه": 800,
+    "تسعميه": 900,
+    "الف": 1e3,
+    "فين": 2e3,
+    "الفين": 2e3,
+    "تلاتاف": 3e3,
+    "تلاتهالاف": 3e3,
+    "الاف": 1e3
+  };
+  function cmdNumConvert(s) {
+    var t = String(s || "").split(" "), out = [], acc = null, last = 0, i;
+    function flush() {
+      if (acc !== null) {
+        out.push(String(acc));
+        acc = null;
+        last = 0;
+      }
+    }
+    for (i = 0; i < t.length; i++) {
+      var w = t[i], ww = w.replace(/^و/, ""), v = CMD_NUMW[ww];
+      if (v == null || v === void 0) {
+        flush();
+        out.push(w);
+        continue;
+      }
+      if (acc === null) {
+        acc = v;
+        last = v;
+        continue;
+      }
+      if (v >= 100 && last > 0 && last < 10) {
+        acc = acc - last + last * v;
+        last = last * v;
+      } else {
+        acc += v;
+        last = v;
+      }
+    }
+    flush();
+    return out.join(" ");
+  }
+  var CMD_SECS = [
+    ["tasks", "المهمات|مهام|المهام|مهامي|مهمات|تاسك|التاسكات|تاسكات|الشغل"],
+    ["notes", "الملاحظات|ملاحظات|ملاحظه|نوتس|النوتس"],
+    ["spend", "المصاريف|مصاريف|المصروف|مصروفي|الفلوس|الميزانيه|الميزانية|الخزنه|الحساب"],
+    ["fun", "الرحلات|رحلات|الرحله|الركوب|العجله|الدراجه|التراك"],
+    ["cal", "التقويم|المواعيد|مواعيدي|الكالندر|الكاليندر|الاجنده|الاجندة"],
+    ["study", "الدراسه|المذاكره|المواد|الامتحانات|الكورسات"],
+    ["habits", "العادات|عاداتي|العاده"],
+    ["pray", "الصلاه|الصلوات|صلاتي"],
+    ["week", "الاسبوع|مراجعه الاسبوع"],
+    ["moments", "اللحظات|الممنتس|لحظات"],
+    ["goals", "الاهداف|اهدافي|الجولز|الهدف"]
+  ];
+  var CMD_SECNAME = { tasks: "المهمات", notes: "الملاحظات", spend: "المصاريف", fun: "الرحلات", cal: "التقويم", study: "الدراسة", habits: "العادات", pray: "الصلاة", week: "مراجعة الأسبوع", moments: "اللحظات", goals: "الأهداف" };
+  var CMD_WDS = [["السبت", 6], ["الاحد", 0], ["الاتنين", 1], ["الاثنين", 1], ["التلاته", 2], ["التلات", 2], ["الثلاثاء", 2], ["الاربعاء", 3], ["الاربع", 3], ["الخميس", 4], ["الجمعه", 5]];
+  var CMDHOUR = {};
+  try {
+    CMDHOUR = JSON.parse(localStorage.getItem("yawmi.hours") || "{}") || {};
+  } catch (e) {
+    CMDHOUR = {};
+  }
+  function cmdHourSave() {
+    try {
+      localStorage.setItem("yawmi.hours", JSON.stringify(CMDHOUR));
+    } catch (e) {
+    }
+  }
+  function cmdHourList() {
+    var o = [], k;
+    for (k in CMDHOUR) if (CMDHOUR[k] === "am" || CMDHOUR[k] === "pm") o.push({ h: +k, per: CMDHOUR[k] });
+    o.sort(function(a, b) {
+      return a.h - b.h;
+    });
+    return o;
+  }
+  function cmdHourDel(h) {
+    delete CMDHOUR[String(h)];
+    cmdHourSave();
+  }
+  function cmdNoteOnce(act) {
+    if (act && act.kind === "once") {
+      var h = String(act.h), i;
+      if (act.prev === "am" || act.prev === "pm") CMDHOUR[h] = act.prev;
+      else delete CMDHOUR[h];
+      cmdHourSave();
+      for (i = 0; i < CMDLOG.length; i++) {
+        if (CMDLOG[i].act && CMDLOG[i].act.kind === "once" && String(CMDLOG[i].act.h) === h) CMDLOG[i].act = null;
+      }
+      cmdSaveLog();
+    }
+    return "تمام، مش هحفظها — الجملة دي بس كانت كده.";
+  }
+  function cmdHourClear() {
+    CMDHOUR = {};
+    cmdHourSave();
+  }
+  function cmdHourName(h) {
+    var n = Math.abs(+h) % 12;
+    if (n === 0) n = 12;
+    return String(n).replace(/[0-9]/g, function(d) {
+      return "٠١٢٣٤٥٦٧٨٩".charAt(+d);
+    });
+  }
+  function cmdPerWord(per) {
+    return per === "am" ? "الصبح" : "بالليل";
+  }
+  function cmdHourLearn(h, per) {
+    if (per !== "am" && per !== "pm") return false;
+    var hh = Math.abs(+h) % 12;
+    if (hh === 0) hh = 12;
+    if (hh === 12) return false;
+    if (CMDHOUR[String(hh)] === per) return false;
+    var first = CMDHOUR[String(hh)] === void 0;
+    CMDHOUR[String(hh)] = per;
+    cmdHourSave();
+    return first ? "new" : "changed";
+  }
+  function cmdHourFix(tm, k, noRoll) {
+    if (!tm || !tm.amb) return { tm, k };
+    var now = Date.now(), hh = tm.h % 12, mi = tm.mi || 0;
+    if (hh === 0) hh = 12;
+    function at(h, key2) {
+      return (/* @__PURE__ */ new Date(key2 + "T00:00:00")).getTime() + (h * 60 + mi) * 6e4;
+    }
+    var per = CMDHOUR[String(hh)];
+    if (per === "am" || per === "pm") {
+      var hp = per === "am" ? hh === 12 ? 0 : hh : hh === 12 ? 12 : hh + 12;
+      if (at(hp, k) < now - 6e4 && !noRoll) k = addDays(k, 1);
+      return { tm: { h: hp, mi }, k };
+    }
+    var a = hh === 12 ? 0 : hh, b = hh === 12 ? 12 : hh + 12;
+    var keys = noRoll ? [k] : [k, addDays(k, 1)], best = null, i, j, hh2, t;
+    for (i = 0; i < keys.length; i++) {
+      for (j = 0; j < 2; j++) {
+        hh2 = j ? b : a;
+        t = at(hh2, keys[i]);
+        if (t > now + 6e4 && (best === null || t < best.t)) best = { t, h: hh2, k: keys[i] };
+      }
+    }
+    if (!best) return { tm: { h: a, mi }, k };
+    return { tm: { h: best.h, mi }, k: best.k };
+  }
+  var CMD_NOUNS = "مهمه|تاسك|موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله|مصروف|مصاريف|فلوس";
+  var CMD_STOP = "ضيف|ضيفلي|اضف|اضيف|زود|زودلي|حط|حطلي|سجل|سجللي|اعمل|خلي|عايز|عاوز|فكرني|ذكرني|نبهني|افتكرني|انه|إنه|ان|أن|إن|افتح|افتحلي|وديني|وريني|روح|خش|ادخل|اذهب|خدني|صرفت|دفعت|اشتريت|صرف|دفع|امسح|امسحي|شيل|احذف|الغي|كنسل|خلصت|خلص|خلصتها|علم|عملتها|تم|غير|عدل|اجل|مد|قدم|علي|على|في|الساعه|ساعه|ساعات|ساعتين|دقيقه|دقايق|جنيه|ج\\.م|ج|ريال|دولار|بعد|بكره|غدا|النهارده|اليوم|امبارح|الضهر|الظهر|العصر|المغرب|الصبح|صباحا|بالليل|الليل|مساء|بالعشا|العشا|الفجر|نص|وربع|ربع|الا|ونص|كمان|بس|دلوقتي|اخر|اول|اللي|ضفت|حاجه|ده|دي|الجاي|الجيه|الاسبوع|اسبوع|اسبوعين|الشهر|شهر|شهرين|يوم|يومين|ايام|سنه|السنه";
+  var CMD_NUMKEYS = Object.keys(CMD_NUMW).join("|");
+  function cmdLoose(w) {
+    return w.replace(/ا/g, "[اأإآ]").replace(/ه/g, "[هة]").replace(/ي/g, "[يى]").replace(/و/g, "[وؤ]");
+  }
+  function cmdRe(words) {
+    return new RegExp("(^|\\s)(?:ال)?[لبك]?(?:" + words.split("|").map(cmdLoose).join("|") + ")(?=\\s|$)", "g");
+  }
+  var CMD_STOP_RE = cmdRe(CMD_STOP);
+  var CMD_NOUN_RE = cmdRe(CMD_NOUNS);
+  var CMD_WD_RE = cmdRe(CMD_WDS.map(function(x) {
+    return x[0];
+  }).join("|"));
+  var CMD_NUM_RE = cmdRe(CMD_NUMKEYS);
+  function cmdStripRaw(raw, keepNouns) {
+    var out = " " + String(raw == null ? "" : raw).replace(/[،,؛;!؟?"«»]/g, " ") + " ";
+    if (!keepNouns) out = out.replace(CMD_NOUN_RE, " ");
+    out = out.replace(CMD_STOP_RE, " ").replace(CMD_WD_RE, " ").replace(CMD_NUM_RE, " ");
+    out = out.replace(/(^|\s)[\d٠-٩۰-۹]{1,6}(?::[\d٠-٩۰-۹]{1,2})?(?=\s|$)/g, " ");
+    return out.replace(/\s+/g, " ").trim();
+  }
+  function cmdCat(n) {
+    n = String(n || "");
+    if (/مواصلات|تاكسي|مشوار|اتوبيس|ميكروباص|بنزين|اوبر|كريم/.test(n)) return "transport";
+    if (/شاي|قهوه|نسكافيه|كوفي/.test(n)) return "tea";
+    if (/لبان|سجاير|اندومي/.test(n)) return "gum";
+    if (/مناديل|كلينكس/.test(n)) return "tissue";
+    if (/مياه|ميه|عصير|بيبسي|كولا/.test(n)) return "water";
+    return "other";
+  }
+  function cmdDays() {
+    var out = [], t = todayKey(), i, k;
+    if (typeof days === "undefined" || !days) return [t];
+    for (i = -1; i <= 62; i++) {
+      k = addDays(t, i);
+      if (days[k]) out.push(k);
+    }
+    if (!out.length) out.push(t);
+    return out;
+  }
+  function cmdFind(kind, q, dayHint) {
+    var out = [], toks = String(q || "").split(" ").filter(Boolean), ks = dayHint ? [dayHint] : cmdDays(), i, j;
+    for (i = 0; i < ks.length; i++) {
+      var d = getDay(ks[i]) || {};
+      var arr = kind === "task" ? d.tasks || [] : kind === "event" ? d.evs || [] : d.expenses || [];
+      for (j = 0; j < arr.length; j++) {
+        var it = arr[j];
+        if (!it || !it.id) continue;
+        if (kind === "event" && it.del) continue;
+        var txt = cmdNorm(kind === "expense" ? (it.n || "") + " " + (it.c || "") : it.t || "");
+        var hit = true, x, y;
+        for (x = 0; x < toks.length && hit; x++) {
+          var vars = [toks[x], toks[x].replace(/^ال/, ""), toks[x].replace(/^[لبك]/, "")], found = false;
+          for (y = 0; y < vars.length; y++) if (vars[y] && txt.indexOf(vars[y]) >= 0) {
+            found = true;
+            break;
+          }
+          if (!found) hit = false;
+        }
+        if (!hit && kind === "expense" && toks.length === 1 && /^\d+$/.test(toks[0])) hit = +it.a === +toks[0];
+        if (hit) out.push({ k: ks[i], it, kind });
+      }
+    }
+    return out;
+  }
+  function cmdPick(list) {
+    if (!list.length) return null;
+    var t = todayKey(), best = list[0], bi = 1e9, i;
+    for (i = 0; i < list.length; i++) {
+      var diff = Math.abs((/* @__PURE__ */ new Date(list[i].k + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(t + "T00:00:00")).getTime());
+      if (diff < bi) {
+        bi = diff;
+        best = list[i];
+      }
+    }
+    return best;
+  }
+  var CMD_VLEX = [
+    "الغي",
+    "الغى",
+    "الغاء",
+    "الغيه",
+    "كنسل",
+    "كانسل",
+    "امسح",
+    "امسحي",
+    "احذف",
+    "شيل",
+    "شيلها",
+    "ضيف",
+    "ضيفلي",
+    "اضف",
+    "اضيف",
+    "زود",
+    "زودلي",
+    "حط",
+    "حطلي",
+    "سجل",
+    "سجللي",
+    "اعمل",
+    "خلي",
+    "عايز",
+    "عاوز",
+    "فكرني",
+    "ذكرني",
+    "نبهني",
+    "افتكرني",
+    "خلصت",
+    "خلص",
+    "علم",
+    "عملتها",
+    "تم",
+    "غير",
+    "عدل",
+    "اجل",
+    "مد",
+    "قدم",
+    "افتح",
+    "افتحلي",
+    "وريني",
+    "وديني",
+    "خدني",
+    "روح",
+    "خش",
+    "ادخل",
+    "اذهب",
+    "صرفت",
+    "دفعت",
+    "اشتريت",
+    "صرف",
+    "دفع",
+    "عرض"
+  ];
+  var CMD_WLEX = ["النهارده", "بكره", "امبارح", "غدا"];
+  function cmdDayPhrase(k) {
+    var w = cmdDayWord(k);
+    return (w ? w + " " : "") + cmdDateTxt(k);
+  }
+  function cmdItemWords(kind, x, k) {
+    var t = "";
+    if (kind === "event" && x.s) t = cmdClockWords(cmdTimeFromMs(x.s));
+    else if (kind === "task" && x.r) t = cmdClockWords(cmdTimeFromR(x.r));
+    else if (kind === "expense") t = cmdDigits(x.a) + " جنيه";
+    var nm = x.t || x.n || "";
+    return t ? t + " «" + nm + "»" : "«" + nm + "»";
+  }
+  function cmdHourHit(kind, tm, k) {
+    var out = [], hs = tm.amb ? [tm.h, (tm.h + 12) % 24] : [tm.h], mi = tm.mi || 0, i, arr;
+    if (kind === "event") {
+      arr = (getDay(k).evs || []).filter(function(x) {
+        return !x.del;
+      });
+      for (i = 0; i < arr.length; i++) {
+        var d = new Date(arr[i].s);
+        if (hs.indexOf(d.getHours()) >= 0 && d.getMinutes() === mi) out.push({ k, it: arr[i], kind: "event" });
+      }
+    } else if (kind === "task") {
+      arr = getDay(k).tasks || [];
+      for (i = 0; i < arr.length; i++) {
+        var r = cmdTimeFromR(arr[i].r);
+        if (r && hs.indexOf(r.h) >= 0 && (r.mi || 0) === mi) out.push({ k, it: arr[i], kind: "task" });
+      }
+    }
+    return out;
+  }
+  function cmdNoun(kind) {
+    return kind === "task" ? "مهام" : kind === "expense" ? "مصاريف" : "مواعيد";
+  }
+  function cmdPlanWords(p) {
+    if (!p || typeof p !== "object") return "";
+    if (p.intent === "task") return "«" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
+    if (p.intent === "event") return "موعد «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
+    if (p.intent === "spend") return "مصروف " + cmdDigits(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
+    if (p.intent === "del") return "إلغاء «" + (p.name || "") + "»";
+    if (p.intent === "delall") return "إلغاء " + cmdDigits((p.ids || []).length) + " " + cmdNoun(p.kind);
+    if (p.intent === "move") return "تغيير «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt(p.time) : "");
+    if (p.intent === "done") return "تعليم «" + (p.name || "") + "» خلصت";
+    if (p.intent === "open") return "فتح " + (CMD_SECNAME[p.sec] || "قسم");
+    if (p.intent === "batch") return cmdDigits((p.plans || []).length) + " خطوات";
+    return "";
+  }
+  function cmdDoneWords(p) {
+    if (!p || typeof p !== "object") return "";
+    if (p.intent === "task") return "ضفت «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
+    if (p.intent === "event") return "حجزت «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
+    if (p.intent === "spend") return "سجلت مصروف " + cmdDigits(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
+    if (p.intent === "del") return "لغيت «" + (p.name || "") + "»";
+    if (p.intent === "delall") return "لغيت " + cmdDigits((p.ids || []).length) + " " + cmdNoun(p.kind);
+    if (p.intent === "move") return "غيّرت «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt(p.time) : "");
+    if (p.intent === "done") return "علّمت «" + (p.name || "") + "» خلصت";
+    if (p.intent === "open") return "فتحت " + (CMD_SECNAME[p.sec] || "قسم");
+    if (p.intent === "gear") return "فتحت الإعدادات";
+    return "";
+  }
+  function cmdSharedDay(plans) {
+    var seen = {}, list = [], i, k;
+    for (i = 0; i < plans.length; i++) {
+      k = plans[i] && plans[i].k;
+      if (k && !seen[k]) {
+        seen[k] = 1;
+        list.push(k);
+      }
+    }
+    return list.length === 1 ? " — " + cmdDayPhrase(list[0]) : "";
+  }
+  function cmdMultiAsk(plans) {
+    var lines = [], clean = [], i, w;
+    for (i = 0; i < plans.length; i++) {
+      var pl0 = plans[i];
+      if (pl0 && pl0.intent === "ask" && pl0.kind === "delall" && pl0.partial) pl0 = pl0.partial;
+      if (pl0 && pl0.intent !== "ask") clean.push(pl0);
+    }
+    plans = clean;
+    for (i = 0; i < plans.length; i++) {
+      w = cmdPlanWords(plans[i]);
+      if (w) lines.push(cmdDigits(i + 1) + ") " + w);
+    }
+    var head = (plans.length === 1 ? "هعمل حاجة واحدة" : "هعمل " + cmdDigits(plans.length) + " حاجة") + cmdSharedDay(plans) + ":";
+    return {
+      intent: "ask",
+      kind: "batch",
+      partial: { intent: "batch", plans },
+      head,
+      lines,
+      q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
+    };
+  }
+  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm, cmdNumConvert, cmdHourName, cmdLoose };
+})();

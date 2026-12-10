@@ -6,7 +6,11 @@
   "scripts": {
     "web:sync": "node scripts/sync-web.mjs",
     "android:sync": "npm run web:sync && npx cap sync android",
-    "android:build": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:build": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "build:web": "node src/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-force-exit tests/*.test.mjs",
+    "build:test": "node src/build.mjs --test"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",
@@ -14,6 +18,8 @@
     "@capacitor/local-notifications": "7.0.7"
   },
   "devDependencies": {
-    "@capacitor/cli": "7.6.11"
+    "@capacitor/cli": "7.6.11",
+    "typescript": "7.0.2",
+    "esbuild": "0.28.2"
   }
 }

@@ -5,6 +5,7 @@ import { mkdirSync, copyFileSync, rmSync } from 'node:fs';
 
 const FILES = [
   'index.html',
+  'app.js',
   'pdf.min.js',
   'pdf.worker.min.js',
   'config.js',
