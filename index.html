@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.29'};
+var APP_VER={name:'0.1.30'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -4057,7 +4057,7 @@ document.addEventListener('change',function(e){
    كله على الجهاز: مفيش سيرفر ولا مفتاح ولا نت. القارئ هنا بيحوّل الجملة المصرية
    لخطة (أو أكتر)، والمنفّذ بيعملها في بيانات يومي نفسها. */
 /* >>> cmd-core */
-var CMDPEND = null, CMDLAST = null, CMDSLEARN = null, CMDNOTE = null;
+var CMDPEND = null, CMDLAST = null, CMDSLEARN = null, CMDNOTE = null, CMDSENT = '';
 
 /* ---------- الجمل اللي اتعلمها من تصحيحه ----------
    أول مرة بيسأل سؤال واحد وبياخد الرد، فبيحفظ الجملة + الرد عشان المرة الجاية
@@ -4065,9 +4065,13 @@ var CMDPEND = null, CMDLAST = null, CMDSLEARN = null, CMDNOTE = null;
    فلو قلتها بكرة تتحسب من بكرة. */
 var CMDLEARN = {};
 try { CMDLEARN = JSON.parse(localStorage.getItem('yawmi.cmdlearn') || '{}') || {} } catch (e) { CMDLEARN = {} }
+/* وقفنا نحفظ نص جمله. المحفوظ القديم لسه مقروء عشان لو حب يمسحه، بس مفيش
+   حاجة جديدة بتتحفظ: الفهم من المخ في كل مرة، ومش بنخزّن كلامه. */
+var CMDLEARN_ON = false;
 function cmdLearnSave(){ try { localStorage.setItem('yawmi.cmdlearn', JSON.stringify(CMDLEARN)) } catch (e) {} }
 function cmdLearnGet(s){ var k = cmdNorm(s); return k ? (CMDLEARN[k] || null) : null }
 function cmdLearnSet(s, kind, value, label){
+  if (!CMDLEARN_ON) return;
   var key = cmdNorm(s);
   if (!key || !kind || value == null || value === '') return;
   CMDLEARN[key] = { kind: kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
@@ -4603,6 +4607,9 @@ function cmdParse1(raw){
   var remV = cmdHas(s, 'فكرني|ذكرني|نبهني|افتكرني');
   var evW = /موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله|دكتور|عياده|انترفيو|درس|كورس/.test(s);
   var tkW = /مهمه|تاسك|واجب|مهام/.test(s);
+  /* سؤال مش أمر: «شوف احنا فين»، «فاضل كام»، «النهارده فيه ايه» — مينفعش يبقى موعد */
+  var isQ = /[؟?]/.test(String(raw)) || /(^|\s)(ايه|فين|فينه|امتي|امتى|كام|مين|ليه|ازاي|هل|ولا)(\s|$)/.test(s) || /شوف\s+(احنا|انا|هو|هي)/.test(s);
+  if (isQ && !addV && !remV && !evW && !tkW) return { intent: 'ask', q: 'مش فاهم الجملة دي. اكتبها كأمر بسيط: «ضيف موعد ...» أو «الغي ...».' };
   var intent = (addV || remV || tkW || evW) ? ((evW && !tkW) ? 'event' : 'task') : ((tm || when || rel) ? 'event' : '');
   if (!intent) {
     var g = cmdGuess(s, when, tm);
@@ -4610,6 +4617,8 @@ function cmdParse1(raw){
     return { intent: 'ask', q: 'مش فاهم الأمر. جرّب: «افتح المهمات» · «ضيف مهمة سلّم الواجب الجمعة ٥ العصر» · «بكرة ٥ العصر دكتور» · «صرفت خمسين جنيه أكل» · «الغي موعد الساعة ٩ النهارده»' };
   }
   if (!title) return { intent: 'ask', q: (intent === 'event' ? 'الموعد ده عن إيه؟' : 'المهمة دي إيه؟') };
+  /* جملة كاملة مش عنوان: العنوان لازم يبقى اسم قصير */
+  if (title.split(' ').length > 7) return { intent: 'ask', q: 'الجملة طويلة. اسمها إيه باختصار؟' };
   var k = (when && when.k) || (rel && rel.k) || todayKey(), dl = (when && when.label) || (rel && rel.txt) || null;
   if (rel && rel.time && !tm) tm = rel.time;
   if (intent === 'event' && !tm) {
@@ -4688,7 +4697,7 @@ function cmdAnswer(raw){
     if (p.kind === 'period') lv = cmdPeriod(s);
     else if (p.kind === 'amount') { var am2 = /(?:^|\s)(\d{1,6})(?=\s|$)/.exec(s); lv = am2 ? am2[1] : null }
     else if (p.kind === 'time' && plan.time) lv = p2(plan.time.h) + ':' + p2(plan.time.mi);
-    if (lv) { cmdLearnSet(p.sent, p.kind, lv, String(raw).trim()); CMDSLEARN = p.sent }
+    if (lv && CMDLEARN_ON) { cmdLearnSet(p.sent, p.kind, lv, String(raw).trim()); CMDSLEARN = p.sent }
   }
   var plans = [], i;
   if (p.plans) plans = p.plans.slice();
@@ -4705,6 +4714,7 @@ function cmdAnswer(raw){
 }
 
 function cmdAutoAnswer(rawS){
+  if (!CMDLEARN_ON) return null;
   var l = cmdLearnGet(rawS);
   if (!l || !l.kind || l.value == null) return null;
   var first = cmdParse1(rawS);
@@ -4718,9 +4728,35 @@ function cmdAutoAnswer(rawS){
   return plan;
 }
 
+/* ---------- كلامه عن الشريط نفسه، مش أمر ----------
+   «انت ما تحفظش النص بتاع الجمله انت افهم المراد» مش أمر بيتنفذ في بياناته،
+   ده تصحيح لطريقة شغلي. لازم يتفهم هنا محليًا حتى لو النت قطع، ويتنفذ فعلًا:
+   وقف حفظ الجمل وامسح اللي اتحفظ. */
+function cmdMeta(raw){
+  var s = cmdNorm(raw);
+  if (!s || s.split(' ').length < 2) return null;
+  var aboutBar = /حفظ|حافظ|تحفظ|تتحفظ|تعلم|بتتعلم|جمل|نص|مراد|معني|فهم|فاهم|بتفهم|مبتفهمش|غبي|ذكي/.test(s);
+  if (!aboutBar) return null;
+  var noMem = /(ما|مش|مت)\s*تحفظ|متحفظش|ماتحفظش|متتحفظش|بلاش\s*تحفظ|بطل\s*تحفظ|بطّل\s*تحفظ|مش\s*عايزك\s*تحفظ|(ما|مش|مت)\s*تتعلم/.test(s);
+  if (noMem) {
+    var had = cmdLearnList().length;
+    CMDLEARN = {}; cmdLearnSave(); CMDLEARN_ON = false;
+    return { intent: 'ask', meta: 1, q: 'تمام — بطّلت أحفظ الجمل. مش هحفظ نص كلامك تاني، هفهم المراد كل مرة من الأول.' + (had ? ' ومسحت ' + cmdDigits(had) + ' جملة كانت محفوظة.' : '') };
+  }
+  if (/افهم\s*(المراد|المعني|القصد)|فهم\s*المراد/.test(s)) {
+    CMDLEARN_ON = false;
+    return { intent: 'ask', meta: 1, q: 'ماشي — هفهم المراد مش الحروف، ومش هحفظ نص الجملة.' };
+  }
+  if (/(انت|انتي|هو)\s*(غبي|مش فاهم|مبتفهمش|مش بتفهم)|حاسسك\s*غبي/.test(s)) {
+    return { intent: 'ask', meta: 1, q: 'معلش. اكتب الجملة اللي محتاجها بصيغة تانية وأنا أحاول أفهمها.' };
+  }
+  return null;
+}
 function cmdParse(raw){
   var rawS = String(raw == null ? '' : raw).trim();
   if (!rawS) return { intent: 'ask', q: 'اكتب الأمر الأول.' };
+  var mt = cmdMeta(rawS);
+  if (mt) { CMDPEND = null; return mt }
   if (CMDPEND) {
     var ans = cmdAnswer(rawS);
     if (ans) return ans;
@@ -5337,6 +5373,8 @@ function cmdFindLoose(kind, ti, k) {
 }
 function cmdTitleFix(t){
   var s = String(t || '').replace(/\s+/g, ' ').trim(), i;
+  if (s.split(' ').length > 8) return '';
+  if (s && CMDSENT && cmdNorm(s) === cmdNorm(CMDSENT)) return '';
   for (i = 0; i < 3; i++) s = s.replace(/^(انه|إنه|ان|أن|إن|في|على|علي|بقى|كمان)\s+/, '');
   if (/^(ان|أن|إن|في|ده|دي|هو|هي|حاجه|حاجة|على|علي)$/.test(s)) return '';
   return s;
@@ -5351,7 +5389,7 @@ function cmdActPlan(a) {
   if (op === 'add') {
     if (!ti && amt > 0) op = 'spend';
     else {
-      if (!ti) return null;
+      if (!ti) return { intent: 'ask', q: 'الحاجة دي اسمها إيه باختصار؟' };
       if (kind === 'expense') return { intent: 'spend', k: k, amount: amt > 0 ? amt : 0, note: ti };
       if (kind === 'event') { if (!tm) return { intent: 'ask', q: 'الساعة كام في «' + ti + '»؟' }; return { intent: 'event', k: k, title: ti, time: tm, remind: true } }
       return { intent: 'task', k: k, title: ti, time: tm, remind: !!tm };
@@ -5436,9 +5474,9 @@ function cmdAiAsk(raw){
     if (tk) hd.Authorization = 'Bearer ' + tk;
     var lastA = CMDLAST ? { op: CMDLAST.op || '', kind: CMDLAST.kind || '', name: CMDLAST.name || '', k: CMDLAST.k || '', time: CMDLAST.time || null } : null;
     return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 2, ctx: CMDCTX, last: lastA }) });
-  }).then(function (r) { return r.ok ? r.json() : null })
-    .then(function (j) { return cmdSan(j) })
-    .catch(function () { return null });
+  }).then(function (r) { return r.ok ? r.json() : 'down' })
+    .then(function (j) { if (j === 'down') return 'down'; if (j && j.err) return 'down'; return cmdSan(j) })
+    .catch(function () { return 'down' });
 }
 /* المسار السريع: أوامر قصيرة معروفة بالحرف، عشان الدوسة المتكررة تفضل فورية */
 var CMD_FAST_RE = [
@@ -5457,7 +5495,8 @@ function cmdSend(txt){
   if (!raw) { var i = document.getElementById('cmdIn'); if (i) i.focus(); return }
   var inp = document.getElementById('cmdIn'); if (inp) inp.value = '';
   cmdLogAdd({ w: 'u', t: raw });
-  var hadPend = !!CMDPEND, p, fixp = null;
+  var hadPend = !!CMDPEND, p, fixp = null, pend0 = CMDPEND;
+  CMDSENT = raw;
   try { p = cmdParse(raw) } catch (e) { p = { intent: 'ask', q: 'مقدرتش أقرا الأمر ده، جرّب صيغة تانية.' } }
   try { fixp = cmdFix(raw) } catch (e) { fixp = null }
   if (fixp) { CMDPEND = null; p = fixp }
@@ -5477,8 +5516,14 @@ function cmdSend(txt){
   if (!cmdAiReady()) { local(true); return }
   cmdDrawLog();
   cmdAiAsk(raw).then(function (out) {
-    if (!out) { local(true); return }
+    /* المخ رد: أي سؤال معلّق اتولد من قراءة الكلمات لنفس الجملة يتلغى، وإلا الرسالة
+       الجاية (زي دوسة «٨ بالليل») تتفسّر إجابة عليه وتعمل موعد بايظ */
+    CMDPEND = pend0;
+    if (out === 'down') { local(true); return }
+    if (!out) { cmdDone(raw, { say: 'مش فاهم الجملة دي. قولها بصيغة تانية وأنا أحاول.' }); return }
     if (out.ask) { cmdDone(raw, { say: out.ask }); return }
+    /* تأكيد الإلغاء الجماعي لازم يتسلّح هنا بصراحة عشان الأزرار شايلة الخطة */
+    if (out.plan && out.plan.intent === 'ask' && out.plan.kind === 'delall' && out.plan.partial) CMDPEND = { kind: 'delall', partial: out.plan.partial, q: out.plan.q };
     if (!out.plan) { cmdDone(raw, { say: out.answer }); return }
     var res;
     try { res = cmdDo(out.plan) } catch (e) { res = { say: 'المخ رجّع أمر مش مفهوم.' } }
