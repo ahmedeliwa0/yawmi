@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.40'};
+var APP_VER={name:'0.1.41'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -5045,7 +5045,8 @@ function cmdActPlan(a) {
   }
   if (op === 'edit') {
     var mtime = nt || tm;
-    if (!mtime) return { intent: 'ask', q: 'أحطّه إمتى؟' };
+    if (!mtime && nk) mtime = pick.kind === 'task' ? cmdTimeFromR(pick.it.r) : cmdTimeFromMs(pick.it.s);
+    if (!mtime && !(nk && pick.kind === 'task')) return { intent: 'ask', q: 'أحطّه إمتى؟' };
     return { intent: 'move', k: nk || k, id: pick.it.id, name: pick.it.t || '', kindOf: pick.kind, time: mtime };
   }
   return { intent: 'del', kind: pick.kind, k: pick.k, id: pick.it.id, name: pick.it.t || pick.it.n || '', others: hit.length - 1 };
@@ -5055,7 +5056,7 @@ function cmdSan(j) {
   var acts = j.actions instanceof Array ? j.actions : null, plans = [], i, pl;
   if (acts) for (i = 0; i < acts.length && i < 12; i++) { pl = cmdActPlan(acts[i]); if (pl) plans.push(pl) }
   if (plans.length) {
-    var ans = String(j.answer || '').trim().slice(0, 400);
+    var ans = '';
     return plans.length === 1 ? { plan: plans[0], answer: ans } : { plan: cmdMultiAsk(plans), answer: ans };
   }
   var it = String(j.intent || '');
@@ -5097,6 +5098,29 @@ function cmdDataCtx(){
 }
 /* Time period guard: the model may misread «مش الصبح» or guess a bare hour. */
 function cmdLatin(x){ return String(x || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d) }) }
+/* Day guard: weekday names and بكره/بعد بكره are resolved here from the real calendar. */
+function cmdDayNorm(x){ return cmdLatin(x).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/(^|\s)لل/g, '$1ال').replace(/(^|\s)لبكر/g, '$1بكر').replace(/(^|\s)لبعد(\s)/g, '$1بعد$2') }
+function cmdDayGuard(raw, j){
+  if (!j || !(j.actions instanceof Array)) return j;
+  var t = ' ' + cmdDayNorm(raw) + ' ', hits = [], today = todayKey(), dow = new Date().getDay(), m, i, a;
+  if (/(^|\s)بعد\s*بكر[هة](\s|$)/.test(t)) hits.push(2);
+  else if (/(^|\s)بكر[هة](\s|$)/.test(t)) hits.push(1);
+  if (/(^|\s)(النهارد[هة]?|انهارد[هة]?|الليله)(\s|$)/.test(t)) hits.push(0);
+  var names = [['الاحد', 0], ['الاتنين', 1], ['الاثنين', 1], ['التلات', 2], ['الثلاثاء', 2], ['الاربع', 3], ['الاربعاء', 3], ['الخميس', 4], ['الجمعه', 5], ['السبت', 6]];
+  for (i = 0; i < names.length; i++) if (t.indexOf(' ' + names[i][0] + ' ') >= 0) hits.push(((names[i][1] - dow + 7) % 7) || 7);
+  if (hits.length !== 1) return j;
+  var tk = addDays(today, hits[0]);
+  for (i = 0; i < j.actions.length; i++) {
+    a = j.actions[i];
+    if (a.op === 'edit') {
+      if (!a.newDay && !a.newTime && (a.day || today) !== tk) a.newDay = tk;
+      else if (a.newTime && !a.newDay && (a.day || today) !== tk && /(^|\s)(خليه|خليها|حطه|حطها|انقله|انقلها|نقل)/.test(t)) a.newDay = tk;
+    } else if (a.op === 'add' || a.op === 'spend' || a.op === 'list' || a.op === 'query') {
+      if (!a.day || a.day === today) a.day = tk;
+    }
+  }
+  return j;
+}
 function cmdPeriodGuard(raw, j){
   if (!j || !(j.actions instanceof Array)) return j;
   var t = cmdLatin(raw), neg = /(^|\s)(مش|مو|مش عايزه?|ماشي)\s*(ب|ال|بال)?(صبح|صباح|ص)(\s|$)/.test(t) ? 'pm' : /(^|\s)(مش|مو|مش عايزه?)\s*(ب|ال|بال)?(ليل|مساء|مسا|عصر|عشا|م)(\s|$)/.test(t) ? 'am' : '';
@@ -5145,7 +5169,7 @@ function cmdAiAsk(raw, retried, withIndex){
     return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 5, ctx: CMDCTX.slice(-4), last: lastA, data: dc, ask: CMDASK || '',
       pend: (CMDPEND && CMDPEND.kind === 'batch') ? { q: String(CMDPEND.q || ''), plans: (CMDPEND.partial && CMDPEND.partial.plans) || [] } : null }) });
   }).then(function (r) { return r.ok ? r.json() : 'down' })
-    .then(function (j) { if (j === 'down' || (j && j.err)) return aiRetry(raw, retried, withIndex); if (j && j.intent === 'need_data') return withIndex ? { ask: 'تقصد أنهي حاجة بالظبط؟' } : cmdAiAsk(raw, retried, true); j = cmdPeriodGuard(raw, j); if (j && j.ask) return j; return cmdSan(j) })
+    .then(function (j) { if (j === 'down' || (j && j.err)) return aiRetry(raw, retried, withIndex); if (j && j.intent === 'need_data') return withIndex ? { ask: 'تقصد أنهي حاجة بالظبط؟' } : cmdAiAsk(raw, retried, true); j = cmdPeriodGuard(raw, cmdDayGuard(raw, j)); if (j && j.ask) return j; return cmdSan(j) })
     .catch(function () { return aiRetry(raw, retried, withIndex) });
 }
 function aiRetry(raw, retried, withIndex) {
