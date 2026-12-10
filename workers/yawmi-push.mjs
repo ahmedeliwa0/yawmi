@@ -150,6 +150,12 @@ const AI_SCHEMA={type:'object',properties:{
   actions:{type:'array',items:AI_ACT},
   answer:{type:'string'},clarify:{type:'string'}},
   required:['intent','actions','answer','clarify']};
+function pendLines(p){
+  if(!p||typeof p!=='object') return '';
+  const a=Array.isArray(p.plans)?p.plans:[];
+  const rows=a.slice(0,12).map((x,i)=>(i+1)+') '+String((x&&x.intent)||'')+' '+String((x&&x.title)||'')+' '+String((x&&x.day)||'')+' '+String((x&&x.time)||''));
+  return (p.q?('السؤال اللي اتسأل: '+String(p.q).slice(0,200)+'\n'):'')+rows.join('\n');
+}
 function dataLines(d){
   if(!d||typeof d!=='object') return '';
   const out=[];
@@ -162,7 +168,7 @@ function dataLines(d){
   }
   return out.join('\n');
 }
-async function askAI(env,q,ctx,lastAct,data){
+async function askAI(env,q,ctx,lastAct,data,ask,pend){
   const n=now(), dt=dkey(n);
   const wd=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][new Date(Date.UTC(n.Y,n.M-1,n.D)).getUTCDay()];
   const prompt=[
@@ -178,14 +184,15 @@ async function askAI(env,q,ctx,lastAct,data){
     '  add (مهمة أو موعد أو مصروف جديد) · edit (تغيير ميعاد) · delete (مسح حاجة واحدة) · cancel (إلغاء موعد أو كل مواعيد اليوم) · complete (خلّص مهمة) · list أو query (يعرض له يومه) · spend (مصروف بمبلغ) · open (يفتح قسم) · settings (الترس/الإعدادات).',
     'kind: event للمواعيد والاجتماعات والامتحانات والدكاترة، task للمهام، expense للمصروف.',
     'day: تاريخ YYYY-MM-DD. «بكره» غدًا، «بعد بكرة» بعده، «الجمعة» أقرب جمعة جاية، «الأسبوع الجاي» +٧ أيام، «آخر الشهر» آخر يوم في الشهر. لو مفيش يوم خليها تاريخ اليوم.',
-    'time: HH:MM بنظام ٢٤ ساعة. «٥ العصر»=17:00، «٨ بالليل»=20:00، «الضهر»=12:00، «نص الليل»=00:00. لو مفيش وقت مذكور سيبها "".',
+    'time: HH:MM بنظام ٢٤ ساعة. «٥ العصر»=17:00، «٨ بالليل»=20:00، «الضهر»=12:00، «نص الليل»=00:00. لو مفيش وقت مذكور سيبها "" — ممنوع تحط وقت من نفسك (ممنوع 18:00 كافتراضي).',
     'title: اسم الحاجة زي ما قاله من غير كلمات الأمر («فكرني»، «ضيف مهمة»، «الغي») ومن غير الوقت واليوم.',
-    'title لازم يبقى ٢-٤ كلمات زي «دكتور اسنان» أو «مذاكرة فيزيا». ممنوع تحط جملة المستخدم كلها ولا جزء كبير منها كعنوان؛ لو مش واضح الحاجة اسمها ايه استخدم clarify.',
+    'title لازم يبقى ٢-٤ كلمات: اسم الحاجة بس، زي «دكتور اسنان» أو «مذاكرة فيزيا» أو «فيزياء فصل ١». ممنوع تحط جملة المستخدم ولا جزء كبير منها، وممنوع يبدأ بفعل أمر (ضيف، الغي، حط، سجل، فكرني، اعمل). لو مش عارف اسم الحاجة في كلمتين استخدم clarify — التطبيق بيرفض أي عنوان بيقرا كجملة.',
     'edit: day/time الحاليين لو مذكورين، وnewDay/newTime الجداد.',
     'cancel: لو قال «كل مواعيد النهارده» أو «النهارده كله» خلي scope=day وtitle فاضي. لو موعد واحد بالاسم أو بالساعة خلي scope=one وحط title أو time.',
     'list/query: حط day اللي بيسأل عنه (فاضي = النهارده).',
     'spend: amount بالجنيه وnote وصف المصروف.',
     'ممنوع تخترع يوم أو مبلغ أو اسم مش مذكور. لو مش متأكد من حاجة ضرورية استخدم clarify بدل التخمين.',
+    'مفيش رجوع لكلمات مفتاحية في التطبيق: لو ما رجّعتش actions مفهومة، مفيش حاجة هتتكتب. فمتخمنش عشان تسد.',
     'لكن لو المستخدم قال اسم واضح («دكتور»، «الاجتماع»، «سلم الواجب») أو ساعة، نفّذ الإلغاء أو التعديل أو الإنجاز على طول من غير سؤال — التطبيق بيلاقي الحاجة بنفسه وبيتأكد بعدها. متسألش إلا لو مفيش أي اسم ولا وقت ولا نوع.',
     'أمثلة: «فكرني أذاكر فيزيا بكره» → act, [{op:add,kind:task,title:مذاكرة فيزيا,day:غدًا}]. «الغاء المواعيد النهاردم» → act, [{op:cancel,kind:event,scope:day,day:اليوم}]. «بكره عندي إيه؟» → act, [{op:list,day:غدًا}].',
     (data?('دي بياناته الحقيقية في يومي (استخدمها عشان تفهم قصده وتجاوب أسئلته، ومتخترعش حاجة مش فيها):\n'+dataLines(data)):''),
@@ -196,12 +203,14 @@ async function askAI(env,q,ctx,lastAct,data){
     'لو الجملة كلام عن طريقة شغلك انت مش أمر في بياناته (زي «متخزّنش كلامي، افهم المراد»، «بلاش تحفظ الجمل»، «انت مش فاهم») رجّع intent=answer واكتب في answer سطر واحد قصير بالعامية إنك فهمت وإنك مش هتحفظ نص كلامه، وactions فاضية. في الحالة دي ممنوع intent=none.',
     'intent=none للحالات اللي مفيهاش أي معنى مفهوم بس. لو فيه أي قصد واضح افهمه ورد.',
     'لو المستخدم بيصحّح حاجة قالها قبل كده («لا ١٠ بليل»، «خليها بكره»، «خليها ١١ الصبح»، «امسحها») لازم تستخدم edit أو delete على نفس الحاجة اللي في السياق — ممنوع add جديد. لو قال «مش دي» اسأله سؤال واحد قصير.',
+    (ask?('آخر سؤال سألته للمستخدم: «'+ask+'». لو ردّه ده بيجاوب على السؤال ده، اعتبره إجابة وكمّل نفس الخطة على أساسه — ممنوع تعمل حاجة جديدة من غير علاقة بالسؤال.'):''),
+    (pend?('فيه خطة معروضة على المستخدم مستنية تأكيد:\n'+pendLines(pend)+'\nلو المستخدم عدّل فيها أو طلب حاجة تانية، رجّع الخطة المعدّلة كاملة في actions (كل الخطوات، مش الفرق بس).'):''),
     'جملة المستخدم: «'+q+'»'
   ].join('\n');
   const models=[
     {n:'gemini-3.5-flash',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:1024,thinkingConfig:{thinkingBudget:0}},to:7000},
-    {n:'gemini-3.5-flash-lite',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256},to:12000},
-    {n:'gemini-flash-lite-latest',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:256},to:12000}
+    {n:'gemini-3.5-flash-lite',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:1024},to:12000},
+    {n:'gemini-flash-lite-latest',gc:{temperature:0,responseMimeType:'application/json',responseSchema:AI_SCHEMA,maxOutputTokens:1024},to:12000}
   ];
   let last='no_model', why='', sawRate=false;
   for(const M of models){
@@ -322,7 +331,9 @@ export default {
       const ctxA=(b&&Array.isArray(b.ctx))?b.ctx.slice(-6).map(x=>({u:String((x&&x.u)||'').slice(0,160),a:String((x&&x.a)||'').slice(0,160)})):[];
       const lastA=(b&&b.last&&typeof b.last==='object')?{id:'x',op:String(b.last.op||'').slice(0,12),kind:String(b.last.kind||'').slice(0,10),name:String(b.last.name||'').slice(0,40),k:String(b.last.k||'').slice(0,10),time:(b.last.time&&typeof b.last.time==='object')?{h:+b.last.time.h||0,mi:+b.last.time.mi||0}:null}:null;
       const dataCtx=(b&&b.data&&typeof b.data==='object')?b.data:null;
-      const out=await askAI(env,q,ctxA,lastA,dataCtx);
+      const askA=(b&&typeof b.ask==='string')?b.ask.slice(0,200):'';
+      const pendA=(b&&b.pend&&typeof b.pend==='object')?{q:String(b.pend.q||'').slice(0,200),plans:Array.isArray(b.pend.plans)?b.pend.plans.slice(0,12):[]}:null;
+      const out=await askAI(env,q,ctxA,lastA,dataCtx,askA,pendA);
       ctx.waitUntil(ailog(env,{t:Date.now(),q:q.slice(0,60),intent:String((out&&out.intent)||''),model:String((out&&out.model)||''),err:String((out&&out.err)||''),why:String((out&&out.why)||'').slice(0,140),n:Array.isArray(out&&out.actions)?out.actions.length:0}));
       return new Response(JSON.stringify(out||{intent:'none'}),{headers:{...cors,'content-type':'application/json'}});
     }
