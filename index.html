@@ -739,7 +739,6 @@ label.btn{display:inline-block; cursor:pointer}
           <button data-act="tab" data-arg="camp">المعسكر</button>
           <button data-act="gospend">المصروفات</button>
           <button data-act="gomoments">لحظات مثيرة</button>
-          <button data-act="shareopen">مشاركة البيانات</button>
           <button data-act="gofun">الرحلات</button>
           <button data-act="tab" data-arg="cal">التقويم</button>
           <button data-act="tab" data-arg="study">الدراسة</button>
@@ -764,7 +763,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.42'};
+var APP_VER={name:'0.1.43'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -2422,6 +2421,7 @@ function settingsView(){
      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="exportdata">تصدير نسخة احتياطية</button><button class="btn" data-act="importdata">استيراد نسخة</button></div>'+
      '<input type="file" id="impF" accept=".json,application/json" hidden>'+
      '<div class="muted" style="font-size:13px;margin-top:10px">'+(n?('مستني يرفع: '+n+' تعديل. سيب التطبيق مفتوح على النت لحد ما يخلص.'):'كل حاجة متزامنة مع حسابك.')+'</div></div>';
+  h+='<div class="card"><h2>مشاركة البيانات</h2><div class="muted" style="font-size:13px;margin-top:8px">اختار كل البيانات أو أقسام معينة، وابعتها لأي مكان بنفسك.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="shareopen">مشاركة البيانات</button></div></div>';
   h+='<div class="card"><h2>المظهر</h2><button class="btn" data-act="theme" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>المظهر</span><b id="themeL" style="font-weight:500;color:var(--accent)"></b></button></div>';
   h+='<div class="card"><h2>الحساب</h2>'+
      '<div class="muted" style="font-size:13px;margin-top:8px">الخروج بيرجّعك لشاشة الدخول. بياناتك بتفضل على الجهاز زي ما هي، ومفيش حاجة بتتمسح.</div>'+
