@@ -38,8 +38,9 @@ function monthWeeks(y,m){
 /* ---------- state ---------- */
 /* the data roots: shapes are documented in norm() below; the interfaces arrive with the
    data layer step, so for now they are deliberately loose instead of half-inferred */
-var days:any={}, goals:any={pray:5, taskRate:80}, st:any={u:0};
-var moms:any={}, gone:any={};
+/* days, goals, st and moms come from src/data/store.ts: the build puts them in this
+   scope at the top, pointing at the same objects the store owns. */
+var gone:any={};
 var ui:any={
   tab:'day', dayKey:todayKey(),
   mY:new Date().getFullYear(), mM:new Date().getMonth(), sel:{},
@@ -66,45 +67,17 @@ function toast(msg,undo?){
   el.className='show'; hap(undo?[14,40,14]:12); clearTimeout(toastT); toastT=setTimeout(function(){el.className=''; el.style.pointerEvents=''},undo?2000:2200);
 }
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function norm(d){
-  try{d=JSON.parse(JSON.stringify(d||{}))}catch(e){d={}}
-  return {
-    u:(typeof d.u==='number')?d.u:0,
-    study:Array.isArray(d.study)?d.study:[],
-    tasks:Array.isArray(d.tasks)?d.tasks:[],
-    notes:Array.isArray(d.notes)?d.notes:[],
-    bike:Array.isArray(d.bike)?d.bike:[],
-    expenses:Array.isArray(d.expenses)?d.expenses:[],
-    cash:(typeof d.cash==='number'&&isFinite(d.cash)&&d.cash>=0)?d.cash:null,
-    pray:(d.pray&&typeof d.pray==='object'&&!Array.isArray(d.pray))?d.pray:{},
-    glow:(d.glow&&typeof d.glow==='object'&&!Array.isArray(d.glow))?d.glow:{},
-    ev:Array.isArray(d.ev)?d.ev:[],
-    evs:Array.isArray(d.evs)?d.evs:[],
-    hb:(d.hb&&typeof d.hb==='object'&&!Array.isArray(d.hb))?d.hb:{}, cg:(d.cg&&typeof d.cg==='object'&&!Array.isArray(d.cg))?d.cg:{},
-    wd:(d.wd&&typeof d.wd==='object'&&!Array.isArray(d.wd))?d.wd:{},
-    rv:(d.rv&&typeof d.rv==='object'&&!Array.isArray(d.rv))?d.rv:{}
-  };
-}
-function getDay(k){return days[k]||norm()}
-function editDay(k){if(!days[k]) days[k]=norm(); return days[k]}
 
 
+/* the store now lives in src/data/store.ts. These keep the old names in this scope so
+   every call site stays as it was; saveLocal/loadLocal stay here as thin wrappers
+   because they need this file's "storage is full" warning and the moment normaliser. */
+/* typed inside the store module; loose here until each part gets its own types */
+var norm:any = storeNorm, getDay:any = storeGet, editDay:any = storeEdit;
+function saveLocal(){ storeSave(lsFull) }
+function loadLocal(){ storeLoad(normMom) }
 /* ---------- storage ---------- */
 function lsFull(){ if(saveLocal.w) return; saveLocal.w=1; setTimeout(function(){saveLocal.w=0},60000); setTimeout(function(){toast('مساحة الجهاز امتلأت')},0) }
-function saveLocal(){
-  try{localStorage.setItem(LS,JSON.stringify({days:days,goals:goals,state:st}))}catch(e){lsFull()}
-  try{localStorage.setItem(LS+'.m',JSON.stringify(moms))}catch(e){lsFull()}
-}
-function loadLocal(){
-  try{var mm=JSON.parse(localStorage.getItem(LS+'.m')||'{}'); Object.keys(mm).forEach(function(i){moms[i]=normMom(mm[i],i)})}catch(e){}
-  try{
-    var raw=localStorage.getItem(LS); if(!raw) return;
-    var o=JSON.parse(raw);
-    if(o.days) Object.keys(o.days).forEach(function(k){days[k]=norm(o.days[k])});
-    if(o.goals) goals=Object.assign(goals,o.goals);
-    if(o.state) st=Object.assign(st,o.state);
-  }catch(e){}
-}
 var conn:any={s:'wait',t:'جاري الاتصال',at:0,lastUp:0};
 function agoTxt(ts){
   if(!ts) return 'لسه';
