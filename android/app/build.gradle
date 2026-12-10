@@ -10,8 +10,8 @@ android {
         // The Play bundle overrides this to 36 with -PyawmiTargetSdk=36, because
         // Play requires API 36 for new apps since 31 Aug 2026.
         targetSdkVersion (project.hasProperty('yawmiTargetSdk') ? project.property('yawmiTargetSdk') : rootProject.ext.targetSdkVersion)
-        versionCode 31
-        versionName "0.1.30"
+        versionCode 32
+        versionName "0.1.31"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
