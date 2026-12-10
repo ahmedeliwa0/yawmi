@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.36'};
+var APP_VER={name:'0.1.37'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -4481,6 +4481,12 @@ function cmdDoOne(p){
     var kb = p.k || todayKey(), rows2 = [], i5;
     var evsB = (getDay(kb).evs || []).filter(function (x) { return !x.del }).sort(function (a, b) { return (a.s || 0) - (b.s || 0) });
     var tksB = (getDay(kb).tasks || []).filter(function (x) { return !x.d });
+    if (p.kind === 'expense') {
+      var exB = getDay(kb).expenses || [], totalB = exB.reduce(function (sum, x) { return sum + (+x.a || 0) }, 0);
+      return { say: exB.length ? 'مصاريفك ' + cmdDayPhrase(kb) + ': ' + num(r2(totalB)) + ' جنيه (' + cmdDigits(exB.length) + ').' : 'مفيش مصاريف ' + cmdDayPhrase(kb) + '.' };
+    }
+    if (p.kind === 'task') evsB = [];
+    if (p.kind === 'event') tksB = [];
     for (i5 = 0; i5 < evsB.length; i5++) rows2.push('موعد ' + cmdClockWords(cmdTimeFromMs(evsB[i5].s)) + ' «' + (evsB[i5].t || '') + '»');
     for (i5 = 0; i5 < tksB.length; i5++) rows2.push('مهمة «' + (tksB[i5].t || '') + '»' + (tksB[i5].r ? ' الساعة ' + cmdClockWords(cmdTimeFromR(tksB[i5].r)) : ''));
     if (!rows2.length) return { say: 'مفيش حاجة ' + cmdDayPhrase(kb) + ' — يومك فاضي.' };
@@ -5005,7 +5011,7 @@ function cmdActPlan(a) {
   }
   if (op === 'open') return CMD_SECNAME[String(a.sec || '')] ? { intent: 'open', sec: String(a.sec) } : null;
   if (op === 'settings') return { intent: 'gear' };
-  if (op === 'list' || op === 'query') return { intent: 'brief', k: k, kind: kind || 'event' };
+  if (op === 'list' || op === 'query') return { intent: 'brief', k: k, kind: kind };
   /* الباقي محتاج نلاقي الحاجة في بياناته */
   var scopeDay = String(a.scope || '') === 'day', hit = [];
   if (kind === 'expense') hit = cmdFindLoose('expense', ti || note, k);
@@ -5070,26 +5076,26 @@ function cmdAiToken(){
     } catch (e) { res('') }
   });
 }
-/* بياناته الحقيقية اللي بتروح مع السؤال: النهارده وبكره. من غيرها المخ بيشوف
-   جملة لوحدها، فمش بيعرف «الاجتماع» ده ايه ولا «الموعد» اللي النهارده. */
+/* Send a compact index only when the model asks for it. */
 function cmdDataCtx(){
   var out = {}, nm = ['النهارده', 'بكره'], i, k, d;
   for (i = 0; i < 2; i++) {
     k = i ? addDays(todayKey(), 1) : todayKey();
     d = getDay(k) || {};
+    var evs = (d.evs || []).filter(function (x) { return !x.del }), tasks = d.tasks || [], ex = d.expenses || [];
     out[nm[i]] = {
-      k: k,
-      evs: (d.evs || []).filter(function (x) { return !x.del }).slice(0, 12).map(function (x) {
+      ne: evs.length, nt: tasks.length, nx: ex.length,
+      evs: evs.slice(0, 8).map(function (x) {
         var t = new Date(x.s);
-        return { t: String(x.t || '').slice(0, 60), hm: p2(t.getHours()) + ':' + p2(t.getMinutes()) };
+        return { t: String(x.t || '').slice(0, 22), hm: p2(t.getHours()) + ':' + p2(t.getMinutes()) };
       }),
-      tasks: (d.tasks || []).slice(0, 12).map(function (x) { return { t: String(x.t || '').slice(0, 60), r: x.r || '', d: !!x.d } }),
-      expenses: (d.expenses || []).slice(0, 8).map(function (x) { return { n: String(x.n || '').slice(0, 40), a: +x.a || 0 } })
+      tasks: tasks.slice(0, 8).map(function (x) { return { t: String(x.t || '').slice(0, 22), d: !!x.d } }),
+      expenses: ex.slice(0, 8).map(function (x) { return { n: String(x.n || '').slice(0, 22) } })
     };
   }
   return out;
 }
-function cmdAiAsk(raw, retried){
+function cmdAiAsk(raw, retried, withIndex){
   var url = cmdAiUrl();
   if (!url) return Promise.resolve(null);
   return cmdAiToken().then(function (tk) {
@@ -5097,14 +5103,14 @@ function cmdAiAsk(raw, retried){
     if (tk) hd.Authorization = 'Bearer ' + tk;
     var lastA = CMDLAST ? { op: CMDLAST.op || '', kind: CMDLAST.kind || '', name: CMDLAST.name || '', k: CMDLAST.k || '', time: CMDLAST.time || null } : null;
     var dc = null;
-    try { dc = cmdDataCtx() } catch (e) { dc = null }
-    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 4, ctx: CMDCTX, last: lastA, data: dc, ask: CMDASK || '',
+    try { if (withIndex) dc = cmdDataCtx() } catch (e) { dc = null }
+    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 5, ctx: CMDCTX.slice(-2), last: lastA, data: dc, ask: CMDASK || '',
       pend: (CMDPEND && CMDPEND.kind === 'batch') ? { q: String(CMDPEND.q || ''), plans: (CMDPEND.partial && CMDPEND.partial.plans) || [] } : null }) });
   }).then(function (r) { return r.ok ? r.json() : 'down' })
-    .then(function (j) { if (j === 'down' || (j && j.err)) return aiRetry(raw, retried); return cmdSan(j) })
+    .then(function (j) { if (j === 'down' || (j && j.err)) return aiRetry(raw, retried, withIndex); if (j && j.intent === 'need_data') return withIndex ? { ask: 'تقصد أنهي حاجة بالظبط؟' } : cmdAiAsk(raw, retried, true); return cmdSan(j) })
     .catch(function () { return aiRetry(raw, retried) });
 }
-function aiRetry(raw, retried) {
+function aiRetry(raw, retried, withIndex) {
   if (retried) return 'down';
   return new Promise(function (res) { setTimeout(res, 400) }).then(function () { return cmdAiAsk(raw, true) });
 }
@@ -5205,6 +5211,7 @@ function cmdSend(txt) {
       CMDPEND = { kind: 'delall', partial: p.partial, q: p.q };
       cmdDone(raw, { say: p.q }); return;
     }
+    if (p.intent === 'brief') { cmdDone(raw, cmdDo(p)); return; }
     if (cmdStraight(p)) {
       var r1;
       try { r1 = cmdDo(p) } catch (e) { r1 = { say: 'مقدرتش أنفذ: ' + ((e && e.message) || e) } }
