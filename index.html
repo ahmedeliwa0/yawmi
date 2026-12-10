@@ -3785,6 +3785,7 @@ var A_={
   feedopen:function(){ui.page='feeds'; render(); window.scrollTo(0,0); swap()},
   cmdopen:function(){cmdOpen()},
   cmdclose:function(){cmdClose()},
+  cmdclear:function(){cmdClear()},
   cmdstop:function(){},
   cmdsend:function(){cmdSend()},
   cmdchip:function(a){ if(typeof CMDHITS!=='undefined'&&CMDHITS[a]){var _cp=CMDHITS[a];delete CMDHITS[a];cmdRunPlan(_cp)}else cmdSend(a) },
@@ -5152,6 +5153,22 @@ function cmdDrawChips(){
   el.innerHTML = c.map(cmdChipBtn).join('');
   el.style.display = c.length ? 'flex' : 'none';
 }
+/* ---------- مسح الشات ----------
+   بيمسح اللي شايفه وكمان الحالة المحفوظة اللي بتفضل بعد ما يقفل التطبيق:
+   آخر أمر اتنفذ، سياق آخر الأدوار، السؤال المعلّق، والتراجع. من غير كده
+   «امسح الشات» بيبقى منظر بس، والرد الجاي لسه شايف اللي قبله. */
+function cmdClear(){
+  if (typeof confirm === 'function' && !confirm('تمسح المحادثة كلها؟')) return;
+  CMDLOG = []; CMDPEND = null; CMDLAST = null; CMDCTX = []; CMDUNDO = {}; CMDSEQ = 0;
+  CMDSLEARN = null; CMDNOTE = null; CMDAMB = null; CMDSENT = ''; CMDHITS = {}; CMDHITN = 0;
+  try {
+    localStorage.removeItem('yawmi.cmd');
+    localStorage.removeItem('yawmi.ctx');
+    localStorage.removeItem('yawmi.last');
+  } catch (e) {}
+  cmdDrawLog();
+  toast('مسحت المحادثة.');
+}
 function cmdClose(){ var b = document.getElementById('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b); CMDGEAR = false }
 function cmdGearToggle(){ CMDGEAR = !CMDGEAR; cmdDrawLearn() }
 function cmdDrawLearn(){
@@ -5183,7 +5200,7 @@ function cmdOpen(){
   var box = document.createElement('div');
   box.id = 'cmdPage'; box.className = 'chatpg'; box.setAttribute('dir', 'rtl');
   box.innerHTML =
-    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div>' +
+    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div>' +
     '<div class="thread" id="cmdThread"></div>' +
     '<div class="lpanel" id="cmdLearn" hidden></div>' +
     '<div class="chatbar"><div class="qr" id="cmdChips"></div>' +
@@ -5466,6 +5483,25 @@ function cmdAiToken(){
     } catch (e) { res('') }
   });
 }
+/* بياناته الحقيقية اللي بتروح مع السؤال: النهارده وبكره. من غيرها المخ بيشوف
+   جملة لوحدها، فمش بيعرف «الاجتماع» ده ايه ولا «الموعد» اللي النهارده. */
+function cmdDataCtx(){
+  var out = {}, nm = ['النهارده', 'بكره'], i, k, d;
+  for (i = 0; i < 2; i++) {
+    k = i ? addDays(todayKey(), 1) : todayKey();
+    d = getDay(k) || {};
+    out[nm[i]] = {
+      k: k,
+      evs: (d.evs || []).filter(function (x) { return !x.del }).slice(0, 12).map(function (x) {
+        var t = new Date(x.s);
+        return { t: String(x.t || '').slice(0, 60), hm: p2(t.getHours()) + ':' + p2(t.getMinutes()) };
+      }),
+      tasks: (d.tasks || []).slice(0, 12).map(function (x) { return { t: String(x.t || '').slice(0, 60), r: x.r || '', d: !!x.d } }),
+      expenses: (d.expenses || []).slice(0, 8).map(function (x) { return { n: String(x.n || '').slice(0, 40), a: +x.a || 0 } })
+    };
+  }
+  return out;
+}
 function cmdAiAsk(raw){
   var url = cmdAiUrl();
   if (!url) return Promise.resolve(null);
@@ -5473,7 +5509,9 @@ function cmdAiAsk(raw){
     var hd = { 'Content-Type': 'application/json' };
     if (tk) hd.Authorization = 'Bearer ' + tk;
     var lastA = CMDLAST ? { op: CMDLAST.op || '', kind: CMDLAST.kind || '', name: CMDLAST.name || '', k: CMDLAST.k || '', time: CMDLAST.time || null } : null;
-    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 2, ctx: CMDCTX, last: lastA }) });
+    var dc = null;
+    try { dc = cmdDataCtx() } catch (e) { dc = null }
+    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 3, ctx: CMDCTX, last: lastA, data: dc }) });
   }).then(function (r) { return r.ok ? r.json() : 'down' })
     .then(function (j) { if (j === 'down') return 'down'; if (j && j.err) return 'down'; return cmdSan(j) })
     .catch(function () { return 'down' });
