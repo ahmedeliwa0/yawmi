@@ -150,7 +150,19 @@ const AI_SCHEMA={type:'object',properties:{
   actions:{type:'array',items:AI_ACT},
   answer:{type:'string'},clarify:{type:'string'}},
   required:['intent','actions','answer','clarify']};
-async function askAI(env,q,ctx,lastAct){
+function dataLines(d){
+  if(!d||typeof d!=='object') return '';
+  const out=[];
+  for(const nm of ['النهارده','بكره']){
+    const x=d[nm]; if(!x||typeof x!=='object') continue;
+    const ev=(Array.isArray(x.evs)?x.evs:[]).map(e=>String((e&&e.hm)||'')+' '+String((e&&e.t)||'')).join(' · ');
+    const tk=(Array.isArray(x.tasks)?x.tasks:[]).map(t=>(t&&t.d?'✔ ':'')+String((t&&t.t)||'')+(t&&t.r?(' '+t.r):'')).join(' · ');
+    const ex=(Array.isArray(x.expenses)?x.expenses:[]).map(e=>(+((e&&e.a)||0))+' جنيه '+String((e&&e.n)||'')).join(' · ');
+    out.push(nm+': مواعيد ['+(ev||'مفيش')+'] · مهام ['+(tk||'مفيش')+'] · مصاريف ['+(ex||'مفيش')+']');
+  }
+  return out.join('\n');
+}
+async function askAI(env,q,ctx,lastAct,data){
   const n=now(), dt=dkey(n);
   const wd=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][new Date(Date.UTC(n.Y,n.M-1,n.D)).getUTCDay()];
   const prompt=[
@@ -175,6 +187,8 @@ async function askAI(env,q,ctx,lastAct){
     'ممنوع تخترع يوم أو مبلغ أو اسم مش مذكور. لو مش متأكد من حاجة ضرورية استخدم clarify بدل التخمين.',
     'لكن لو المستخدم قال اسم واضح («دكتور»، «الاجتماع»، «سلم الواجب») أو ساعة، نفّذ الإلغاء أو التعديل أو الإنجاز على طول من غير سؤال — التطبيق بيلاقي الحاجة بنفسه وبيتأكد بعدها. متسألش إلا لو مفيش أي اسم ولا وقت ولا نوع.',
     'أمثلة: «فكرني أذاكر فيزيا بكره» → act, [{op:add,kind:task,title:مذاكرة فيزيا,day:غدًا}]. «الغاء المواعيد النهاردم» → act, [{op:cancel,kind:event,scope:day,day:اليوم}]. «بكره عندي إيه؟» → act, [{op:list,day:غدًا}].',
+    (data?('دي بياناته الحقيقية في يومي (استخدمها عشان تفهم قصده وتجاوب أسئلته، ومتخترعش حاجة مش فيها):\n'+dataLines(data)):''),
+    'لو بيشاور على حاجة موجودة في البيانات («الاجتماع»، «الموعد اللي النهارده»، «المهمة دي») حط اسمها زي ما هو في title بالظبط عشان التطبيق يلاقيها.',
     (ctx&&ctx.length?('سياق آخر الأدوار (من الأقدم للأحدث):\n'+ctx.slice(-6).map(function(t){return 'المستخدم: '+(t&&t.u?t.u:'')+'\nأنتي: '+(t&&t.a?t.a:'')}).join('\n')):''),
     (lastAct&&lastAct.id?('آخر أمر اتنفذ: '+String(lastAct.op||'')+' '+String(lastAct.kind||'')+' «'+String(lastAct.name||'')+'» يوم '+String(lastAct.k||'')+(lastAct.time?(' الساعة '+String(lastAct.time.h)+':'+(lastAct.time.mi<10?'0':'')+String(lastAct.time.mi)):'')+'.'):''),
     'لو الجملة سؤال عن حاله أو وقته («شوف احنا فين»، «فاضل كام»، «النهارده ايه»، «الساعة كام دلوقتي») رجّع intent=answer وactions فاضية. ممنوع تعمل موعد أو مهمة من سؤال.',
@@ -306,7 +320,8 @@ export default {
       try{ await env.KV.put('ai:'+dk,String(used+1),{expirationTtl:172800}); }catch(e){}
       const ctxA=(b&&Array.isArray(b.ctx))?b.ctx.slice(-6).map(x=>({u:String((x&&x.u)||'').slice(0,160),a:String((x&&x.a)||'').slice(0,160)})):[];
       const lastA=(b&&b.last&&typeof b.last==='object')?{id:'x',op:String(b.last.op||'').slice(0,12),kind:String(b.last.kind||'').slice(0,10),name:String(b.last.name||'').slice(0,40),k:String(b.last.k||'').slice(0,10),time:(b.last.time&&typeof b.last.time==='object')?{h:+b.last.time.h||0,mi:+b.last.time.mi||0}:null}:null;
-      const out=await askAI(env,q,ctxA,lastA);
+      const dataCtx=(b&&b.data&&typeof b.data==='object')?b.data:null;
+      const out=await askAI(env,q,ctxA,lastA,dataCtx);
       ctx.waitUntil(ailog(env,{t:Date.now(),q:q.slice(0,60),intent:String((out&&out.intent)||''),model:String((out&&out.model)||''),err:String((out&&out.err)||''),why:String((out&&out.why)||'').slice(0,140),n:Array.isArray(out&&out.actions)?out.actions.length:0}));
       return new Response(JSON.stringify(out||{intent:'none'}),{headers:{...cors,'content-type':'application/json'}});
     }
