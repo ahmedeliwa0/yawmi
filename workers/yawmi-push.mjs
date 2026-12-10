@@ -90,6 +90,8 @@ async function verifyToken(t,env){
   }catch(e){ return {ok:false,reason:'error',pl:pl} }
 }
 async function note(env,o){ try{ await env.KV.put('subdbg',JSON.stringify(o)); }catch(e){} }
+/* آخر ردود المخ: عشان لما يقول «مش فاهم» نعرف السبب الحقيقي بدل التخمين */
+async function ailog(env,o){ try{ const raw=await env.KV.get('ailog'); let a=[]; try{ a=JSON.parse(raw||'[]')||[] }catch(e){ a=[] } a.unshift(o); await env.KV.put('ailog',JSON.stringify(a.slice(0,8))); }catch(e){} }
 async function authorized(req,env,u){
   const h=req.headers.get('Authorization')||'';
   if(h.indexOf('Bearer ')===0){ const v=await verifyToken(h.slice(7).trim(),env); return v.ok?v.pl:null; }
@@ -165,6 +167,7 @@ async function askAI(env,q,ctx,lastAct){
     'day: تاريخ YYYY-MM-DD. «بكره» غدًا، «بعد بكرة» بعده، «الجمعة» أقرب جمعة جاية، «الأسبوع الجاي» +٧ أيام، «آخر الشهر» آخر يوم في الشهر. لو مفيش يوم خليها تاريخ اليوم.',
     'time: HH:MM بنظام ٢٤ ساعة. «٥ العصر»=17:00، «٨ بالليل»=20:00، «الضهر»=12:00، «نص الليل»=00:00. لو مفيش وقت مذكور سيبها "".',
     'title: اسم الحاجة زي ما قاله من غير كلمات الأمر («فكرني»، «ضيف مهمة»، «الغي») ومن غير الوقت واليوم.',
+    'title لازم يبقى ٢-٤ كلمات زي «دكتور اسنان» أو «مذاكرة فيزيا». ممنوع تحط جملة المستخدم كلها ولا جزء كبير منها كعنوان؛ لو مش واضح الحاجة اسمها ايه استخدم clarify.',
     'edit: day/time الحاليين لو مذكورين، وnewDay/newTime الجداد.',
     'cancel: لو قال «كل مواعيد النهارده» أو «النهارده كله» خلي scope=day وtitle فاضي. لو موعد واحد بالاسم أو بالساعة خلي scope=one وحط title أو time.',
     'list/query: حط day اللي بيسأل عنه (فاضي = النهارده).',
@@ -174,6 +177,9 @@ async function askAI(env,q,ctx,lastAct){
     'أمثلة: «فكرني أذاكر فيزيا بكره» → act, [{op:add,kind:task,title:مذاكرة فيزيا,day:غدًا}]. «الغاء المواعيد النهاردم» → act, [{op:cancel,kind:event,scope:day,day:اليوم}]. «بكره عندي إيه؟» → act, [{op:list,day:غدًا}].',
     (ctx&&ctx.length?('سياق آخر الأدوار (من الأقدم للأحدث):\n'+ctx.slice(-6).map(function(t){return 'المستخدم: '+(t&&t.u?t.u:'')+'\nأنتي: '+(t&&t.a?t.a:'')}).join('\n')):''),
     (lastAct&&lastAct.id?('آخر أمر اتنفذ: '+String(lastAct.op||'')+' '+String(lastAct.kind||'')+' «'+String(lastAct.name||'')+'» يوم '+String(lastAct.k||'')+(lastAct.time?(' الساعة '+String(lastAct.time.h)+':'+(lastAct.time.mi<10?'0':'')+String(lastAct.time.mi)):'')+'.'):''),
+    'لو الجملة سؤال عن حاله أو وقته («شوف احنا فين»، «فاضل كام»، «النهارده ايه»، «الساعة كام دلوقتي») رجّع intent=answer وactions فاضية. ممنوع تعمل موعد أو مهمة من سؤال.',
+    'لو الجملة كلام عن طريقة شغلك انت مش أمر في بياناته (زي «متخزّنش كلامي، افهم المراد»، «بلاش تحفظ الجمل»، «انت مش فاهم») رجّع intent=answer واكتب في answer سطر واحد قصير بالعامية إنك فهمت وإنك مش هتحفظ نص كلامه، وactions فاضية. في الحالة دي ممنوع intent=none.',
+    'intent=none للحالات اللي مفيهاش أي معنى مفهوم بس. لو فيه أي قصد واضح افهمه ورد.',
     'لو المستخدم بيصحّح حاجة قالها قبل كده («لا ١٠ بليل»، «خليها بكره»، «خليها ١١ الصبح»، «امسحها») لازم تستخدم edit أو delete على نفس الحاجة اللي في السياق — ممنوع add جديد. لو قال «مش دي» اسأله سؤال واحد قصير.',
     'جملة المستخدم: «'+q+'»'
   ].join('\n');
@@ -234,7 +240,7 @@ export default {
     const ev=events(n);
     if(ev.length) ctx.waitUntil((async()=>{for(const e of ev) await push(env,e)})());
   },
-  async fetch(req,env){
+  async fetch(req,env,ctx){
     const u=new URL(req.url);
     if(req.method==='OPTIONS') return new Response(null,{headers:cors});
     if(u.pathname==='/subscribe'&&req.method==='POST'){
@@ -301,6 +307,7 @@ export default {
       const ctxA=(b&&Array.isArray(b.ctx))?b.ctx.slice(-6).map(x=>({u:String((x&&x.u)||'').slice(0,160),a:String((x&&x.a)||'').slice(0,160)})):[];
       const lastA=(b&&b.last&&typeof b.last==='object')?{id:'x',op:String(b.last.op||'').slice(0,12),kind:String(b.last.kind||'').slice(0,10),name:String(b.last.name||'').slice(0,40),k:String(b.last.k||'').slice(0,10),time:(b.last.time&&typeof b.last.time==='object')?{h:+b.last.time.h||0,mi:+b.last.time.mi||0}:null}:null;
       const out=await askAI(env,q,ctxA,lastA);
+      ctx.waitUntil(ailog(env,{t:Date.now(),q:q.slice(0,60),intent:String((out&&out.intent)||''),model:String((out&&out.model)||''),err:String((out&&out.err)||''),why:String((out&&out.why)||'').slice(0,140),n:Array.isArray(out&&out.actions)?out.actions.length:0}));
       return new Response(JSON.stringify(out||{intent:'none'}),{headers:{...cors,'content-type':'application/json'}});
     }
     return new Response('yawmi',{headers:cors});
