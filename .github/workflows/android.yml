@@ -1,0 +1,151 @@
+name: Android APK
+
+# Builds the يومي Android app on GitHub's machines, so no Android Studio is needed
+# on the phone or on his laptop. Download the artifact from the run page and sideload it.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'index.html'
+      - 'config.js'
+      - 'shim.js'
+      - 'native.js'
+      - 'map.js'
+      - 'sw.js'
+      - 'manifest.webmanifest'
+      - 'icon-192.png'
+      - 'icon-512.png'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/**'
+      - 'android/**'
+      - '.github/workflows/android.yml'
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: assembleDebug
+    runs-on: ubuntu-latest
+    env:
+      # keep the Android user home (and the debug keystore it holds) somewhere writable;
+      # the runner context is not available in a job-level env, so use the workspace path
+      ANDROID_USER_HOME: ${{ github.workspace }}/.android-user-home
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The ubuntu runner image already ships the Android SDK; just make sure the
+      # platform and build-tools this project needs are installed and licensed.
+      - name: Install Android platform + build tools
+        run: |
+          mkdir -p "$ANDROID_USER_HOME"
+          SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install npm packages
+        run: npm ci
+
+      # The signing key is a repo secret now (it used to be committed under keys/).
+      # Decode it to $RUNNER_TEMP for this job only; never print it, never commit it.
+      - name: Restore signing key
+        env:
+          YAWMI_KEYSTORE_B64: ${{ secrets.YAWMI_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "${YAWMI_KEYSTORE_B64:-}" ]; then
+            echo "::error::YAWMI_KEYSTORE_B64 is not set on this repo; the APK cannot be signed."
+            exit 1
+          fi
+          printf '%s' "$YAWMI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yawmi-release.jks"
+          chmod 600 "$RUNNER_TEMP/yawmi-release.jks"
+
+      - name: Build signed APK
+        env:
+          YAWMI_KEYSTORE: ${{ runner.temp }}/yawmi-release.jks
+          YAWMI_KEYSTORE_PASS: ${{ secrets.YAWMI_KEYSTORE_PASS }}
+          YAWMI_KEY_ALIAS: ${{ secrets.YAWMI_KEY_ALIAS }}
+        run: |
+          chmod +x android/gradlew
+          bash scripts/build-apk.sh
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: yawmi-apk
+          path: dist/yawmi.apk
+          if-no-files-found: error
+
+  bundle:
+    name: bundleRelease (Play)
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_USER_HOME: ${{ github.workspace }}/.android-user-home
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android platform + build tools
+        run: |
+          mkdir -p "$ANDROID_USER_HOME"
+          SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install npm packages
+        run: npm ci
+
+      # The Play upload key is a repo secret. It is not the APK signing key:
+      # Play App Signing keeps the app signing key on Google's side.
+      - name: Restore upload key
+        env:
+          YAWMI_UPLOAD_KEYSTORE_B64: ${{ secrets.YAWMI_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "${YAWMI_UPLOAD_KEYSTORE_B64:-}" ]; then
+            echo "::error::YAWMI_UPLOAD_KEYSTORE_B64 is not set on this repo; the bundle cannot be signed."
+            exit 1
+          fi
+          printf '%s' "$YAWMI_UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yawmi-upload.jks"
+          chmod 600 "$RUNNER_TEMP/yawmi-upload.jks"
+
+      - name: Build signed AAB
+        env:
+          YAWMI_UPLOAD_KEYSTORE: ${{ runner.temp }}/yawmi-upload.jks
+          YAWMI_UPLOAD_KEYSTORE_PASS: ${{ secrets.YAWMI_UPLOAD_KEYSTORE_PASS }}
+          YAWMI_UPLOAD_KEY_ALIAS: ${{ secrets.YAWMI_UPLOAD_KEY_ALIAS }}
+        run: |
+          chmod +x android/gradlew
+          bash scripts/build-aab.sh
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: yawmi-aab
+          path: dist/yawmi.aab
+          if-no-files-found: error
