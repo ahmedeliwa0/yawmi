@@ -1,5 +1,136 @@
+// src/data/store.ts
+var LS = "yawmi.v1";
+var store = {
+  days: {},
+  goals: { pray: 5, taskRate: 80 },
+  st: { u: 0 },
+  moms: {}
+};
+function norm(d) {
+  try {
+    d = JSON.parse(JSON.stringify(d || {}));
+  } catch (e) {
+    d = {};
+  }
+  return {
+    u: typeof d.u === "number" ? d.u : 0,
+    study: Array.isArray(d.study) ? d.study : [],
+    tasks: Array.isArray(d.tasks) ? d.tasks : [],
+    notes: Array.isArray(d.notes) ? d.notes : [],
+    bike: Array.isArray(d.bike) ? d.bike : [],
+    expenses: Array.isArray(d.expenses) ? d.expenses : [],
+    cash: typeof d.cash === "number" && isFinite(d.cash) && d.cash >= 0 ? d.cash : null,
+    pray: d.pray && typeof d.pray === "object" && !Array.isArray(d.pray) ? d.pray : {},
+    glow: d.glow && typeof d.glow === "object" && !Array.isArray(d.glow) ? d.glow : {},
+    ev: Array.isArray(d.ev) ? d.ev : [],
+    evs: Array.isArray(d.evs) ? d.evs : [],
+    hb: d.hb && typeof d.hb === "object" && !Array.isArray(d.hb) ? d.hb : {},
+    cg: d.cg && typeof d.cg === "object" && !Array.isArray(d.cg) ? d.cg : {},
+    wd: d.wd && typeof d.wd === "object" && !Array.isArray(d.wd) ? d.wd : {},
+    rv: d.rv && typeof d.rv === "object" && !Array.isArray(d.rv) ? d.rv : {}
+  };
+}
+function getDay(k) {
+  return store.days[k] || norm();
+}
+function editDay(k) {
+  if (!store.days[k]) store.days[k] = norm();
+  return store.days[k];
+}
+function saveLocal(onFull) {
+  try {
+    localStorage.setItem(LS, JSON.stringify({ days: store.days, goals: store.goals, state: store.st }));
+  } catch (e) {
+    onFull();
+  }
+  try {
+    localStorage.setItem(LS + ".m", JSON.stringify(store.moms));
+  } catch (e) {
+    onFull();
+  }
+}
+function loadLocal(normMom) {
+  try {
+    const mm = JSON.parse(localStorage.getItem(LS + ".m") || "{}");
+    Object.keys(mm).forEach((i) => {
+      store.moms[i] = normMom(mm[i], i);
+    });
+  } catch (e) {
+  }
+  try {
+    const raw = localStorage.getItem(LS);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (o.days) Object.keys(o.days).forEach((k) => {
+      store.days[k] = norm(o.days[k]);
+    });
+    if (o.goals) Object.assign(store.goals, o.goals);
+    if (o.state) Object.assign(store.st, o.state);
+  } catch (e) {
+  }
+}
+
+// src/data/reminders.ts
+var TIME = /^\d{1,2}:\d{2}$/;
+function passed(t, now, remMins) {
+  return now.getHours() * 60 + now.getMinutes() - remMins(t) > 3;
+}
+function buildReminders(days, goals, now, d) {
+  const out = [];
+  const today = d.key(now);
+  Object.keys(days).forEach((k) => {
+    if (k < today) return;
+    (days[k].tasks || []).forEach((t) => {
+      if (t.r && !t.d && TIME.test(String(t.r))) out.push({ id: t.id, date: k, time: String(t.r), title: "⏰ " + t.t, body: "تذكير مهمة" });
+    });
+  });
+  (goals.g || []).forEach((x) => {
+    if (x.r && !d.glowC(x) && TIME.test(String(x.r))) out.push({ id: "g" + x.id, time: x.r, title: "✨ " + x.t, body: "هدف Glow up" });
+  });
+  (goals.habs || []).forEach((x) => {
+    const e = d.habEnd(x);
+    if (x.r && TIME.test(String(x.r)) && !(e && today > e)) out.push({ id: "h" + x.id, time: x.r, title: (x.q ? "🚫 " : "🔁 ") + x.t, body: x.q ? "تذكير: كمّل امتناعك" : "تذكير عادة" });
+  });
+  const c = goals.camp;
+  if (c && c.r && c.s && c.d && TIME.test(String(c.r))) {
+    for (let i = 0; i < 30; i++) {
+      const k2 = d.addDays(today, i);
+      const n = Math.round((d.parse(k2) - d.parse(c.s)) / 864e5) + 1;
+      if (n < 1 || n > c.d) continue;
+      out.push({ id: "c" + k2, date: k2, time: c.r, title: "🏕️ " + (c.n || "المعسكر"), body: "يوم " + n + " من " + c.d + (c.t ? " · " + c.t : "") });
+    }
+  }
+  for (let pi = 0; pi < 3; pi++) {
+    const pk = d.addDays(today, pi);
+    const PT = d.ptimes(pk);
+    const pd = d.getDay(pk);
+    d.PR.forEach((p) => {
+      if (pd.pray && pd.pray[p[0]]) return;
+      const tm = d.hhmm(PT[p[0]]);
+      if (pi === 0 && passed(tm, now, d.remMins)) return;
+      out.push({ id: "p-" + pk + "-" + p[0], date: pk, time: tm, title: "🕌 " + p[1], body: "وقت صلاة " + p[1] + " · مطاي" });
+    });
+  }
+  const WRt = goals.wr && typeof goals.wr === "object" ? goals.wr : {};
+  d.WRD.forEach((w) => {
+    const raw = WRt[w[0]];
+    if (!raw || !TIME.test(raw)) return;
+    const tm = d.remPad(raw);
+    for (let wi = 0; wi < 3; wi++) {
+      const wk = d.addDays(today, wi);
+      const wd = d.getDay(wk);
+      if (wd.wd && wd.wd[w[0]]) continue;
+      if (wi === 0 && passed(tm, now, d.remMins)) continue;
+      out.push({ id: "w-" + w[0] + "-" + wk, date: wk, time: tm, title: "📖 " + w[1], body: "تذكير الورد والأذكار" });
+    }
+  });
+  return out;
+}
+
+// <stdin>
 (function() {
   "use strict";
+  var days = store.days, goals = store.goals, st = store.st, moms = store.moms;
   function gid(id) {
     return document.getElementById(id);
   }
@@ -9,7 +140,7 @@
   var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
-  var LS = "yawmi.v1";
+  var LS2 = "yawmi.v1";
   var APP_VER = { name: "0.1.44" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
@@ -62,8 +193,7 @@
     }
     return out;
   }
-  var days = {}, goals = { pray: 5, taskRate: 80 }, st = { u: 0 };
-  var moms = {}, gone = {};
+  var gone = {};
   var ui = {
     tab: "day",
     dayKey: todayKey(),
@@ -115,7 +245,7 @@
   }
   function undoDay(k, sn) {
     toast("اتحذف", function() {
-      days[k] = norm(JSON.parse(sn));
+      days[k] = norm2(JSON.parse(sn));
       commit(k);
     });
   }
@@ -160,78 +290,22 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-  function norm(d) {
-    try {
-      d = JSON.parse(JSON.stringify(d || {}));
-    } catch (e) {
-      d = {};
-    }
-    return {
-      u: typeof d.u === "number" ? d.u : 0,
-      study: Array.isArray(d.study) ? d.study : [],
-      tasks: Array.isArray(d.tasks) ? d.tasks : [],
-      notes: Array.isArray(d.notes) ? d.notes : [],
-      bike: Array.isArray(d.bike) ? d.bike : [],
-      expenses: Array.isArray(d.expenses) ? d.expenses : [],
-      cash: typeof d.cash === "number" && isFinite(d.cash) && d.cash >= 0 ? d.cash : null,
-      pray: d.pray && typeof d.pray === "object" && !Array.isArray(d.pray) ? d.pray : {},
-      glow: d.glow && typeof d.glow === "object" && !Array.isArray(d.glow) ? d.glow : {},
-      ev: Array.isArray(d.ev) ? d.ev : [],
-      evs: Array.isArray(d.evs) ? d.evs : [],
-      hb: d.hb && typeof d.hb === "object" && !Array.isArray(d.hb) ? d.hb : {},
-      cg: d.cg && typeof d.cg === "object" && !Array.isArray(d.cg) ? d.cg : {},
-      wd: d.wd && typeof d.wd === "object" && !Array.isArray(d.wd) ? d.wd : {},
-      rv: d.rv && typeof d.rv === "object" && !Array.isArray(d.rv) ? d.rv : {}
-    };
+  var norm2 = norm, getDay2 = getDay, editDay2 = editDay;
+  function saveLocal2() {
+    saveLocal(lsFull);
   }
-  function getDay(k) {
-    return days[k] || norm();
-  }
-  function editDay(k) {
-    if (!days[k]) days[k] = norm();
-    return days[k];
+  function loadLocal2() {
+    loadLocal(normMom);
   }
   function lsFull() {
-    if (saveLocal.w) return;
-    saveLocal.w = 1;
+    if (saveLocal2.w) return;
+    saveLocal2.w = 1;
     setTimeout(function() {
-      saveLocal.w = 0;
+      saveLocal2.w = 0;
     }, 6e4);
     setTimeout(function() {
       toast("مساحة الجهاز امتلأت");
     }, 0);
-  }
-  function saveLocal() {
-    try {
-      localStorage.setItem(LS, JSON.stringify({ days, goals, state: st }));
-    } catch (e) {
-      lsFull();
-    }
-    try {
-      localStorage.setItem(LS + ".m", JSON.stringify(moms));
-    } catch (e) {
-      lsFull();
-    }
-  }
-  function loadLocal() {
-    try {
-      var mm = JSON.parse(localStorage.getItem(LS + ".m") || "{}");
-      Object.keys(mm).forEach(function(i) {
-        moms[i] = normMom(mm[i], i);
-      });
-    } catch (e) {
-    }
-    try {
-      var raw = localStorage.getItem(LS);
-      if (!raw) return;
-      var o = JSON.parse(raw);
-      if (o.days) Object.keys(o.days).forEach(function(k) {
-        days[k] = norm(o.days[k]);
-      });
-      if (o.goals) goals = Object.assign(goals, o.goals);
-      if (o.state) st = Object.assign(st, o.state);
-    } catch (e) {
-    }
   }
   var conn = { s: "wait", t: "جاري الاتصال", at: 0, lastUp: 0 };
   function agoTxt(ts) {
@@ -288,7 +362,7 @@
     else if (C.db === "ok" && conn.s === "err") showStatus();
     else paintConn();
   });
-  var QK = LS + ".q", retry = { n: 0 };
+  var QK = LS2 + ".q", retry = { n: 0 };
   function loadOutbox() {
     try {
       var q = JSON.parse(localStorage.getItem(QK) || "{}");
@@ -341,50 +415,20 @@
     return n.getHours() * 60 + n.getMinutes() - remMins(t) > 3;
   }
   function remItems() {
-    var out = [], today = todayKey();
-    Object.keys(days).forEach(function(k) {
-      if (k < today) return;
-      (days[k].tasks || []).forEach(function(t) {
-        if (t.r && !t.d && /^\d{1,2}:\d{2}$/.test(t.r)) out.push({ id: t.id, date: k, time: t.r, title: "⏰ " + t.t, body: "تذكير مهمة" });
-      });
+    return buildReminders(days, goals, /* @__PURE__ */ new Date(), {
+      key,
+      addDays,
+      parse,
+      getDay: getDay2,
+      ptimes,
+      PR,
+      WRD,
+      glowC,
+      habEnd,
+      hhmm,
+      remPad,
+      remMins
     });
-    (goals.g || []).forEach(function(x) {
-      if (x.r && !glowC(x) && /^\d{1,2}:\d{2}$/.test(x.r)) out.push({ id: "g" + x.id, time: x.r, title: "✨ " + x.t, body: "هدف Glow up" });
-    });
-    (goals.habs || []).forEach(function(x) {
-      var e = habEnd(x);
-      if (x.r && /^\d{1,2}:\d{2}$/.test(x.r) && !(e && todayKey() > e)) out.push({ id: "h" + x.id, time: x.r, title: (x.q ? "🚫 " : "🔁 ") + x.t, body: x.q ? "تذكير: كمّل امتناعك" : "تذكير عادة" });
-    });
-    var c = goals.camp;
-    if (c && c.r && c.s && c.d && /^\d{1,2}:\d{2}$/.test(c.r)) {
-      for (var i = 0; i < 30; i++) {
-        var k2 = addDays(today, i), n = Math.round((parse(k2) - parse(c.s)) / 864e5) + 1;
-        if (n < 1 || n > c.d) continue;
-        out.push({ id: "c" + k2, date: k2, time: c.r, title: "🏕️ " + (c.n || "المعسكر"), body: "يوم " + n + " من " + c.d + (c.t ? " · " + c.t : "") });
-      }
-    }
-    for (var pi = 0; pi < 3; pi++) {
-      var pk = addDays(today, pi), PT = ptimes(pk), pd = getDay(pk);
-      PR.forEach(function(p) {
-        if (pd.pray && pd.pray[p[0]]) return;
-        var tm = hhmm(PT[p[0]]);
-        if (pi === 0 && remPassed(tm)) return;
-        out.push({ id: "p-" + pk + "-" + p[0], date: pk, time: tm, title: "🕌 " + p[1], body: "وقت صلاة " + p[1] + " · مطاي" });
-      });
-    }
-    var WRt = goals.wr && typeof goals.wr === "object" ? goals.wr : {};
-    WRD.forEach(function(w) {
-      var raw = WRt[w[0]];
-      if (!raw || !/^\d{1,2}:\d{2}$/.test(raw)) return;
-      var tm = remPad(raw);
-      for (var wi = 0; wi < 3; wi++) {
-        var wk = addDays(today, wi), wd = getDay(wk);
-        if (wd.wd && wd.wd[w[0]]) continue;
-        if (wi === 0 && remPassed(tm)) continue;
-        out.push({ id: "w-" + w[0] + "-" + wk, date: wk, time: tm, title: "📖 " + w[1], body: "تذكير الورد والأذكار" });
-      }
-    });
-    return out;
   }
   function syncRem() {
     clearTimeout(remT);
@@ -418,7 +462,7 @@
     if (k === "state") st.u = now;
     else if (k === "goals") goals.u = now;
     else if (days[k]) days[k].u = now;
-    saveLocal();
+    saveLocal2();
     queue(k);
     render();
     if (/^\d{4}-/.test(k) || k === "goals") syncRem();
@@ -440,7 +484,7 @@
       var m = moms[k.slice(2)];
       return { id: "m-" + k.slice(2), del: !m, body: m && JSON.parse(JSON.stringify(m)) };
     }
-    return { id: "d-" + k, body: Object.assign({}, norm(days[k])) };
+    return { id: "d-" + k, body: Object.assign({}, norm2(days[k])) };
   }
   function flush(k) {
     if (!col || !dirty[k]) return;
@@ -520,7 +564,7 @@
         k = id.slice(2);
         cur = days[k] ? days[k].u || 0 : -1;
         apply = function() {
-          days[k] = norm(data);
+          days[k] = norm2(data);
         };
       } else return;
       seen[k] = 1;
@@ -556,7 +600,7 @@
       saveOutbox();
       flushAll();
     }
-    saveLocal();
+    saveLocal2();
     if (!snapShown || JSON.stringify([days, goals, st, moms]) !== before) {
       snapShown = true;
       render();
@@ -655,7 +699,7 @@
     r[f] = v;
     goals[bag][pk] = r;
     goals.u = Date.now();
-    saveLocal();
+    saveLocal2();
   }
   function hrs(min) {
     if (!min) return "0 س";
@@ -1048,7 +1092,7 @@
       } catch (e2) {
       }
     }
-    editDay(tk).bike.push(rec);
+    editDay2(tk).bike.push(rec);
     st.rideStart = null;
     st.rideEnd = null;
     TRIP.path = [];
@@ -1770,12 +1814,12 @@
     var k = "m:" + id;
     ver[k] = (ver[k] || 0) + 1;
     dirty[k] = true;
-    saveLocal();
+    saveLocal2();
     queue(k);
     render();
   }
   function dayView() {
-    var k = ui.dayKey, d = getDay(k), m = dayM(k), isToday = k === todayKey();
+    var k = ui.dayKey, d = getDay2(k), m = dayM(k), isToday = k === todayKey();
     var h = "";
     h += '<div class="card"><div class="datenav">' + '<button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">›</button>'.replace("dnext", "dprev") + '<div class="t"><b>' + longDate(k) + "</b><span>" + (isToday ? "النهارده" : "") + '&nbsp;</span></div><button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">‹</button></div>' + (isToday ? "" : '<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div>') + "</div>";
     var hNav = h;
@@ -1785,7 +1829,7 @@
     h += '<div class="card"><div class="score-head"><div class="big num">' + sc + '<small>%</small></div><div><div class="lvl">' + (m.tracked ? lvl(m.score) : "لسه ما بدأتش") + '</div><div class="muted" style="font-size:13px;margin-top:4px">درجة اليوم (مهام + صلاة)</div></div></div>' + dayMeters(m, d) + "</div>";
     var pSum = h;
     h = "";
-    var yk = addDays(k, -1), yUndone = getDay(yk).tasks.filter(function(t) {
+    var yk = addDays(k, -1), yUndone = getDay2(yk).tasks.filter(function(t) {
       return !t.d && !t.mv && !d.tasks.some(function(x) {
         return x.t === t.t;
       });
@@ -2057,7 +2101,7 @@
     h += wirdCard(k, d);
     var ws = weekStart(k), tot = 0, row = "", wk = [];
     for (var i = 0; i < 7; i++) {
-      var dk = addDays(ws, i), c = prayN(getDay(dk));
+      var dk = addDays(ws, i), c = prayN(getDay2(dk));
       tot += c;
       wk.push(dk);
       row += '<button class="dc' + (dk === todayKey() ? " today" : "") + '" data-act="openday" data-arg="' + dk + '" aria-pressed="' + (dk === k) + '" aria-label="' + longDate(dk) + '"><span class="w">' + WDS[i] + '</span><span class="d num">' + c + '</span><span class="bar"><i style="width:' + c / 5 * 100 + '%;background:var(--pc)"></i></span></button>';
@@ -2066,7 +2110,7 @@
     return h;
   }
   function dayPanel(k) {
-    var d = getDay(k), m = dayM(k);
+    var d = getDay2(k), m = dayM(k);
     var h = '<div class="panel"><div class="panel-h"><b>' + longDate(k) + "</b>";
     h += m.tracked ? '<span><span class="lvl">' + lvl(m.score) + '</span> <b class="num" style="margin-inline-start:6px">' + Math.round(m.score) + "%</b></span>" : '<span class="muted" style="font-size:13px">يوم من غير تسجيل</span>';
     h += "</div>" + dayMeters(m, d, k);
@@ -2224,7 +2268,7 @@
     return out;
   }
   function carryMove(k, id, to) {
-    var d = editDay(k), td = editDay(to || todayKey()), n = 0;
+    var d = editDay2(k), td = editDay2(to || todayKey()), n = 0;
     d.tasks.forEach(function(t) {
       if (t.mv || t.d || id && t.id !== id) return;
       t.mv = true;
@@ -2649,7 +2693,7 @@
     h += hb.map(function(x) {
       var e = habEnd(x), fin = e && tk > e, pend = x.s && tk < x.s, tot = habStreak(x.id), cur = habCur(x), bar = "", info;
       if (e) {
-        var passed = Math.max(0, Math.min(x.n, Math.round((parse(tk) - parse(x.s)) / 864e5) + 1)), left = Math.max(0, x.n - passed);
+        var passed2 = Math.max(0, Math.min(x.n, Math.round((parse(tk) - parse(x.s)) / 864e5) + 1)), left = Math.max(0, x.n - passed2);
         var pct = Math.round(tot / x.n * 100);
         bar = '<div class="track" style="margin:10px 0 4px"><span style="width:' + Math.min(100, pct) + '%;background:var(--camp)"></span></div>';
         info = (x.q ? "امتنعت " : "عملتها ") + tot + " من " + x.n + " يوم · " + pct + "%" + (fin ? " · خلصت" : " · باقي " + left + " يوم");
@@ -2929,7 +2973,7 @@
     edUI = null;
   }
   function edOpen(kind, id) {
-    var d = editDay(ui.dayKey), it = null, h = "", ttl = "";
+    var d = editDay2(ui.dayKey), it = null, h = "", ttl = "";
     function f(a) {
       return (a || []).filter(function(x) {
         return x.id === id;
@@ -3102,7 +3146,7 @@
         });
       }
       return window.YawmiCal.update({ eventId: x.pid, title: x.t, begin: +x.s, end: +x.e }).then(function() {
-        var d = editDay(j.k);
+        var d = editDay2(j.k);
         (d.evs || []).forEach(function(y) {
           if (y.id === x.id) y.w = "app";
         });
@@ -3116,7 +3160,7 @@
     });
   }
   function evSave(k, rec) {
-    var d = editDay(k);
+    var d = editDay2(k);
     d.evs = d.evs || [];
     var hit = false;
     d.evs.forEach(function(x, i) {
@@ -3298,7 +3342,7 @@
       var id = feedEvId(fid, x.uid, x.s);
       if (seen[id]) return;
       seen[id] = 1;
-      var k = key(new Date(x.s)), d = editDay(k), hit = false;
+      var k = key(new Date(x.s)), d = editDay2(k), hit = false;
       d.evs = d.evs || [];
       var rec = { id, t: x.sum, s: x.s, e: x.e == null ? x.s : x.e, loc: x.loc || "", cal: "", w: "ics", feed: fid, uid: x.uid || "", cat: x.cat || "" };
       d.evs.forEach(function(y, i) {
@@ -3715,7 +3759,7 @@
       }
     }
   }
-  var STUDY_SEED = LS + ".study.seed";
+  var STUDY_SEED = LS2 + ".study.seed";
   function studyData() {
     if (!goals.study || typeof goals.study !== "object") goals.study = {};
     var s = goals.study;
@@ -3819,7 +3863,7 @@
     } catch (e) {
     }
     goals.u = Date.now();
-    saveLocal();
+    saveLocal2();
     queue("goals");
   }
   function idbPdf(mode, fn) {
@@ -4425,7 +4469,7 @@
         toast("انت نايم بالفعل");
         return;
       }
-      var k = todayKey(), d = editDay(k), sn = JSON.stringify(d);
+      var k = todayKey(), d = editDay2(k), sn = JSON.stringify(d);
       if (!d.ev) d.ev = [];
       d.ev.push({ id: uid(), k: "sleep", at: Date.now() });
       commit(k);
@@ -4437,14 +4481,14 @@
         toast("مفيش نوم متسجل");
         return;
       }
-      var k = todayKey(), d = editDay(k), sn = JSON.stringify(d), n = Date.now();
+      var k = todayKey(), d = editDay2(k), sn = JSON.stringify(d), n = Date.now();
       if (!d.ev) d.ev = [];
       d.ev.push({ id: uid(), k: "wake", at: n, dur: Math.max(0, n - o.e.at - 36e5) });
       commit(k);
       undoDay(k, sn);
     },
     evlog: function(a) {
-      var k = ui.dayKey, d = editDay(k), sn = JSON.stringify(d);
+      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
       if (!d.ev) d.ev = [];
       var t = parse(k), n = /* @__PURE__ */ new Date();
       t.setHours(n.getHours(), n.getMinutes(), 0, 0);
@@ -4453,7 +4497,7 @@
       undoDay(k, sn);
     },
     evdel: function(a) {
-      var k = ui.dayKey, d = editDay(k), sn = JSON.stringify(d);
+      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
       d.ev = (d.ev || []).filter(function(x) {
         return x.id !== a;
       });
@@ -4474,13 +4518,13 @@
       if (e2) e2.focus();
     },
     togglehab: function(a) {
-      var d = editDay(ui.dayKey);
+      var d = editDay2(ui.dayKey);
       if (!d.hb) d.hb = {};
       d.hb[a] = d.hb[a] ? false : 1;
       commit(ui.dayKey);
     },
     hlevel: function(a) {
-      var q = a.split(":"), d = editDay(ui.dayKey);
+      var q = a.split(":"), d = editDay2(ui.dayKey);
       if (!d.hb) d.hb = {};
       var l = +q[1];
       d.hb[q[0]] = d.hb[q[0]] === l ? false : l;
@@ -4608,14 +4652,14 @@
       });
     },
     rvset: function(a) {
-      var p = a.split(":"), d = editDay(ui.dayKey);
+      var p = a.split(":"), d = editDay2(ui.dayKey);
       if (!d.rv) d.rv = {};
       if (d.rv[p[0]] === +p[1]) delete d.rv[p[0]];
       else d.rv[p[0]] = +p[1];
       commit(ui.dayKey);
     },
     rvsave: function() {
-      var k = ui.dayKey, d = editDay(k);
+      var k = ui.dayKey, d = editDay2(k);
       if (!d.rv) d.rv = {};
       d.rv.l = val("rvL" + k.replace(/-/g, "")).trim();
       commit(k);
@@ -4676,13 +4720,13 @@
       commit("goals");
     },
     campgt: function(a) {
-      var d = editDay(todayKey());
+      var d = editDay2(todayKey());
       if (!d.cg) d.cg = {};
       d.cg[a] = !d.cg[a];
       commit(todayKey());
     },
     cgt: function(a) {
-      var d = editDay(ui.dayKey);
+      var d = editDay2(ui.dayKey);
       if (!d.cg) d.cg = {};
       d.cg[a] = !d.cg[a];
       commit(ui.dayKey);
@@ -4746,7 +4790,7 @@
       if (!confirm("متأكد؟ الحذف من الجهاز مش بيترجع.")) return;
       try {
         Object.keys(localStorage).forEach(function(k) {
-          if (k === LS || k.indexOf(LS + ".") === 0) localStorage.removeItem(k);
+          if (k === LS2 || k.indexOf(LS2 + ".") === 0) localStorage.removeItem(k);
         });
       } catch (e) {
       }
@@ -4822,7 +4866,7 @@
         return;
       }
       var rm = val("tkRm");
-      editDay(ui.dayKey).tasks.push({ id: uid(), t, k: "other", d: false, c: Date.now(), r: rm || null });
+      editDay2(ui.dayKey).tasks.push({ id: uid(), t, k: "other", d: false, c: Date.now(), r: rm || null });
       var rme = gid("tkRm");
       if (rme) rme.value = "";
       (function(e) {
@@ -4834,7 +4878,7 @@
       if (el) el.focus();
     },
     starttask: function(a) {
-      editDay(ui.dayKey).tasks.forEach(function(t) {
+      editDay2(ui.dayKey).tasks.forEach(function(t) {
         if (t.id !== a) return;
         if (t.a && !t.d) {
           t.a = null;
@@ -4848,7 +4892,7 @@
       commit(ui.dayKey);
     },
     toggletask: function(a) {
-      editDay(ui.dayKey).tasks.forEach(function(t) {
+      editDay2(ui.dayKey).tasks.forEach(function(t) {
         if (t.id !== a) return;
         if (t.d) {
           t.d = false;
@@ -4861,7 +4905,7 @@
       commit(ui.dayKey);
     },
     deltask: function(a) {
-      var k = ui.dayKey, d = editDay(k), sn = JSON.stringify(d);
+      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
       d.tasks = d.tasks.filter(function(x) {
         return x.id !== a;
       });
@@ -4876,7 +4920,7 @@
     },
     ctoggle: function(a) {
       var p = a.split("|");
-      editDay(p[0]).tasks.forEach(function(t) {
+      editDay2(p[0]).tasks.forEach(function(t) {
         if (t.id === p[1]) {
           t.d = true;
           if (!t.z) t.z = Date.now();
@@ -4891,7 +4935,7 @@
       commit(todayKey());
     },
     cdel: function(a) {
-      var p = a.split("|"), d = editDay(p[0]), sn = JSON.stringify(d);
+      var p = a.split("|"), d = editDay2(p[0]), sn = JSON.stringify(d);
       d.tasks = d.tasks.filter(function(x) {
         return x.id !== p[1];
       });
@@ -5092,7 +5136,7 @@
         return;
       }
       var n = /* @__PURE__ */ new Date();
-      editDay(ui.dayKey).notes.push({ id: uid(), at: p2(n.getHours()) + ":" + p2(n.getMinutes()), t });
+      editDay2(ui.dayKey).notes.push({ id: uid(), at: p2(n.getHours()) + ":" + p2(n.getMinutes()), t });
       (function(e) {
         e.value = "";
         e.style.height = "";
@@ -5100,7 +5144,7 @@
       commit(ui.dayKey);
     },
     delnote: function(a) {
-      var k = ui.dayKey, d = editDay(k), sn = JSON.stringify(d);
+      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
       d.notes = d.notes.filter(function(x) {
         return x.id !== a;
       });
@@ -5208,7 +5252,7 @@
         toast("اكتب المسافة بالكيلو");
         return;
       }
-      editDay(ui.dayKey).bike.push({ id: uid(), km: r2(Math.min(km, 1e3)), m: Math.max(0, Math.min(tot, 1440)), s: s && e ? s : null, e: s && e ? e : null });
+      editDay2(ui.dayKey).bike.push({ id: uid(), km: r2(Math.min(km, 1e3)), m: Math.max(0, Math.min(tot, 1440)), s: s && e ? s : null, e: s && e ? e : null });
       ["bkKm", "bkH", "bkM", "bkS", "bkE"].forEach(function(i) {
         var el2 = gid(i);
         if (el2) el2.value = "";
@@ -5216,7 +5260,7 @@
       commit(ui.dayKey);
     },
     delbike: function(a) {
-      var k = ui.dayKey, d = editDay(k), sn = JSON.stringify(d);
+      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
       d.bike = d.bike.filter(function(x) {
         return x.id !== a;
       });
@@ -5239,7 +5283,7 @@
         toast("اكتب المبلغ");
         return;
       }
-      var cat = ui.spCat || "transport", n = /* @__PURE__ */ new Date(), note = cat === "other" ? val("spNote").trim() : "", d = editDay(ui.dayKey);
+      var cat = ui.spCat || "transport", n = /* @__PURE__ */ new Date(), note = cat === "other" ? val("spNote").trim() : "", d = editDay2(ui.dayKey);
       if (!d.expenses) d.expenses = [];
       d.expenses.push({ id: uid(), c: cat, a: r2(Math.min(v, 1e6)), n: note, at: p2(n.getHours()) + ":" + p2(n.getMinutes()) });
       ["spAmt", "spNote"].forEach(function(i) {
@@ -5249,7 +5293,7 @@
       commit(ui.dayKey);
     },
     setcash: function() {
-      var el = gid("spCash"), raw = el ? el.value.trim() : "", d = editDay(ui.dayKey);
+      var el = gid("spCash"), raw = el ? el.value.trim() : "", d = editDay2(ui.dayKey);
       if (raw === "") {
         d.cash = null;
         commit(ui.dayKey);
@@ -5264,7 +5308,7 @@
       commit(ui.dayKey);
     },
     delspend: function(a) {
-      var k = ui.dayKey, d = editDay(k), sn = JSON.stringify(d);
+      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
       d.expenses = (d.expenses || []).filter(function(x) {
         return x.id !== a;
       });
@@ -5272,13 +5316,13 @@
       undoDay(k, sn);
     },
     togglewd: function(a) {
-      var d = editDay(ui.dayKey);
+      var d = editDay2(ui.dayKey);
       if (!d.wd) d.wd = {};
       d.wd[a] = !d.wd[a];
       commit(ui.dayKey);
     },
     togglepray: function(a) {
-      var d = editDay(ui.dayKey);
+      var d = editDay2(ui.dayKey);
       if (!d.pray) d.pray = {};
       d.pray[a] = !d.pray[a];
       commit(ui.dayKey);
@@ -5411,7 +5455,7 @@
     },
     eddel: function() {
       if (!edUI || edUI.kind !== "task") return;
-      var dk = edUI.day, d = editDay(dk);
+      var dk = edUI.day, d = editDay2(dk);
       if (!d) return;
       if (!confirm("تحذف المهمة دي؟")) return;
       var sn = JSON.stringify(d);
@@ -5653,7 +5697,7 @@
     },
     edsave: function() {
       if (!edUI) return;
-      var dk = edUI.day, d = editDay(dk), k = edUI.kind, id = edUI.id;
+      var dk = edUI.day, d = editDay2(dk), k = edUI.kind, id = edUI.id;
       function f(a) {
         return (a || []).filter(function(x) {
           return x.id === id;
@@ -5980,7 +6024,7 @@
     var nd = 0, nm = 0, ng = 0;
     Object.keys(o.days).forEach(function(k) {
       if (typeof k !== "string" || k.length > 12) return;
-      var b = norm(o.days[k]), l = days[k];
+      var b = norm2(o.days[k]), l = days[k];
       if (!l || b.u > l.u) {
         days[k] = b;
         ver[k] = (ver[k] || 0) + 1;
@@ -6017,7 +6061,7 @@
         nm++;
       }
     });
-    saveLocal();
+    saveLocal2();
     render();
     toast(nd || nm || ng ? "اتستورد " + nd + " يوم و " + nm + " لحظة" : "مفيش جديد في النسخة");
   }
@@ -6291,7 +6335,7 @@
     if (/^\d{1,2}:\d{2}$/.test(v)) goals.wr[key2] = remPad(v);
     else delete goals.wr[key2];
     goals.u = Date.now();
-    saveLocal();
+    saveLocal2();
     queue("goals");
     syncRem();
     if (t.classList) t.classList.toggle("has", !!goals.wr[key2]);
@@ -6438,7 +6482,7 @@
     if (d.getAttribute("data-native") === "1" || d.textContent) return;
     d.textContent = "الإصدار " + APP_VER.name;
   }
-  window.YawmiApp = { remItems, ptimes, getDay, addDays, todayKey, hhmm, remPad, remPassed, PR, WRD, goals: function() {
+  window.YawmiApp = { remItems, ptimes, getDay: getDay2, addDays, todayKey, hhmm, remPad, remPassed, PR, WRD, goals: function() {
     return goals;
   }, days: function() {
     return days;
@@ -6758,7 +6802,7 @@
   function cmdFind(kind, q, dayHint) {
     var out = [], toks = String(q || "").split(" ").filter(Boolean), ks = dayHint ? [dayHint] : cmdDays(), i, j;
     for (i = 0; i < ks.length; i++) {
-      var d = getDay(ks[i]) || {};
+      var d = getDay2(ks[i]) || {};
       var arr = kind === "task" ? d.tasks || [] : kind === "event" ? d.evs || [] : d.expenses || [];
       for (j = 0; j < arr.length; j++) {
         var it = arr[j];
@@ -6864,7 +6908,7 @@
   function cmdHourHit(kind, tm, k) {
     var out = [], hs = tm.amb ? [tm.h, (tm.h + 12) % 24] : [tm.h], mi = tm.mi || 0, i, arr;
     if (kind === "event") {
-      arr = (getDay(k).evs || []).filter(function(x) {
+      arr = (getDay2(k).evs || []).filter(function(x) {
         return !x.del;
       });
       for (i = 0; i < arr.length; i++) {
@@ -6872,7 +6916,7 @@
         if (hs.indexOf(d.getHours()) >= 0 && d.getMinutes() === mi) out.push({ k, it: arr[i], kind: "event" });
       }
     } else if (kind === "task") {
-      arr = getDay(k).tasks || [];
+      arr = getDay2(k).tasks || [];
       for (i = 0; i < arr.length; i++) {
         var r = cmdTimeFromR(arr[i].r);
         if (r && hs.indexOf(r.h) >= 0 && (r.mi || 0) === mi) out.push({ k, it: arr[i], kind: "task" });
@@ -7060,13 +7104,13 @@
       return { say: "فتحت " + (CMD_SECNAME[p.sec] || "القسم"), close: true };
     }
     if (p.intent === "task") {
-      var d = editDay(p.k), rec = { id: uid(), t: p.title, k: "other", d: false, c: Date.now(), r: p.time ? p2(p.time.h) + ":" + p2(p.time.mi) : null };
+      var d = editDay2(p.k), rec = { id: uid(), t: p.title, k: "other", d: false, c: Date.now(), r: p.time ? p2(p.time.h) + ":" + p2(p.time.mi) : null };
       d.tasks.push(rec);
       commit(p.k);
       CMDLAST = { op: "add", kind: "task", k: p.k, id: rec.id, name: rec.t, time: p.time || null };
       var whenT = cmdWhenTxt(p);
       var un1 = function() {
-        var dd = editDay(p.k);
+        var dd = editDay2(p.k);
         dd.tasks = dd.tasks.filter(function(x) {
           return x.id !== rec.id;
         });
@@ -7097,16 +7141,16 @@
     }
     if (p.intent === "brief") {
       var kb = p.k || todayKey(), rows2 = [], i5;
-      var evsB = (getDay(kb).evs || []).filter(function(x) {
+      var evsB = (getDay2(kb).evs || []).filter(function(x) {
         return !x.del;
       }).sort(function(a, b) {
         return (a.s || 0) - (b.s || 0);
       });
-      var tksB = (getDay(kb).tasks || []).filter(function(x) {
+      var tksB = (getDay2(kb).tasks || []).filter(function(x) {
         return !x.d;
       });
       if (p.kind === "expense") {
-        var exB = getDay(kb).expenses || [], totalB = exB.reduce(function(sum, x) {
+        var exB = getDay2(kb).expenses || [], totalB = exB.reduce(function(sum, x) {
           return sum + (+x.a || 0);
         }, 0);
         return { say: exB.length ? "مصاريفك " + cmdDayPhrase(kb) + ": " + num(r2(totalB)) + " جنيه (" + cmdDigits(exB.length) + ")." : "مفيش مصاريف " + cmdDayPhrase(kb) + "." };
@@ -7128,7 +7172,7 @@
       return { say: "فتحتلك الترس — فيه الساعات المحفوظة والجمل اللي اتعلمتها.", close: false };
     }
     if (p.intent === "spend") {
-      var dd2 = editDay(p.k), n = /* @__PURE__ */ new Date();
+      var dd2 = editDay2(p.k), n = /* @__PURE__ */ new Date();
       if (!dd2.expenses) dd2.expenses = [];
       var er = { id: uid(), c: p.cat, a: r2(p.amount), n: p.cat === "other" ? p.note || "" : "", at: p2(n.getHours()) + ":" + p2(n.getMinutes()) };
       dd2.expenses.push(er);
@@ -7137,7 +7181,7 @@
       return {
         say: "سجلت " + num(p.amount) + " جنيه" + (p.note ? " على «" + p.note + "»" : "") + " " + (p.dayLabel || "النهارده") + ".",
         undo: function() {
-          var d3 = editDay(p.k);
+          var d3 = editDay2(p.k);
           d3.expenses = d3.expenses.filter(function(x) {
             return x.id !== er.id;
           });
@@ -7149,7 +7193,7 @@
     if (p.intent === "del") {
       var kd = p.k, id2 = p.id, kindD = p.kind, nm = p.name, oldRec = null;
       if (kindD === "task") {
-        var dl = editDay(kd);
+        var dl = editDay2(kd);
         oldRec = (dl.tasks || []).filter(function(x) {
           return x.id === id2;
         })[0];
@@ -7158,12 +7202,12 @@
         });
         commit(kd);
       } else if (kindD === "event") {
-        oldRec = (getDay(kd).evs || []).filter(function(x) {
+        oldRec = (getDay2(kd).evs || []).filter(function(x) {
           return x.id === id2;
         })[0];
         evDrop(kd, id2);
       } else {
-        var de = editDay(kd);
+        var de = editDay2(kd);
         oldRec = (de.expenses || []).filter(function(x) {
           return x.id === id2;
         })[0];
@@ -7178,12 +7222,12 @@
       var un6 = function() {
         if (!oldRec) return;
         if (kindD === "task") {
-          editDay(kd).tasks.push(oldRec);
+          editDay2(kd).tasks.push(oldRec);
           commit(kd);
         } else if (kindD === "event") {
           evSave(kd, oldRec);
         } else {
-          var dx = editDay(kd);
+          var dx = editDay2(kd);
           if (!dx.expenses) dx.expenses = [];
           dx.expenses.push(oldRec);
           commit(kd);
@@ -7198,7 +7242,7 @@
     }
     if (p.intent === "delall") {
       var ka = p.k, idsA = p.ids || [], kdA = p.kind || "event", gone2 = [], namesA = [], i4;
-      var arrA = kdA === "event" ? (getDay(ka).evs || []).slice() : kdA === "task" ? (getDay(ka).tasks || []).slice() : (getDay(ka).expenses || []).slice();
+      var arrA = kdA === "event" ? (getDay2(ka).evs || []).slice() : kdA === "task" ? (getDay2(ka).tasks || []).slice() : (getDay2(ka).expenses || []).slice();
       for (i4 = 0; i4 < idsA.length; i4++) {
         var itA = arrA.filter(function(x) {
           return x.id === idsA[i4];
@@ -7208,13 +7252,13 @@
         namesA.push(cmdItemWords(kdA, itA, ka));
         if (kdA === "event") evDrop(ka, itA.id);
         else if (kdA === "task") {
-          var dA = editDay(ka);
+          var dA = editDay2(ka);
           dA.tasks = (dA.tasks || []).filter(function(x) {
             return x.id !== itA.id;
           });
           commit(ka);
         } else {
-          var dE = editDay(ka);
+          var dE = editDay2(ka);
           dE.expenses = (dE.expenses || []).filter(function(x) {
             return x.id !== itA.id;
           });
@@ -7232,12 +7276,12 @@
           var g = gone2[z];
           if (kdA === "event") evSave(ka, g);
           else if (kdA === "task") {
-            var dz = editDay(ka);
+            var dz = editDay2(ka);
             dz.tasks = dz.tasks || [];
             dz.tasks.push(g);
             commit(ka);
           } else {
-            var de2 = editDay(ka);
+            var de2 = editDay2(ka);
             de2.expenses = de2.expenses || [];
             de2.expenses.push(g);
             commit(ka);
@@ -7254,7 +7298,7 @@
     }
     if (p.intent === "done") {
       var kk = p.k, idk = p.id, task = null;
-      var dt = editDay(kk);
+      var dt = editDay2(kk);
       (dt.tasks || []).forEach(function(x) {
         if (x.id === idk) {
           task = x;
@@ -7264,7 +7308,7 @@
       commit(kk);
       if (!task) return { say: "مش لاقي المهمة دي." };
       var un7 = function() {
-        var dx2 = editDay(kk);
+        var dx2 = editDay2(kk);
         (dx2.tasks || []).forEach(function(x) {
           if (x.id === idk) x.d = false;
         });
@@ -7288,7 +7332,7 @@
         var found = null, srcK = null, k2;
         var ks = cmdDays();
         for (k2 = 0; k2 < ks.length && !found; k2++) {
-          (getDay(ks[k2]).tasks || []).forEach(function(x) {
+          (getDay2(ks[k2]).tasks || []).forEach(function(x) {
             if (x.id === idm) {
               found = x;
               srcK = ks[k2];
@@ -7297,23 +7341,23 @@
         }
         if (!found) return { say: "مش لاقي المهمة دي." };
         var oldK = srcK, oldR = found.r, oldT = found.t;
-        var dsrc = editDay(oldK);
+        var dsrc = editDay2(oldK);
         dsrc.tasks = dsrc.tasks.filter(function(x) {
           return x.id !== idm;
         });
         commit(oldK);
         found.r = p.time ? p2(p.time.h) + ":" + p2(p.time.mi) : null;
-        var ddst = editDay(km);
+        var ddst = editDay2(km);
         ddst.tasks.push(found);
         commit(km);
         var un3 = function() {
-          var a = editDay(km);
+          var a = editDay2(km);
           a.tasks = a.tasks.filter(function(x) {
             return x.id !== idm;
           });
           commit(km);
           found.r = oldR;
-          editDay(oldK).tasks.push(found);
+          editDay2(oldK).tasks.push(found);
           commit(oldK);
           render();
         };
@@ -7324,19 +7368,19 @@
         };
       }
       var targetK = km, srcK2 = km;
-      var ev = (getDay(targetK).evs || []).filter(function(x) {
+      var ev = (getDay2(targetK).evs || []).filter(function(x) {
         return x.id === idm;
       })[0];
       if (!ev) {
         var ks2 = cmdDays(), hitK = null;
         for (k2 = 0; k2 < ks2.length && !hitK; k2++) {
-          (getDay(ks2[k2]).evs || []).forEach(function(x) {
+          (getDay2(ks2[k2]).evs || []).forEach(function(x) {
             if (x.id === idm) hitK = ks2[k2];
           });
         }
         if (!hitK) return { say: "مش لاقي الموعد ده." };
         srcK2 = hitK;
-        ev = (getDay(srcK2).evs || []).filter(function(x) {
+        ev = (getDay2(srcK2).evs || []).filter(function(x) {
           return x.id === idm;
         })[0];
       }
@@ -7348,7 +7392,7 @@
       ev.e = ns + dur2;
       evSave(targetK, ev);
       var un4 = function() {
-        var cur = (getDay(targetK).evs || []).filter(function(x) {
+        var cur = (getDay2(targetK).evs || []).filter(function(x) {
           return x.id === idm;
         })[0];
         if (!cur) return;
@@ -7365,17 +7409,17 @@
       };
     }
     if (p.intent === "extend" || p.intent === "shift") {
-      var ke = p.k, ide = p.id, ev3 = (getDay(ke).evs || []).filter(function(x) {
+      var ke = p.k, ide = p.id, ev3 = (getDay2(ke).evs || []).filter(function(x) {
         return x.id === ide;
       })[0];
       if (!ev3) {
         var ks3 = cmdDays(), hk = null, k3;
-        for (k3 = 0; k3 < ks3.length && !hk; k3++) (getDay(ks3[k3]).evs || []).forEach(function(x) {
+        for (k3 = 0; k3 < ks3.length && !hk; k3++) (getDay2(ks3[k3]).evs || []).forEach(function(x) {
           if (x.id === ide) hk = ks3[k3];
         });
         if (!hk) return { say: "مش لاقي الموعد ده." };
         ke = hk;
-        ev3 = (getDay(ke).evs || []).filter(function(x) {
+        ev3 = (getDay2(ke).evs || []).filter(function(x) {
           return x.id === ide;
         })[0];
       }
@@ -7388,7 +7432,7 @@
       }
       evSave(ke, ev3);
       var un5 = function() {
-        var e3 = (getDay(ke).evs || []).filter(function(x) {
+        var e3 = (getDay2(ke).evs || []).filter(function(x) {
           return x.id === ide;
         })[0];
         if (e3) {
@@ -7829,11 +7873,11 @@
       var ch = cti ? cmdFind(ckind, cti, ck) : [];
       if (!ch.length && ct) ch = cmdHourHit(ckind, ct, ck);
       if (!ch.length) {
-        var dayArr = ckind === "event" ? (getDay(ck).evs || []).filter(function(x) {
+        var dayArr = ckind === "event" ? (getDay2(ck).evs || []).filter(function(x) {
           return !x.del;
-        }) : ckind === "task" ? (getDay(ck).tasks || []).filter(function(x) {
+        }) : ckind === "task" ? (getDay2(ck).tasks || []).filter(function(x) {
           return !x.d;
-        }) : getDay(ck).expenses || [];
+        }) : getDay2(ck).expenses || [];
         var nounC = ckind === "event" ? "مواعيد" : ckind === "task" ? "مهام" : "مصاريف";
         if (!dayArr.length) return { intent: "ask", q: "مفيش " + nounC + " " + cmdDayPhrase(ck) + " — مفيش حاجة ألغيها." };
         if (dayArr.length === 1) return { intent: "del", kind: ckind, k: ck, id: dayArr[0].id, name: dayArr[0].t || dayArr[0].n || "", others: 0 };
@@ -7911,9 +7955,9 @@
       if (!hit.length) hit = cmdHourHit("event", tm, k);
     }
     if (scopeDay && !ti && !tm) {
-      var arr = kind === "task" ? (getDay(k).tasks || []).filter(function(x) {
+      var arr = kind === "task" ? (getDay2(k).tasks || []).filter(function(x) {
         return !x.d;
-      }) : (getDay(k).evs || []).filter(function(x) {
+      }) : (getDay2(k).evs || []).filter(function(x) {
         return !x.del;
       });
       var nounS = kind === "task" ? "مهام" : "مواعيد";
@@ -7995,7 +8039,7 @@
     var out = {}, nm = ["النهارده", "بكره"], i, k, d;
     for (i = 0; i < 2; i++) {
       k = i ? addDays(todayKey(), 1) : todayKey();
-      d = getDay(k) || {};
+      d = getDay2(k) || {};
       var evs = (d.evs || []).filter(function(x) {
         return !x.del;
       }), tasks = d.tasks || [];
@@ -8450,7 +8494,7 @@
     var h = location.hash.slice(1);
     if (["day", "month", "review", "goals"].indexOf(h) >= 0) ui.tab = h;
     themeLbl();
-    loadLocal();
+    loadLocal2();
     loadOutbox();
     stSeed();
     render();

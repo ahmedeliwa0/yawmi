@@ -6,44 +6,10 @@ function remPad(t){var a=String(t).split(':'); return p2(+a[0])+':'+p2(+a[1])}
 function remMins(t){var a=String(t).split(':'); return (+a[0])*60+(+a[1])}
 function remPassed(t){var n=new Date(); return (n.getHours()*60+n.getMinutes())-remMins(t)>3}
 function remItems(){
-  var out=[], today=todayKey();
-  Object.keys(days).forEach(function(k){
-    if(k<today) return;
-    (days[k].tasks||[]).forEach(function(t){ if(t.r&&!t.d&&/^\d{1,2}:\d{2}$/.test(t.r)) out.push({id:t.id,date:k,time:t.r,title:'⏰ '+t.t,body:'تذكير مهمة'}) });
+  return buildReminders(days, goals, new Date(), {
+    key:key, addDays:addDays, parse:parse, getDay:getDay, ptimes:ptimes,
+    PR:PR, WRD:WRD, glowC:glowC, habEnd:habEnd, hhmm:hhmm, remPad:remPad, remMins:remMins
   });
-  (goals.g||[]).forEach(function(x){ if(x.r&&!glowC(x)&&/^\d{1,2}:\d{2}$/.test(x.r)) out.push({id:'g'+x.id,time:x.r,title:'✨ '+x.t,body:'هدف Glow up'}) });
-  (goals.habs||[]).forEach(function(x){ var e=habEnd(x); if(x.r&&/^\d{1,2}:\d{2}$/.test(x.r)&&!(e&&todayKey()>e)) out.push({id:'h'+x.id,time:x.r,title:(x.q?'🚫 ':'🔁 ')+x.t,body:(x.q?'تذكير: كمّل امتناعك':'تذكير عادة')}) });
-  var c=goals.camp;
-  if(c&&c.r&&c.s&&c.d&&/^\d{1,2}:\d{2}$/.test(c.r)){
-    for(var i=0;i<30;i++){
-      var k2=addDays(today,i), n=Math.round((parse(k2)-parse(c.s))/864e5)+1;
-      if(n<1||n>c.d) continue;
-      out.push({id:'c'+k2,date:k2,time:c.r,title:'🏕️ '+(c.n||'المعسكر'),body:'يوم '+n+' من '+c.d+(c.t?' · '+c.t:'')});
-    }
-  }
-  /* --- prayer reminders: today + the next 2 days, one per prayer not marked done --- */
-  for(var pi=0;pi<3;pi++){
-    var pk=addDays(today,pi), PT=ptimes(pk), pd=getDay(pk);
-    PR.forEach(function(p){
-      if(pd.pray&&pd.pray[p[0]]) return;
-      var tm=hhmm(PT[p[0]]);
-      if(pi===0&&remPassed(tm)) return;
-      out.push({id:'p-'+pk+'-'+p[0],date:pk,time:tm,title:'🕌 '+p[1],body:'وقت صلاة '+p[1]+' · مطاي'});
-    });
-  }
-  /* --- wird / adhkar reminders: one time per item, saved in goals.wr --- */
-  var WRt=(goals.wr&&typeof goals.wr==='object')?goals.wr:{};
-  WRD.forEach(function(w){
-    var raw=WRt[w[0]]; if(!raw||!/^\d{1,2}:\d{2}$/.test(raw)) return;
-    var tm=remPad(raw);
-    for(var wi=0;wi<3;wi++){
-      var wk=addDays(today,wi), wd=getDay(wk);
-      if(wd.wd&&wd.wd[w[0]]) continue;
-      if(wi===0&&remPassed(tm)) continue;
-      out.push({id:'w-'+w[0]+'-'+wk,date:wk,time:tm,title:'📖 '+w[1],body:'تذكير الورد والأذكار'});
-    }
-  });
-  return out;
 }
 function syncRem(){
   clearTimeout(remT); remT=setTimeout(function(){

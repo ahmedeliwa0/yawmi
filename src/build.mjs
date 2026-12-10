@@ -6,7 +6,7 @@
 // scope bug is possible. Later steps turn the parts into real modules with imports
 // as each area gets its own interface.
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { transformSync } from 'esbuild';
+import { buildSync } from 'esbuild';
 
 const dir = new URL('./parts/', import.meta.url);
 const all = readdirSync(dir).filter((f) => f.endsWith('.ts')).sort();
@@ -18,23 +18,38 @@ if (!all.length) throw new Error('no parts in src/parts');
 const testMode = process.argv.includes('--test');
 const parts = testMode ? all.filter((f) => /^(01-core|11-parse)\.ts$/.test(f)) : all;
 const hook = testMode
-  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose};`
+  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
   : '';
 
 const body = parts
   .map((f) => `/* ${f} */\n${readFileSync(new URL(f, dir), 'utf8')}`)
   .join('\n');
 
-const wrapped = `(function(){\n'use strict';\n${body}\n${hook}\n})();\n`;
+// The data layer is real ES modules under src/data. The rest of the page is still one
+// shared scope, so the entry imports the data layer and drops its names into that scope
+// before the parts run. Parts move into src/data one step at a time.
+const head = `import { store, norm as storeNorm, getDay as storeGet, editDay as storeEdit, saveLocal as storeSave, loadLocal as storeLoad } from './data/store';
+import { buildReminders } from './data/reminders';
+`;
 
-const out = transformSync(wrapped, {
-  loader: 'ts',
+const scope = testMode
+  ? ''
+  : `var days:any = store.days, goals:any = store.goals, st:any = store.st, moms:any = store.moms;
+`;
+
+const wrapped = `${head}(function(){\n'use strict';\n${scope}${body}\n${hook}\n})();\n`;
+
+const out = buildSync({
+  stdin: { contents: wrapped, resolveDir: new URL('.', import.meta.url).pathname, loader: 'ts' },
+  bundle: true,
+  format: 'esm',
   target: 'es2019',
   charset: 'utf8',
   legalComments: 'none',
-});
+  write: false,
+}).outputFiles[0].text;
 
 if (testMode) mkdirSync(new URL('../build/', import.meta.url), { recursive: true });
 const outName = testMode ? '../build/app.test.js' : '../app.js';
-writeFileSync(new URL(outName, import.meta.url), out.code);
-console.log(`${outName.slice(3)}: ${parts.length} parts, ${out.code.length} bytes`);
+writeFileSync(new URL(outName, import.meta.url), out);
+console.log(`${outName.slice(3)}: ${parts.length} parts, ${out.length} bytes`);

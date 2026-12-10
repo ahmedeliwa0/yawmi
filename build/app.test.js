@@ -1,3 +1,133 @@
+// src/data/store.ts
+var LS = "yawmi.v1";
+var store = {
+  days: {},
+  goals: { pray: 5, taskRate: 80 },
+  st: { u: 0 },
+  moms: {}
+};
+function norm(d) {
+  try {
+    d = JSON.parse(JSON.stringify(d || {}));
+  } catch (e) {
+    d = {};
+  }
+  return {
+    u: typeof d.u === "number" ? d.u : 0,
+    study: Array.isArray(d.study) ? d.study : [],
+    tasks: Array.isArray(d.tasks) ? d.tasks : [],
+    notes: Array.isArray(d.notes) ? d.notes : [],
+    bike: Array.isArray(d.bike) ? d.bike : [],
+    expenses: Array.isArray(d.expenses) ? d.expenses : [],
+    cash: typeof d.cash === "number" && isFinite(d.cash) && d.cash >= 0 ? d.cash : null,
+    pray: d.pray && typeof d.pray === "object" && !Array.isArray(d.pray) ? d.pray : {},
+    glow: d.glow && typeof d.glow === "object" && !Array.isArray(d.glow) ? d.glow : {},
+    ev: Array.isArray(d.ev) ? d.ev : [],
+    evs: Array.isArray(d.evs) ? d.evs : [],
+    hb: d.hb && typeof d.hb === "object" && !Array.isArray(d.hb) ? d.hb : {},
+    cg: d.cg && typeof d.cg === "object" && !Array.isArray(d.cg) ? d.cg : {},
+    wd: d.wd && typeof d.wd === "object" && !Array.isArray(d.wd) ? d.wd : {},
+    rv: d.rv && typeof d.rv === "object" && !Array.isArray(d.rv) ? d.rv : {}
+  };
+}
+function getDay(k) {
+  return store.days[k] || norm();
+}
+function editDay(k) {
+  if (!store.days[k]) store.days[k] = norm();
+  return store.days[k];
+}
+function saveLocal(onFull) {
+  try {
+    localStorage.setItem(LS, JSON.stringify({ days: store.days, goals: store.goals, state: store.st }));
+  } catch (e) {
+    onFull();
+  }
+  try {
+    localStorage.setItem(LS + ".m", JSON.stringify(store.moms));
+  } catch (e) {
+    onFull();
+  }
+}
+function loadLocal(normMom2) {
+  try {
+    const mm = JSON.parse(localStorage.getItem(LS + ".m") || "{}");
+    Object.keys(mm).forEach((i) => {
+      store.moms[i] = normMom2(mm[i], i);
+    });
+  } catch (e) {
+  }
+  try {
+    const raw = localStorage.getItem(LS);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (o.days) Object.keys(o.days).forEach((k) => {
+      store.days[k] = norm(o.days[k]);
+    });
+    if (o.goals) Object.assign(store.goals, o.goals);
+    if (o.state) Object.assign(store.st, o.state);
+  } catch (e) {
+  }
+}
+
+// src/data/reminders.ts
+var TIME = /^\d{1,2}:\d{2}$/;
+function passed(t, now, remMins) {
+  return now.getHours() * 60 + now.getMinutes() - remMins(t) > 3;
+}
+function buildReminders(days2, goals, now, d) {
+  const out = [];
+  const today = d.key(now);
+  Object.keys(days2).forEach((k) => {
+    if (k < today) return;
+    (days2[k].tasks || []).forEach((t) => {
+      if (t.r && !t.d && TIME.test(String(t.r))) out.push({ id: t.id, date: k, time: String(t.r), title: "⏰ " + t.t, body: "تذكير مهمة" });
+    });
+  });
+  (goals.g || []).forEach((x) => {
+    if (x.r && !d.glowC(x) && TIME.test(String(x.r))) out.push({ id: "g" + x.id, time: x.r, title: "✨ " + x.t, body: "هدف Glow up" });
+  });
+  (goals.habs || []).forEach((x) => {
+    const e = d.habEnd(x);
+    if (x.r && TIME.test(String(x.r)) && !(e && today > e)) out.push({ id: "h" + x.id, time: x.r, title: (x.q ? "🚫 " : "🔁 ") + x.t, body: x.q ? "تذكير: كمّل امتناعك" : "تذكير عادة" });
+  });
+  const c = goals.camp;
+  if (c && c.r && c.s && c.d && TIME.test(String(c.r))) {
+    for (let i = 0; i < 30; i++) {
+      const k2 = d.addDays(today, i);
+      const n = Math.round((d.parse(k2) - d.parse(c.s)) / 864e5) + 1;
+      if (n < 1 || n > c.d) continue;
+      out.push({ id: "c" + k2, date: k2, time: c.r, title: "🏕️ " + (c.n || "المعسكر"), body: "يوم " + n + " من " + c.d + (c.t ? " · " + c.t : "") });
+    }
+  }
+  for (let pi = 0; pi < 3; pi++) {
+    const pk = d.addDays(today, pi);
+    const PT = d.ptimes(pk);
+    const pd = d.getDay(pk);
+    d.PR.forEach((p) => {
+      if (pd.pray && pd.pray[p[0]]) return;
+      const tm = d.hhmm(PT[p[0]]);
+      if (pi === 0 && passed(tm, now, d.remMins)) return;
+      out.push({ id: "p-" + pk + "-" + p[0], date: pk, time: tm, title: "🕌 " + p[1], body: "وقت صلاة " + p[1] + " · مطاي" });
+    });
+  }
+  const WRt = goals.wr && typeof goals.wr === "object" ? goals.wr : {};
+  d.WRD.forEach((w) => {
+    const raw = WRt[w[0]];
+    if (!raw || !TIME.test(raw)) return;
+    const tm = d.remPad(raw);
+    for (let wi = 0; wi < 3; wi++) {
+      const wk = d.addDays(today, wi);
+      const wd = d.getDay(wk);
+      if (wd.wd && wd.wd[w[0]]) continue;
+      if (wi === 0 && passed(tm, now, d.remMins)) continue;
+      out.push({ id: "w-" + w[0] + "-" + wk, date: wk, time: tm, title: "📖 " + w[1], body: "تذكير الورد والأذكار" });
+    }
+  });
+  return out;
+}
+
+// <stdin>
 (function() {
   "use strict";
   function gid(id) {
@@ -9,7 +139,7 @@
   var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
-  var LS = "yawmi.v1";
+  var LS2 = "yawmi.v1";
   var APP_VER = { name: "0.1.44" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
@@ -62,8 +192,7 @@
     }
     return out;
   }
-  var days = {}, goals = { pray: 5, taskRate: 80 }, st = { u: 0 };
-  var moms = {}, gone = {};
+  var gone = {};
   var ui = {
     tab: "day",
     dayKey: todayKey(),
@@ -115,7 +244,7 @@
   }
   function undoDay(k, sn) {
     toast("اتحذف", function() {
-      days[k] = norm(JSON.parse(sn));
+      days[k] = norm2(JSON.parse(sn));
       commit(k);
     });
   }
@@ -160,78 +289,22 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-  function norm(d) {
-    try {
-      d = JSON.parse(JSON.stringify(d || {}));
-    } catch (e) {
-      d = {};
-    }
-    return {
-      u: typeof d.u === "number" ? d.u : 0,
-      study: Array.isArray(d.study) ? d.study : [],
-      tasks: Array.isArray(d.tasks) ? d.tasks : [],
-      notes: Array.isArray(d.notes) ? d.notes : [],
-      bike: Array.isArray(d.bike) ? d.bike : [],
-      expenses: Array.isArray(d.expenses) ? d.expenses : [],
-      cash: typeof d.cash === "number" && isFinite(d.cash) && d.cash >= 0 ? d.cash : null,
-      pray: d.pray && typeof d.pray === "object" && !Array.isArray(d.pray) ? d.pray : {},
-      glow: d.glow && typeof d.glow === "object" && !Array.isArray(d.glow) ? d.glow : {},
-      ev: Array.isArray(d.ev) ? d.ev : [],
-      evs: Array.isArray(d.evs) ? d.evs : [],
-      hb: d.hb && typeof d.hb === "object" && !Array.isArray(d.hb) ? d.hb : {},
-      cg: d.cg && typeof d.cg === "object" && !Array.isArray(d.cg) ? d.cg : {},
-      wd: d.wd && typeof d.wd === "object" && !Array.isArray(d.wd) ? d.wd : {},
-      rv: d.rv && typeof d.rv === "object" && !Array.isArray(d.rv) ? d.rv : {}
-    };
+  var norm2 = norm, getDay2 = getDay, editDay2 = editDay;
+  function saveLocal2() {
+    saveLocal(lsFull);
   }
-  function getDay(k) {
-    return days[k] || norm();
-  }
-  function editDay(k) {
-    if (!days[k]) days[k] = norm();
-    return days[k];
+  function loadLocal2() {
+    loadLocal(normMom);
   }
   function lsFull() {
-    if (saveLocal.w) return;
-    saveLocal.w = 1;
+    if (saveLocal2.w) return;
+    saveLocal2.w = 1;
     setTimeout(function() {
-      saveLocal.w = 0;
+      saveLocal2.w = 0;
     }, 6e4);
     setTimeout(function() {
       toast("مساحة الجهاز امتلأت");
     }, 0);
-  }
-  function saveLocal() {
-    try {
-      localStorage.setItem(LS, JSON.stringify({ days, goals, state: st }));
-    } catch (e) {
-      lsFull();
-    }
-    try {
-      localStorage.setItem(LS + ".m", JSON.stringify(moms));
-    } catch (e) {
-      lsFull();
-    }
-  }
-  function loadLocal() {
-    try {
-      var mm = JSON.parse(localStorage.getItem(LS + ".m") || "{}");
-      Object.keys(mm).forEach(function(i) {
-        moms[i] = normMom(mm[i], i);
-      });
-    } catch (e) {
-    }
-    try {
-      var raw = localStorage.getItem(LS);
-      if (!raw) return;
-      var o = JSON.parse(raw);
-      if (o.days) Object.keys(o.days).forEach(function(k) {
-        days[k] = norm(o.days[k]);
-      });
-      if (o.goals) goals = Object.assign(goals, o.goals);
-      if (o.state) st = Object.assign(st, o.state);
-    } catch (e) {
-    }
   }
   var conn = { s: "wait", t: "جاري الاتصال", at: 0, lastUp: 0 };
   function agoTxt(ts) {
@@ -288,7 +361,7 @@
     else if (C.db === "ok" && conn.s === "err") showStatus();
     else paintConn();
   });
-  var QK = LS + ".q", retry = { n: 0 };
+  var QK = LS2 + ".q", retry = { n: 0 };
   function loadOutbox() {
     try {
       var q = JSON.parse(localStorage.getItem(QK) || "{}");
@@ -555,7 +628,7 @@
   function cmdFind(kind, q, dayHint) {
     var out = [], toks = String(q || "").split(" ").filter(Boolean), ks = dayHint ? [dayHint] : cmdDays(), i, j;
     for (i = 0; i < ks.length; i++) {
-      var d = getDay(ks[i]) || {};
+      var d = getDay2(ks[i]) || {};
       var arr = kind === "task" ? d.tasks || [] : kind === "event" ? d.evs || [] : d.expenses || [];
       for (j = 0; j < arr.length; j++) {
         var it = arr[j];
@@ -661,7 +734,7 @@
   function cmdHourHit(kind, tm, k) {
     var out = [], hs = tm.amb ? [tm.h, (tm.h + 12) % 24] : [tm.h], mi = tm.mi || 0, i, arr;
     if (kind === "event") {
-      arr = (getDay(k).evs || []).filter(function(x) {
+      arr = (getDay2(k).evs || []).filter(function(x) {
         return !x.del;
       });
       for (i = 0; i < arr.length; i++) {
@@ -669,7 +742,7 @@
         if (hs.indexOf(d.getHours()) >= 0 && d.getMinutes() === mi) out.push({ k, it: arr[i], kind: "event" });
       }
     } else if (kind === "task") {
-      arr = getDay(k).tasks || [];
+      arr = getDay2(k).tasks || [];
       for (i = 0; i < arr.length; i++) {
         var r = cmdTimeFromR(arr[i].r);
         if (r && hs.indexOf(r.h) >= 0 && (r.mi || 0) === mi) out.push({ k, it: arr[i], kind: "task" });
@@ -739,5 +812,5 @@
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm, cmdNumConvert, cmdHourName, cmdLoose };
+  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert, cmdHourName, cmdLoose, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();
