@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.39'};
+var APP_VER={name:'0.1.40'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -5142,7 +5142,7 @@ function cmdAiAsk(raw, retried, withIndex){
     var lastA = CMDLAST ? { op: CMDLAST.op || '', kind: CMDLAST.kind || '', name: CMDLAST.name || '', k: CMDLAST.k || '', time: CMDLAST.time || null } : null;
     var dc = null;
     try { if (withIndex) dc = cmdDataCtx() } catch (e) { dc = null }
-    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 5, ctx: CMDCTX.slice(-2), last: lastA, data: dc, ask: CMDASK || '',
+    return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 5, ctx: CMDCTX.slice(-4), last: lastA, data: dc, ask: CMDASK || '',
       pend: (CMDPEND && CMDPEND.kind === 'batch') ? { q: String(CMDPEND.q || ''), plans: (CMDPEND.partial && CMDPEND.partial.plans) || [] } : null }) });
   }).then(function (r) { return r.ok ? r.json() : 'down' })
     .then(function (j) { if (j === 'down' || (j && j.err)) return aiRetry(raw, retried, withIndex); if (j && j.intent === 'need_data') return withIndex ? { ask: 'تقصد أنهي حاجة بالظبط؟' } : cmdAiAsk(raw, retried, true); j = cmdPeriodGuard(raw, j); if (j && j.ask) return j; return cmdSan(j) })
