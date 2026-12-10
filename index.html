@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.37'};
+var APP_VER={name:'0.1.38'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -5095,6 +5095,34 @@ function cmdDataCtx(){
   }
   return out;
 }
+/* Time period guard: the model may misread «مش الصبح» or guess a bare hour. */
+function cmdLatin(x){ return String(x || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d) }) }
+function cmdPeriodGuard(raw, j){
+  if (!j || !(j.actions instanceof Array)) return j;
+  var t = cmdLatin(raw), neg = /(^|\s)(مش|مو|مش عايزه?|ماشي)\s*(ب|ال|بال)?(صبح|صباح|ص)(\s|$)/.test(t) ? 'pm' : /(^|\s)(مش|مو|مش عايزه?)\s*(ب|ال|بال)?(ليل|مساء|مسا|عصر|عشا|م)(\s|$)/.test(t) ? 'am' : '';
+  var mark = /(صبح|صباح|مساء|مسا|ليل|عصر|ضهر|ظهر|مغرب|عشا|فجر|نهار|(^|\s)[صم](\s|$))/.test(t);
+  var dig = /(^|[^\d:])(1[0-2]|[1-9])(?![\d:])/.test(t) && !/(^|[^\d])(1[3-9]|2[0-3]):[0-5]\d/.test(t);
+  var noMin = !/(نص|نصف|ربع|تلت|:|دقيق|دقايق)/.test(t) && !/بعد\s*(\d+|ساع|ربع|نص|تلت)/.test(t);
+  var hit = false, i, a, f, m;
+  for (i = 0; i < j.actions.length; i++) {
+    a = j.actions[i];
+    for (f = 0; f < 2; f++) {
+      var key = f ? 'newTime' : 'time';
+      m = /^(\d{1,2}):(\d{2})$/.exec(String(a[key] || ''));
+      if (!m) continue;
+      hit = true;
+      var h = +m[1], mi = +m[2];
+      if (neg && h < 24) { h = neg === 'pm' ? (h % 12) + 12 : h % 12; if (noMin) mi = 0 }
+      else if (noMin && mi === 30 && /بعد\s*شوي/.test(t)) mi = 0;
+      a[key] = (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi;
+    }
+  }
+  if (hit && dig && !neg && !mark) {
+    var hn = /(^|[^\d:])(1[0-2]|[1-9])(?![\d:])/.exec(t)[2];
+    return { ask: 'الساعة ' + cmdDigits(hn) + ' صبح ولا مساءً؟' };
+  }
+  return j;
+}
 function cmdAiAsk(raw, retried, withIndex){
   var url = cmdAiUrl();
   if (!url) return Promise.resolve(null);
@@ -5107,8 +5135,8 @@ function cmdAiAsk(raw, retried, withIndex){
     return fetch(url, { method: 'POST', headers: hd, body: JSON.stringify({ q: raw, v: 5, ctx: CMDCTX.slice(-2), last: lastA, data: dc, ask: CMDASK || '',
       pend: (CMDPEND && CMDPEND.kind === 'batch') ? { q: String(CMDPEND.q || ''), plans: (CMDPEND.partial && CMDPEND.partial.plans) || [] } : null }) });
   }).then(function (r) { return r.ok ? r.json() : 'down' })
-    .then(function (j) { if (j === 'down' || (j && j.err)) return aiRetry(raw, retried, withIndex); if (j && j.intent === 'need_data') return withIndex ? { ask: 'تقصد أنهي حاجة بالظبط؟' } : cmdAiAsk(raw, retried, true); return cmdSan(j) })
-    .catch(function () { return aiRetry(raw, retried) });
+    .then(function (j) { if (j === 'down' || (j && j.err)) return aiRetry(raw, retried, withIndex); if (j && j.intent === 'need_data') return withIndex ? { ask: 'تقصد أنهي حاجة بالظبط؟' } : cmdAiAsk(raw, retried, true); j = cmdPeriodGuard(raw, j); if (j && j.ask) return j; return cmdSan(j) })
+    .catch(function () { return aiRetry(raw, retried, withIndex) });
 }
 function aiRetry(raw, retried, withIndex) {
   if (retried) return 'down';
