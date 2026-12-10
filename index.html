@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.30'};
+var APP_VER={name:'0.1.31'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -5064,7 +5064,7 @@ function cmdDo(p){
 }
 
 /* ---------- الشريط والواجهة ---------- */
-var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEAR = false;
+var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEAR = false, CMDBATCH = null;
 try { CMDLOG = JSON.parse(localStorage.getItem('yawmi.cmd') || '[]') || [] } catch (e) { CMDLOG = [] }
 if (!(CMDLOG instanceof Array)) CMDLOG = [];
 var CMDCTX = [];
@@ -5101,13 +5101,14 @@ var CMDHITS = {}, CMDHITN = 0;
 function cmdChipAdd(p){ CMDHITN++; CMDHITS['h' + CMDHITN] = p; return 'h' + CMDHITN }
 function cmdChipBtn(c){
   var label = (c && typeof c === 'object') ? String(c.t || '') : String(c == null ? '' : c);
-  var arg = (c && typeof c === 'object' && c.p) ? cmdChipAdd(c.p) : label;
+  var arg = (c && typeof c === 'object' && c.p) ? cmdChipAdd({ p: c.p, label: label }) : label;
   return '<button class="chip" data-act="cmdchip" data-arg="' + esc(arg) + '">' + esc(label) + '</button>';
 }
 /* الدوسة على زرار بتنفذ الحاجة اللي اتخزنت معاه زي ما هي — مش بتعيد قراءة الكلام */
-function cmdRunPlan(p){
+function cmdRunPlan(p, lbl){
+  if (p && p.p && p.label !== undefined) { lbl = p.label; p = p.p }
   CMDPEND = null;
-  var label = (p && p.label) || 'تمام';
+  var label = lbl || (p && p.label) || 'تمام';
   cmdLogAdd({ w: 'u', t: label });
   var res;
   try { res = cmdDo(p) } catch (e) { res = { say: 'مش قدرت أنفذ.' } }
