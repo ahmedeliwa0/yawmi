@@ -750,7 +750,7 @@ var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس'
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.34'};
+var APP_VER={name:'0.1.36'};
 
 /* ---------- date helpers (local time) ---------- */
 function p2(n){return n<10?'0'+n:''+n}
@@ -4317,21 +4317,46 @@ function cmdHourHit(kind, tm, k) {
 /* ---------- خطة من أكتر من خطوة ----------
    لو الجملة فيها كذا حاجة («ضيف ٦ مهام والغي المهام الحالية») بنعرض الخطة كلها
    الأول من غير ما نلمس بياناته، وبعد التأكيد بتنفذ مرة واحدة بتراجع واحد. */
+function cmdNoun(kind){ return kind === 'task' ? 'مهام' : kind === 'expense' ? 'مصاريف' : 'مواعيد' }
+/* السطر بيقول الحاجة بس — اليوم بيتكتب مرة واحدة فوق */
 function cmdPlanWords(p){
   if (!p || typeof p !== 'object') return '';
-  if (p.intent === 'task') return 'مهمة «' + (p.title || '') + '» ' + cmdDayPhrase(p.k) + (p.time ? ' ' + cmdClockTxt(p.time) : '');
-  if (p.intent === 'event') return 'موعد «' + (p.title || '') + '» ' + cmdDayPhrase(p.k) + ' ' + cmdClockTxt(p.time);
-  if (p.intent === 'spend') return 'مصروف ' + cmdDigits(p.amount) + ' جنيه' + (p.note ? ' (' + p.note + ')' : '');
+  if (p.intent === 'task') return '«' + (p.title || '') + '»' + (p.time ? ' · ' + cmdClockTxt(p.time) : '');
+  if (p.intent === 'event') return 'موعد «' + (p.title || '') + '»' + (p.time ? ' · ' + cmdClockTxt(p.time) : '');
+  if (p.intent === 'spend') return 'مصروف ' + cmdDigits(p.amount) + ' جنيه' + (p.note ? ' · ' + p.note : '');
   if (p.intent === 'del') return 'إلغاء «' + (p.name || '') + '»';
-  if (p.intent === 'delall') return 'إلغاء ' + cmdDigits((p.ids || []).length) + ' ' + (p.kind === 'task' ? 'مهام' : p.kind === 'expense' ? 'مصاريف' : 'مواعيد') + ' ' + cmdDayPhrase(p.k);
-  if (p.intent === 'move') return 'تغيير «' + (p.name || '') + '»';
+  if (p.intent === 'delall') return 'إلغاء ' + cmdDigits((p.ids || []).length) + ' ' + cmdNoun(p.kind);
+  if (p.intent === 'move') return 'تغيير «' + (p.name || '') + '»' + (p.time ? ' لـ ' + cmdClockTxt(p.time) : '');
   if (p.intent === 'done') return 'تعليم «' + (p.name || '') + '» خلصت';
   if (p.intent === 'open') return 'فتح ' + (CMD_SECNAME[p.sec] || 'قسم');
   if (p.intent === 'batch') return cmdDigits((p.plans || []).length) + ' خطوات';
   return '';
 }
+/* سطر الملخص بعد التنفيذ: اللي اتعمل، برضه من غير تاريخ */
+function cmdDoneWords(p){
+  if (!p || typeof p !== 'object') return '';
+  if (p.intent === 'task') return 'ضفت «' + (p.title || '') + '»' + (p.time ? ' · ' + cmdClockTxt(p.time) : '');
+  if (p.intent === 'event') return 'حجزت «' + (p.title || '') + '»' + (p.time ? ' · ' + cmdClockTxt(p.time) : '');
+  if (p.intent === 'spend') return 'سجلت مصروف ' + cmdDigits(p.amount) + ' جنيه' + (p.note ? ' · ' + p.note : '');
+  if (p.intent === 'del') return 'لغيت «' + (p.name || '') + '»';
+  if (p.intent === 'delall') return 'لغيت ' + cmdDigits((p.ids || []).length) + ' ' + cmdNoun(p.kind);
+  if (p.intent === 'move') return 'غيّرت «' + (p.name || '') + '»' + (p.time ? ' لـ ' + cmdClockTxt(p.time) : '');
+  if (p.intent === 'done') return 'علّمت «' + (p.name || '') + '» خلصت';
+  if (p.intent === 'open') return 'فتحت ' + (CMD_SECNAME[p.sec] || 'قسم');
+  if (p.intent === 'gear') return 'فتحت الإعدادات';
+  return '';
+}
+/* اليوم المشترك: لو كل الخطوات في نفس اليوم بيتكتب مرة واحدة في العنوان */
+function cmdSharedDay(plans){
+  var seen = {}, list = [], i, k;
+  for (i = 0; i < plans.length; i++) {
+    k = plans[i] && plans[i].k;
+    if (k && !seen[k]) { seen[k] = 1; list.push(k) }
+  }
+  return list.length === 1 ? (' — ' + cmdDayPhrase(list[0])) : '';
+}
 function cmdMultiAsk(plans){
-  var lines = [], i, w, clean = [];
+  var lines = [], clean = [], i, w;
   /* الإلغاء الجماعي جوّه خطة بيتحوّل لتنفيذه على طول، مش لسؤال جوه سؤال */
   for (i = 0; i < plans.length; i++) {
     var pl0 = plans[i];
@@ -4343,11 +4368,12 @@ function cmdMultiAsk(plans){
     w = cmdPlanWords(plans[i]);
     if (w) lines.push(cmdDigits(i + 1) + ') ' + w);
   }
+  var head = (plans.length === 1 ? 'هعمل حاجة واحدة' : ('هعمل ' + cmdDigits(plans.length) + ' حاجة')) + cmdSharedDay(plans) + ':';
   return {
     intent: 'ask', kind: 'batch',
     partial: { intent: 'batch', plans: plans },
-    q: (plans.length === 1 ? ('هعمل حاجة واحدة:\n' + lines.join('\n') + '\nأنفذ؟')
-      : ('هعمل ' + cmdDigits(plans.length) + ' حاجة:\n' + lines.join('\n') + '\nأنفذ؟'))
+    head: head, lines: lines,
+    q: head + '\n' + lines.join('\n') + '\nأنفذ؟'
   };
 }
 /* <<< cmd-core */
@@ -4408,11 +4434,15 @@ function cmdDoOne(p){
   }
   if (p.intent === 'batch') {
     var bplans = (p.plans || []).slice(), bres = cmdDo({ intent: 'multi', plans: bplans });
-    var blines = (bres.list && bres.list.length) ? bres.list : String(bres.say || '').split('\n');
-    var outl = [], bi;
-    for (bi = 0; bi < blines.length; bi++) if (String(blines[bi] || '').trim()) outl.push(cmdDigits(bi + 1) + ') ' + blines[bi]);
+    var outl = [], bi, bw;
+    for (bi = 0; bi < bplans.length; bi++) {
+      bw = cmdDoneWords(bplans[bi]);
+      if (bw) outl.push(cmdDigits(outl.length + 1) + ') ' + bw);
+    }
+    var bhead = 'نفذت ' + cmdDigits(outl.length) + ' حاجة' + cmdSharedDay(bplans) + ':';
     return {
-      say: 'نفذت ' + cmdDigits(bplans.length) + ' حاجة:\n' + outl.join('\n'),
+      say: bhead + '\n' + outl.join('\n'),
+      head: bhead, list: outl,
       undo: bres.undo
     };
   }
@@ -4710,7 +4740,7 @@ function cmdDrawLog(){
     if (u) inner = esc(m.t);
     else if (m.list && m.list.length > 1) {
       inner = (m.head ? '<div>' + esc(m.head) + '</div>' : '') +
-        m.list.map(function (r) { return '<div class="lrow"><b>•</b><span>' + esc(r) + '</span></div>' }).join('');
+        m.list.map(function (r) { return '<div class="lrow">' + ((m.head || /^[٠-٩0-9]/.test(String(r))) ? '' : '<b>•</b>') + '<span>' + esc(r) + '</span></div>' }).join('');
     } else inner = '<span class="' + (m.sys ? 'sys' : '') + '">' + esc(m.t) + '</span>';
     if (!u && m.opts && m.opts.length) inner += '<div class="bq">' + m.opts.map(cmdChipBtn).join('') + '</div>';
     if (!u && m.act && m.act.kind === 'once') inner += '<div class="bact"><button class="btn sm" data-act="cmdnoteonce" data-arg="' + esc(String(m.act.h) + '|' + (m.act.prev || '')) + '">مرة واحدة بس</button></div>';
@@ -5140,7 +5170,8 @@ function cmdPreview(p) {
   if (p.intent === 'batch') return cmdMultiAsk(p.plans);
   w = cmdPlanWords(p);
   if (!w) return null;
-  return { intent: 'ask', kind: 'batch', partial: { intent: 'batch', plans: [p] }, q: 'هعمل حاجة واحدة:\n١) ' + w + '\nأنفذ؟' };
+  var h1 = 'هعمل حاجة واحدة' + cmdSharedDay([p]) + ':';
+  return { intent: 'ask', kind: 'batch', partial: { intent: 'batch', plans: [p] }, head: h1, lines: ['١) ' + w], q: h1 + '\n١) ' + w + '\nأنفذ؟' };
 }
 function cmdSend(txt) {
   var raw = String(txt == null ? (val('cmdIn') || '') : txt).trim();
@@ -5186,7 +5217,7 @@ function cmdSend(txt) {
       cmdDone(raw, { say: 'مش فاهم الجملة دي — مفيش حاجة اتكتبت.' }); return
     }
     CMDPEND = { kind: 'batch', partial: prev.partial, q: prev.q };
-    var res = { say: prev.q };
+    var res = { say: prev.q, head: prev.head, list: prev.lines };
     if (out.answer) res.say = String(res.say || '') + '\n' + out.answer;
     cmdDone(raw, res);
   });
