@@ -166,60 +166,11 @@ function cmdAiUrl(){
     return w ? w.replace(/\/+$/, '') + '/ai' : '';
   } catch (e) { return '' }
 }
-function cmdSanDay(d){
-  var t = todayKey();
-  if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
-    var diff = (new Date(d + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000;
-    if (diff >= -1 && diff <= 120) return d;
-  }
-  return t;
-}
-function cmdSanTime(x){
-  if (typeof x !== 'string' || !/^\d{1,2}:\d{2}$/.test(x)) return null;
-  var p = x.split(':'), h = +p[0], mi = +p[1];
-  if (h > 23 || mi > 59) return null;
-  return { h: h, mi: mi };
-}
-/* أي أمر راجع من برّه بيتفلتر هنا قبل ما يلمس بيانات يومي */
-function cmdSanOld(j){
-  if (!j || typeof j !== 'object') return null;
-  var it = String(j.intent || '');
-  if (it === 'open' || it === 'spend' || it === 'gear') return null;
-  if (it === 'open') { var sec = String(j.sec || ''); return CMD_SECNAME[sec] ? { intent: 'open', sec: sec } : null }
-  if (it === 'spend') {
-    var a = +j.amount;
-    if (!(a > 0 && a < 1000000)) return null;
-    var note = String(j.note || '').slice(0, 80);
-    return { intent: 'spend', k: cmdSanDay(j.day), dayLabel: null, amount: a, note: note, cat: cmdCat(note) };
-  }
-  if (it === 'task' || it === 'event') {
-    var t = String(j.title || '').trim().slice(0, 80);
-    if (!t) return null;
-    var k = cmdSanDay(j.day), tm = cmdSanTime(j.time);
-    if (it === 'event') { if (!tm) return null; return { intent: 'event', k: k, dayLabel: null, title: t, time: tm } }
-    return { intent: 'task', k: k, dayLabel: null, title: t, time: tm, remind: !!tm };
-  }
-  /* الإلغاء راجع من المخ: بنحلّه بنفس محرّك القواعد عشان التأكيد والتراجع يبقوا زي بعض */
-  if (it === 'cancel' || it === 'del') {
-    var ckind = /^(event|task|expense)$/.test(String(j.kind || '')) ? String(j.kind) : 'event';
-    var ck = cmdSanDay(j.day), ct = cmdSanTime(j.time), cti = String(j.title || '').trim().slice(0, 80);
-    var ch = cti ? cmdFind(ckind, cti, ck) : [];
-    if (!ch.length && ct) ch = cmdHourHit(ckind, ct, ck);
-    if (!ch.length) {
-      var dayArr = ckind === 'event' ? (getDay(ck).evs || []).filter(function (x) { return !x.del })
-        : ckind === 'task' ? (getDay(ck).tasks || []).filter(function (x) { return !x.d })
-        : (getDay(ck).expenses || []);
-      var nounC = ckind === 'event' ? 'مواعيد' : ckind === 'task' ? 'مهام' : 'مصاريف';
-      if (!dayArr.length) return { intent: 'ask', q: 'مفيش ' + nounC + ' ' + cmdDayPhrase(ck) + ' — مفيش حاجة ألغيها.' };
-      if (dayArr.length === 1) return { intent: 'del', kind: ckind, k: ck, id: dayArr[0].id, name: dayArr[0].t || dayArr[0].n || '', others: 0 };
-      return {
-        intent: 'ask', kind: 'delall',
-        partial: { intent: 'delall', kind: ckind, k: ck, ids: dayArr.map(function (x) { return x.id }) },
-        q: 'عندك ' + cmdDigits(dayArr.length) + ' ' + nounC + ' ' + cmdDayPhrase(ck) + ': ' + dayArr.slice(0, 8).map(function (x) { return cmdItemWords(ckind, x, ck) }).join(' · ') + '. ألغيهم كلهم؟'
-      };
-    }
-    var cp = cmdPick(ch);
-    return { intent: 'del', kind: cp.kind, k: cp.k, id: cp.it.id, name: cp.it.t || cp.it.n || '', others: ch.length - 1 };
-  }
-  return null;
-}
+/* the sanitizers live in src/bar/sanitize.ts */
+var SAN_DEPS:any = {
+  CMD_SECNAME:CMD_SECNAME, cmdCat:cmdCat, cmdDayPhrase:cmdDayPhrase, cmdDigits:cmdDigits, cmdFind:cmdFind,
+  cmdHourHit:cmdHourHit, cmdItemWords:cmdItemWords, cmdPick:cmdPick, getDay:getDay, todayKey:todayKey
+};
+function cmdSanDay(d){ return S.cmdSanDay(d, todayKey()) }
+function cmdSanTime(x){ return S.cmdSanTime(x) }
+function cmdSanOld(j){ return S.cmdSanOld(j, SAN_DEPS) }

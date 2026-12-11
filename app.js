@@ -805,6 +805,76 @@ function cmdDrawLearn(D) {
   }).join("") : '<div class="muted" style="padding:6px 0">لسه مفيش حاجة. أول مرة أسألك وتجاوب، أحفظ الجملة هنا.</div>') + "</div>" + (list.length ? '<div class="lfoot"><button class="btn" data-act="cmdforgetall">امسح الجمل</button></div>' : "") + "</div>";
 }
 
+// src/bar/sanitize.ts
+function cmdSanDay(d, today) {
+  const t = today;
+  if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    var diff = ((/* @__PURE__ */ new Date(d + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(t + "T00:00:00")).getTime()) / 864e5;
+    if (diff >= -1 && diff <= 120) return d;
+  }
+  return t;
+}
+function cmdSanTime(x) {
+  if (typeof x !== "string" || !/^\d{1,2}:\d{2}$/.test(x)) return null;
+  var p = x.split(":"), h = +p[0], mi = +p[1];
+  if (h > 23 || mi > 59) return null;
+  return { h, mi };
+}
+function cmdSanOld(j, D) {
+  if (!j || typeof j !== "object") return null;
+  var it = String(j.intent || "");
+  if (it === "open" || it === "spend" || it === "gear") return null;
+  if (it === "open") {
+    var sec = String(j.sec || "");
+    return D.CMD_SECNAME[sec] ? { intent: "open", sec } : null;
+  }
+  if (it === "spend") {
+    var a = +j.amount;
+    if (!(a > 0 && a < 1e6)) return null;
+    var note = String(j.note || "").slice(0, 80);
+    return { intent: "spend", k: cmdSanDay(j.day, D.todayKey()), dayLabel: null, amount: a, note, cat: D.cmdCat(note) };
+  }
+  if (it === "task" || it === "event") {
+    var t = String(j.title || "").trim().slice(0, 80);
+    if (!t) return null;
+    var k = cmdSanDay(j.day, D.todayKey()), tm = cmdSanTime(j.time);
+    if (it === "event") {
+      if (!tm) return null;
+      return { intent: "event", k, dayLabel: null, title: t, time: tm };
+    }
+    return { intent: "task", k, dayLabel: null, title: t, time: tm, remind: !!tm };
+  }
+  if (it === "cancel" || it === "del") {
+    var ckind = /^(event|task|expense)$/.test(String(j.kind || "")) ? String(j.kind) : "event";
+    var ck = cmdSanDay(j.day, D.todayKey()), ct = cmdSanTime(j.time), cti = String(j.title || "").trim().slice(0, 80);
+    var ch = cti ? D.cmdFind(ckind, cti, ck) : [];
+    if (!ch.length && ct) ch = D.cmdHourHit(ckind, ct, ck);
+    if (!ch.length) {
+      var dayArr = ckind === "event" ? (D.getDay(ck).evs || []).filter(function(x) {
+        return !x.del;
+      }) : ckind === "task" ? (D.getDay(ck).tasks || []).filter(function(x) {
+        return !x.d;
+      }) : D.getDay(ck).expenses || [];
+      var nounC = ckind === "event" ? "مواعيد" : ckind === "task" ? "مهام" : "مصاريف";
+      if (!dayArr.length) return { intent: "ask", q: "مفيش " + nounC + " " + D.cmdDayPhrase(ck) + " — مفيش حاجة ألغيها." };
+      if (dayArr.length === 1) return { intent: "del", kind: ckind, k: ck, id: dayArr[0].id, name: dayArr[0].t || dayArr[0].n || "", others: 0 };
+      return {
+        intent: "ask",
+        kind: "delall",
+        partial: { intent: "delall", kind: ckind, k: ck, ids: dayArr.map(function(x) {
+          return x.id;
+        }) },
+        q: "عندك " + D.cmdDigits(dayArr.length) + " " + nounC + " " + D.cmdDayPhrase(ck) + ": " + dayArr.slice(0, 8).map(function(x) {
+          return D.cmdItemWords(ckind, x, ck);
+        }).join(" · ") + ". ألغيهم كلهم؟"
+      };
+    }
+    var cp = D.cmdPick(ch);
+    return { intent: "del", kind: cp.kind, k: cp.k, id: cp.it.id, name: cp.it.t || cp.it.n || "", others: ch.length - 1 };
+  }
+  return null;
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -7998,73 +8068,26 @@ function cmdDrawLearn(D) {
       return "";
     }
   }
-  function cmdSanDay(d) {
-    var t = todayKey();
-    if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
-      var diff = ((/* @__PURE__ */ new Date(d + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(t + "T00:00:00")).getTime()) / 864e5;
-      if (diff >= -1 && diff <= 120) return d;
-    }
-    return t;
+  var SAN_DEPS = {
+    CMD_SECNAME: CMD_SECNAME2,
+    cmdCat: cmdCat2,
+    cmdDayPhrase,
+    cmdDigits: cmdDigits2,
+    cmdFind,
+    cmdHourHit,
+    cmdItemWords,
+    cmdPick,
+    getDay: getDay2,
+    todayKey
+  };
+  function cmdSanDay2(d) {
+    return cmdSanDay(d, todayKey());
   }
-  function cmdSanTime(x) {
-    if (typeof x !== "string" || !/^\d{1,2}:\d{2}$/.test(x)) return null;
-    var p = x.split(":"), h = +p[0], mi = +p[1];
-    if (h > 23 || mi > 59) return null;
-    return { h, mi };
+  function cmdSanTime2(x) {
+    return cmdSanTime(x);
   }
-  function cmdSanOld(j) {
-    if (!j || typeof j !== "object") return null;
-    var it = String(j.intent || "");
-    if (it === "open" || it === "spend" || it === "gear") return null;
-    if (it === "open") {
-      var sec = String(j.sec || "");
-      return CMD_SECNAME2[sec] ? { intent: "open", sec } : null;
-    }
-    if (it === "spend") {
-      var a = +j.amount;
-      if (!(a > 0 && a < 1e6)) return null;
-      var note = String(j.note || "").slice(0, 80);
-      return { intent: "spend", k: cmdSanDay(j.day), dayLabel: null, amount: a, note, cat: cmdCat2(note) };
-    }
-    if (it === "task" || it === "event") {
-      var t = String(j.title || "").trim().slice(0, 80);
-      if (!t) return null;
-      var k = cmdSanDay(j.day), tm = cmdSanTime(j.time);
-      if (it === "event") {
-        if (!tm) return null;
-        return { intent: "event", k, dayLabel: null, title: t, time: tm };
-      }
-      return { intent: "task", k, dayLabel: null, title: t, time: tm, remind: !!tm };
-    }
-    if (it === "cancel" || it === "del") {
-      var ckind = /^(event|task|expense)$/.test(String(j.kind || "")) ? String(j.kind) : "event";
-      var ck = cmdSanDay(j.day), ct = cmdSanTime(j.time), cti = String(j.title || "").trim().slice(0, 80);
-      var ch = cti ? cmdFind(ckind, cti, ck) : [];
-      if (!ch.length && ct) ch = cmdHourHit(ckind, ct, ck);
-      if (!ch.length) {
-        var dayArr = ckind === "event" ? (getDay2(ck).evs || []).filter(function(x) {
-          return !x.del;
-        }) : ckind === "task" ? (getDay2(ck).tasks || []).filter(function(x) {
-          return !x.d;
-        }) : getDay2(ck).expenses || [];
-        var nounC = ckind === "event" ? "مواعيد" : ckind === "task" ? "مهام" : "مصاريف";
-        if (!dayArr.length) return { intent: "ask", q: "مفيش " + nounC + " " + cmdDayPhrase(ck) + " — مفيش حاجة ألغيها." };
-        if (dayArr.length === 1) return { intent: "del", kind: ckind, k: ck, id: dayArr[0].id, name: dayArr[0].t || dayArr[0].n || "", others: 0 };
-        return {
-          intent: "ask",
-          kind: "delall",
-          partial: { intent: "delall", kind: ckind, k: ck, ids: dayArr.map(function(x) {
-            return x.id;
-          }) },
-          q: "عندك " + cmdDigits2(dayArr.length) + " " + nounC + " " + cmdDayPhrase(ck) + ": " + dayArr.slice(0, 8).map(function(x) {
-            return cmdItemWords(ckind, x, ck);
-          }).join(" · ") + ". ألغيهم كلهم؟"
-        };
-      }
-      var cp = cmdPick(ch);
-      return { intent: "del", kind: cp.kind, k: cp.k, id: cp.it.id, name: cp.it.t || cp.it.n || "", others: ch.length - 1 };
-    }
-    return null;
+  function cmdSanOld2(j) {
+    return cmdSanOld(j, SAN_DEPS);
   }
   function cmdFindLoose(kind, ti, k) {
     var hit = cmdFind(kind, ti, k), s2, toks, i, out = [];
@@ -8090,10 +8113,10 @@ function cmdDrawLearn(D) {
     if (!a || typeof a !== "object") return null;
     if (/^(spend|open|settings)$/.test(String(a.op || "")) || String(a.kind || "") === "expense") return { intent: "oos" };
     var op = String(a.op || ""), kind = /^(event|task|expense)$/.test(String(a.kind || "")) ? String(a.kind) : "";
-    var k = cmdSanDay(a.day), tm = cmdSanTime(a.time), ti = String(a.title || "").trim().slice(0, 80);
+    var k = cmdSanDay2(a.day), tm = cmdSanTime2(a.time), ti = String(a.title || "").trim().slice(0, 80);
     var amt = +a.amount || 0, note = String(a.note || "").trim().slice(0, 60);
     ti = cmdTitleFix(ti);
-    var nk = a.newDay ? cmdSanDay(a.newDay) : null, nt = cmdSanTime(a.newTime);
+    var nk = a.newDay ? cmdSanDay2(a.newDay) : null, nt = cmdSanTime2(a.newTime);
     if (op === "add") {
       if (!ti && amt > 0) op = "spend";
       else {
@@ -8184,7 +8207,7 @@ function cmdDrawLearn(D) {
       var an = String(j.answer || "").trim().slice(0, 400);
       if (an) return { answer: an };
     }
-    var old = cmdSanOld(j);
+    var old = cmdSanOld2(j);
     return old ? { plan: old, answer: "" } : null;
   }
   function cmdAiToken() {
