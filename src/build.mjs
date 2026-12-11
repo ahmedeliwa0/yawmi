@@ -40,6 +40,8 @@ import * as S from './bar/sanitize';
 import * as V from './bar/voice';
 import * as SH from './screens/sheet';
 import * as SHX from './screens/share';
+import * as B from './screens/bits';
+import * as M from './screens/moments';
 `;
 
 const scope = testMode

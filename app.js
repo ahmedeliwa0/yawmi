@@ -49,11 +49,11 @@ function saveLocal(onFull) {
     onFull();
   }
 }
-function loadLocal(normMom) {
+function loadLocal(normMom2) {
   try {
     const mm = JSON.parse(localStorage.getItem(LS + ".m") || "{}");
     Object.keys(mm).forEach((i) => {
-      store.moms[i] = normMom(mm[i], i);
+      store.moms[i] = normMom2(mm[i], i);
     });
   } catch (e) {
   }
@@ -1179,6 +1179,78 @@ function shareGo(D) {
   dl();
 }
 
+// src/screens/bits.ts
+function meter(label, color, valueTxt, pct) {
+  const w = Math.max(0, Math.min(100, pct || 0));
+  return '<div><div class="meter-h"><span><i class="dot" style="background:var(' + color + ')"></i>' + label + '</span><b class="num">' + valueTxt + '</b></div><div class="track"><span style="width:' + w + "%;background:var(" + color + ')"></span></div></div>';
+}
+function dayMeters(D, m, d, k) {
+  k = k || D.dayKey();
+  const g = D.gw(k);
+  const done = d.tasks.filter((t) => t.d).length;
+  const tTxt = d.tasks.length ? done + " من " + d.tasks.length : "مفيش مهام";
+  const tPct = d.tasks.length ? done / d.tasks.length * 100 : 0;
+  return '<div class="meters">' + meter("المهام", "--task", tTxt, tPct) + meter("الصلاة", "--pc-pray", D.prayN(d) + " من " + g.pray, Math.min(100, D.prayN(d) / g.pray * 100)) + "</div>";
+}
+
+// src/screens/moments.ts
+function normMom(D, d, id) {
+  d = d || {};
+  return {
+    id: String(d.id || id || D.uid()),
+    k: String(d.k || ""),
+    t: String(d.t || ""),
+    at: String(d.at || ""),
+    img: typeof d.img === "string" && d.img.indexOf("data:image/") === 0 ? d.img : null,
+    aid: typeof d.aid === "string" && /^[0-9a-f]{32}$/.test(d.aid) ? d.aid : null,
+    u: typeof d.u === "number" ? d.u : 0
+  };
+}
+function momsIn(D, keys) {
+  const set = {};
+  keys.forEach((x) => {
+    set[x] = 1;
+  });
+  return Object.keys(D.moms).map((i) => D.moms[i]).filter((m) => set[m.k]).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.at < b.at ? -1 : a.at > b.at ? 1 : a.u - b.u);
+}
+function momItem(D, m, del) {
+  return '<li class="ni"><span class="notetime num">' + D.esc(m.at) + '</span><span class="tx">' + (m.t ? '<span class="momtx">' + D.esc(m.t) + "</span>" : "") + (m.img ? '<img class="momimg" src="' + m.img + '" alt="صورة اللحظة" data-act="mombig" data-arg="' + m.id + '">' : "") + "</span>" + (del ? '<span class="mact"><button class="x" data-act="editmom" data-arg="' + m.id + '" aria-label="تعديل">✎</button><button class="x" data-act="delmom" data-arg="' + m.id + '" aria-label="احذف">×</button></span>' : "") + "</li>";
+}
+function momBox(D) {
+  const ui = D.ui;
+  const m = ui.momBig && D.moms[ui.momBig];
+  if (!m || !m.img) return "";
+  const lbc = ui.lbSeen ? "" : " lbin";
+  ui.lbSeen = true;
+  return '<div class="lightbox' + lbc + '" data-act="momclose" role="dialog" aria-label="الصورة"><img src="' + (ui.momBigFor === m.id && ui.momBigSrc || m.img) + '" alt="صورة اللحظة"></div>';
+}
+function momPage(D, k) {
+  const ui = D.ui;
+  const list = momsIn(D, [k]);
+  const ed = ui.momEdit && D.moms[ui.momEdit];
+  let h = '<div class="card">';
+  if (!ui.momForm && !ed) {
+    h += '<button class="btn primary sm" data-act="momnew">+ أضف الجديد</button>';
+  } else {
+    D.raf(D.growMom);
+    h += "<h2>" + (ed ? "تعديل اللحظة" : "لحظة جديدة") + '</h2><textarea id="momTx" rows="1" placeholder="اكتب اللحظة" aria-label="اللحظة">' + (ed ? D.esc(ed.t) : "") + '</textarea><div class="row" style="margin-top:8px"><label class="icon-btn" for="momCam" role="button" aria-label="كاميرا" title="كاميرا"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></label><label class="icon-btn" for="momImg" role="button" aria-label="المعرض" title="المعرض"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5.5-5.5 4 4 2.5-2.5L21 18"/></svg></label><input type="file" id="momCam" accept="image/*" capture="environment" class="vh"><input type="file" id="momImg" accept="image/*" class="vh">' + (ui.momImg ? '<button class="icon-btn" data-act="momrmimg" aria-label="شيل الصورة" title="شيل الصورة">✕</button>' : "") + "</div>" + (ui.momImg ? '<img class="momprev" src="' + ui.momImg + '" alt="الصورة المختارة">' : "") + '<div class="row" style="margin-top:12px"><button class="btn primary" data-act="momsave">حفظ</button><button class="btn" data-act="momcancel">إلغاء</button></div>';
+  }
+  h += '</div><div class="dh">لحظات اليوم <span class="num">' + (list.length || "") + "</span></div>";
+  h += list.length ? list.map((m) => '<div class="card ic mm"><ul class="list nt">' + momItem(D, m, true) + "</ul></div>").join("") : '<div class="card"><div class="empty">مفيش لحظات مسجلة في اليوم ده.</div></div>';
+  return h + momBox(D);
+}
+function momsReview(D, keys, title) {
+  const all = momsIn(D, keys);
+  let h = '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><button class="btn sm" data-act="emback">› رجوع</button><div style="text-align:end"><b style="font-size:19px">لحظات مثيرة</b><div class="muted num" style="font-size:13px">' + title + " · " + all.length + " لحظة</div></div></div></div>";
+  if (!all.length) return h + '<div class="card"><div class="empty">مفيش لحظات مسجلة في الفترة دي.</div></div>';
+  keys.forEach((dk) => {
+    const l = all.filter((m) => m.k === dk);
+    if (!l.length) return;
+    h += '<div class="dh">' + D.longDate(dk) + ' <span class="num">' + l.length + "</span></div>" + l.map((m) => '<div class="card ic mm"><ul class="list nt">' + momItem(D, m, false) + "</ul></div>").join("");
+  });
+  return h + momBox(D);
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -1347,7 +1419,7 @@ function shareGo(D) {
     saveLocal(lsFull);
   }
   function loadLocal2() {
-    loadLocal(normMom);
+    loadLocal(normMom2);
   }
   function lsFull() {
     if (saveLocal2.w) return;
@@ -1610,7 +1682,7 @@ function shareGo(D) {
         if (gone[mid]) return;
         cur = moms[mid] ? moms[mid].u || 0 : -1;
         apply = function() {
-          moms[mid] = normMom(data, mid);
+          moms[mid] = normMom2(data, mid);
         };
       } else if (id.indexOf("d-") === 0) {
         k = id.slice(2);
@@ -2430,7 +2502,7 @@ function shareGo(D) {
     });
     if ((tot > 0 || ptot > 0) && hasP(P)) cmp = cmpTxt(tot - ptot, "صلاة", W);
     var rows = PR.map(function(x) {
-      return meter(x[1], "--pc-pray", cnt[x[0]] + " من " + ne, cnt[x[0]] / ne * 100);
+      return meter2(x[1], "--pc-pray", cnt[x[0]] + " من " + ne, cnt[x[0]] / ne * 100);
     }).join("");
     var gs = chartGroups(mode, ui.eAnchor), items = prayItems(gs);
     return '<div class="card pr chartbox"><h2>الصلاة <small class="num">' + tot + " من " + max + ' صلاة</small></h2><div class="odo num"><div><b>' + tot + "</b><span>صلاة في " + W.per + "</span></div><div><b>" + Math.round(tot / max * 100) + "%</b><span>نسبة الالتزام (من 5 يوميًا)</span></div><div><b>" + full + "</b><span>يوم اتصلّي فيه الخمسة</span></div></div>" + (cmp ? '<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">' + cmp + "</div>" : "") + proChart("pray", items, { max: 5, ticks: [0, 5], fmt: function(t) {
@@ -2493,7 +2565,7 @@ function shareGo(D) {
     }).sort(function(a, b) {
       return A.spendBy[b[0]] - A.spendBy[a[0]];
     }).map(function(x) {
-      return meter(x[1], "--spend", num(A.spendBy[x[0]]) + " جنيه", A.spendBy[x[0]] / A.spend * 100);
+      return meter2(x[1], "--spend", num(A.spendBy[x[0]]) + " جنيه", A.spendBy[x[0]] / A.spend * 100);
     }).join("");
     return '<div class="card sp chartbox"><h2>المصروفات <small class="num">' + nd + ' يوم فيه مصروفات</small></h2><div class="odo num"><div><b>' + num(A.spend) + "</b><span>جنيه في " + W.per + "</span></div><div><b>" + num(r2(avg)) + "</b><span>متوسط يوم الصرف</span></div><div><b>" + num(maxD) + "</b><span>أعلى يوم</span></div></div>" + (cmp ? '<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">' + cmp + "</div>" : "") + proChart("spend", items, { max: maxY, ticks: [0, maxY / 2, maxY], fmt: function(t) {
       return num(t);
@@ -2530,75 +2602,49 @@ function shareGo(D) {
     r.avg = r.tracked ? r.scoreSum / r.tracked : null;
     return r;
   }
-  function meter(label, color, valueTxt, pct) {
-    var w = Math.max(0, Math.min(100, pct || 0));
-    return '<div><div class="meter-h"><span><i class="dot" style="background:var(' + color + ')"></i>' + label + '</span><b class="num">' + valueTxt + '</b></div><div class="track"><span style="width:' + w + "%;background:var(" + color + ')"></span></div></div>';
-  }
-  function dayMeters(m, d, k) {
-    k = k || ui.dayKey;
-    var g = gw(k);
-    var tTxt = d.tasks.length ? d.tasks.filter(function(t) {
-      return t.d;
-    }).length + " من " + d.tasks.length : "مفيش مهام";
-    var tPct = d.tasks.length ? d.tasks.filter(function(t) {
-      return t.d;
-    }).length / d.tasks.length * 100 : 0;
-    return '<div class="meters">' + meter("المهام", "--task", tTxt, tPct) + meter("الصلاة", "--pc-pray", prayN(d) + " من " + g.pray, Math.min(100, prayN(d) / g.pray * 100)) + "</div>";
-  }
-  function normMom(d, id) {
-    d = d || {};
-    return { id: String(d.id || id || uid()), k: String(d.k || ""), t: String(d.t || ""), at: String(d.at || ""), img: typeof d.img === "string" && d.img.indexOf("data:image/") === 0 ? d.img : null, aid: typeof d.aid === "string" && /^[0-9a-f]{32}$/.test(d.aid) ? d.aid : null, u: typeof d.u === "number" ? d.u : 0 };
-  }
-  function momsIn(keys) {
-    var set = {};
-    keys.forEach(function(x) {
-      set[x] = 1;
-    });
-    return Object.keys(moms).map(function(i) {
-      return moms[i];
-    }).filter(function(m) {
-      return set[m.k];
-    }).sort(function(a, b) {
-      return a.k < b.k ? -1 : a.k > b.k ? 1 : a.at < b.at ? -1 : a.at > b.at ? 1 : a.u - b.u;
-    });
-  }
-  function momItem(m, del) {
-    return '<li class="ni"><span class="notetime num">' + esc(m.at) + '</span><span class="tx">' + (m.t ? '<span class="momtx">' + esc(m.t) + "</span>" : "") + (m.img ? '<img class="momimg" src="' + m.img + '" alt="صورة اللحظة" data-act="mombig" data-arg="' + m.id + '">' : "") + "</span>" + (del ? '<span class="mact"><button class="x" data-act="editmom" data-arg="' + m.id + '" aria-label="تعديل">✎</button><button class="x" data-act="delmom" data-arg="' + m.id + '" aria-label="احذف">×</button></span>' : "") + "</li>";
-  }
-  function momBox() {
-    var m = ui.momBig && moms[ui.momBig];
-    if (!m || !m.img) return "";
-    var lbc = ui.lbSeen ? "" : " lbin";
-    ui.lbSeen = true;
-    return '<div class="lightbox' + lbc + '" data-act="momclose" role="dialog" aria-label="الصورة"><img src="' + (ui.momBigFor === m.id && ui.momBigSrc || m.img) + '" alt="صورة اللحظة"></div>';
-  }
-  function momPage(k) {
-    var list = momsIn([k]), ed = ui.momEdit && moms[ui.momEdit], h = '<div class="card">';
-    if (!ui.momForm && !ed) {
-      h += '<button class="btn primary sm" data-act="momnew">+ أضف الجديد</button>';
-    } else {
-      requestAnimationFrame(growMom);
-      h += "<h2>" + (ed ? "تعديل اللحظة" : "لحظة جديدة") + '</h2><textarea id="momTx" rows="1" placeholder="اكتب اللحظة" aria-label="اللحظة">' + (ed ? esc(ed.t) : "") + '</textarea><div class="row" style="margin-top:8px"><label class="icon-btn" for="momCam" role="button" aria-label="كاميرا" title="كاميرا"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></label><label class="icon-btn" for="momImg" role="button" aria-label="المعرض" title="المعرض"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5.5-5.5 4 4 2.5-2.5L21 18"/></svg></label><input type="file" id="momCam" accept="image/*" capture="environment" class="vh"><input type="file" id="momImg" accept="image/*" class="vh">' + (ui.momImg ? '<button class="icon-btn" data-act="momrmimg" aria-label="شيل الصورة" title="شيل الصورة">✕</button>' : "") + "</div>" + (ui.momImg ? '<img class="momprev" src="' + ui.momImg + '" alt="الصورة المختارة">' : "") + '<div class="row" style="margin-top:12px"><button class="btn primary" data-act="momsave">حفظ</button><button class="btn" data-act="momcancel">إلغاء</button></div>';
+  var BIT_DEPS = { gw, prayN, dayKey: function() {
+    return ui.dayKey;
+  } };
+  var MOM_DEPS = {
+    uid,
+    esc,
+    longDate,
+    get moms() {
+      return moms;
+    },
+    get ui() {
+      return ui;
+    },
+    growMom: function() {
+      growMom();
+    },
+    raf: function(fn) {
+      requestAnimationFrame(fn);
     }
-    h += '</div><div class="dh">لحظات اليوم <span class="num">' + (list.length || "") + "</span></div>";
-    h += list.length ? list.map(function(m) {
-      return '<div class="card ic mm"><ul class="list nt">' + momItem(m, true) + "</ul></div>";
-    }).join("") : '<div class="card"><div class="empty">مفيش لحظات مسجلة في اليوم ده.</div></div>';
-    return h + momBox();
+  };
+  function meter2(a, b, c, d) {
+    return meter(a, b, c, d);
   }
-  function momsReview(keys, title) {
-    var all = momsIn(keys), h = '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><button class="btn sm" data-act="emback">› رجوع</button><div style="text-align:end"><b style="font-size:19px">لحظات مثيرة</b><div class="muted num" style="font-size:13px">' + title + " · " + all.length + " لحظة</div></div></div></div>";
-    if (!all.length) return h + '<div class="card"><div class="empty">مفيش لحظات مسجلة في الفترة دي.</div></div>';
-    keys.forEach(function(dk) {
-      var l = all.filter(function(m) {
-        return m.k === dk;
-      });
-      if (!l.length) return;
-      h += '<div class="dh">' + longDate(dk) + ' <span class="num">' + l.length + "</span></div>" + l.map(function(m) {
-        return '<div class="card ic mm"><ul class="list nt">' + momItem(m, false) + "</ul></div>";
-      }).join("");
-    });
-    return h + momBox();
+  function dayMeters2(m, d, k) {
+    return dayMeters(BIT_DEPS, m, d, k);
+  }
+  function normMom2(d, id) {
+    return normMom(MOM_DEPS, d, id);
+  }
+  function momsIn2(keys) {
+    return momsIn(MOM_DEPS, keys);
+  }
+  function momItem2(m, del) {
+    return momItem(MOM_DEPS, m, del);
+  }
+  function momBox2() {
+    return momBox(MOM_DEPS);
+  }
+  function momPage2(k) {
+    return momPage(MOM_DEPS, k);
+  }
+  function momsReview2(keys, title) {
+    return momsReview(MOM_DEPS, keys, title);
   }
   function readImg(file, cb) {
     var fr = new FileReader();
@@ -2878,7 +2924,7 @@ function shareGo(D) {
     h = "";
     hNav += '<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر يومي"><span class="cb-i" aria-hidden="true">💬</span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
     var sc = m.tracked ? Math.round(m.score) : 0;
-    h += '<div class="card"><div class="score-head"><div class="big num">' + sc + '<small>%</small></div><div><div class="lvl">' + (m.tracked ? lvl(m.score) : "لسه ما بدأتش") + '</div><div class="muted" style="font-size:13px;margin-top:4px">درجة اليوم (مهام + صلاة)</div></div></div>' + dayMeters(m, d) + "</div>";
+    h += '<div class="card"><div class="score-head"><div class="big num">' + sc + '<small>%</small></div><div><div class="lvl">' + (m.tracked ? lvl(m.score) : "لسه ما بدأتش") + '</div><div class="muted" style="font-size:13px;margin-top:4px">درجة اليوم (مهام + صلاة)</div></div></div>' + dayMeters2(m, d) + "</div>";
     var pSum = h;
     h = "";
     var yk = addDays(k, -1), yUndone = getDay2(yk).tasks.filter(function(t) {
@@ -2948,7 +2994,7 @@ function shareGo(D) {
     var bar = '<div class="subtabs" role="tablist" aria-label="أقسام اليوم">' + PG.map(function(x) {
       return '<button role="tab" style="--c:var(' + x[2] + ')" data-act="dsub" data-arg="' + x[0] + '" aria-selected="' + (pg === x[0]) + '">' + x[1] + "</button>";
     }).join("") + "</div>";
-    var body = pg === "wr" ? weekPage(k) : pg === "habits" ? habitsPage(k, d) : pg === "rv" ? rvPage(k, d) : pg === "tasks" ? pSum + carryLink() + pTasks : pg === "carry" ? carryPage() : pg === "cgoals" ? cgPage(k, d) : pg === "fun" ? pFun : pg === "moments" ? momPage(k) : pg === "spend" ? spendPage(k, d) : prayPage(k, d);
+    var body = pg === "wr" ? weekPage(k) : pg === "habits" ? habitsPage(k, d) : pg === "rv" ? rvPage(k, d) : pg === "tasks" ? pSum + carryLink() + pTasks : pg === "carry" ? carryPage() : pg === "cgoals" ? cgPage(k, d) : pg === "fun" ? pFun : pg === "moments" ? momPage2(k) : pg === "spend" ? spendPage(k, d) : prayPage(k, d);
     var pcol = pg === "habits" || pg === "rv" || pg === "wr" ? "--camp" : pg === "tasks" || pg === "carry" ? "--task" : pg === "cgoals" ? "--camp" : pg === "fun" ? "--fun" : pg === "moments" ? "--log" : pg === "spend" ? "--spend" : "--pc-pray";
     if (own) return hNav + '<div class="pgh"><b style="color:var(' + pcol + ')">' + HID[pg][0] + '</b></div><div class="pg" style="--pc:var(' + pcol + ')">' + body + "</div>";
     return hNav + bar + '<div class="pg" style="--pc:var(' + pcol + ')">' + body + "</div>";
@@ -3165,7 +3211,7 @@ function shareGo(D) {
     var d = getDay2(k), m = dayM(k);
     var h = '<div class="panel"><div class="panel-h"><b>' + longDate(k) + "</b>";
     h += m.tracked ? '<span><span class="lvl">' + lvl(m.score) + '</span> <b class="num" style="margin-inline-start:6px">' + Math.round(m.score) + "%</b></span>" : '<span class="muted" style="font-size:13px">يوم من غير تسجيل</span>';
-    h += "</div>" + dayMeters(m, d, k);
+    h += "</div>" + dayMeters2(m, d, k);
     var pn = prayN(d);
     if (pn) h += '<div class="subj-sum"><span class="tag pray">صلاة ' + pn + " من 5</span></div>";
     var spT = spTotal(d);
@@ -3245,7 +3291,7 @@ function shareGo(D) {
     var ed = parse(ui.eAnchor), tk = todayKey();
     var title = mode === "day" ? longDate(ui.eAnchor) : mode === "week" ? rangeLabel(keys[0], keys[keys.length - 1]) : mode === "month" ? MONTHS[ed.getMonth()] + " " + ed.getFullYear() : String(ed.getFullYear());
     var cur = mode === "day" ? ui.eAnchor === tk : mode === "week" ? weekStart(tk) === weekStart(ui.eAnchor) : mode === "month" ? tk.slice(0, 7) === ui.eAnchor.slice(0, 7) : tk.slice(0, 4) === ui.eAnchor.slice(0, 4);
-    if (ui.eMom) return momsReview(keys, title);
+    if (ui.eMom) return momsReview2(keys, title);
     var sub = mode === "day" ? ed.getFullYear() + " · " + (A.tracked ? "مسجل" : "مفيش تسجيل") : A.tracked + " من " + A.n + " يوم مسجل";
     var SEG = [["day", "يومي"], ["week", "أسبوعي"], ["month", "شهري"], ["year", "سنوي"]];
     var h = '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:14px"><div class="seg" role="group" aria-label="الفترة">' + SEG.map(function(s) {
@@ -3276,8 +3322,8 @@ function shareGo(D) {
     }
     var PP = prayProg(A, keys, pgl);
     var tPct = A.total ? A.done / A.total * 100 : 0;
-    h += '<div class="card"><div class="score-head"><div class="big num">' + (A.avg == null ? "—" : Math.round(A.avg)) + '<small>%</small></div><div><div class="lvl">' + (A.avg == null ? "مفيش بيانات" : lvl(A.avg)) + '</div><div class="muted" style="font-size:13px;margin:4px 0 2px">متوسط درجة اليوم (مهام + صلاة)</div>' + delta + '</div></div><div class="meters">' + meter("المهام", "--task", A.total ? A.done + " من " + A.total + " (هدفك " + tg + "%)" : "مفيش مهام", tPct) + meter("الصلاة", "--pc-pray", PP.txt, PP.pct) + "</div></div>";
-    h += '<button class="card mcard" data-act="emoms"><span class="mc-h"><span class="fold-t"><b>لحظات مثيرة</b></span><i class="chev" aria-hidden="true">‹</i></span><span class="big num" style="display:block;margin-top:6px">' + momsIn(keys).length + "</span></button>";
+    h += '<div class="card"><div class="score-head"><div class="big num">' + (A.avg == null ? "—" : Math.round(A.avg)) + '<small>%</small></div><div><div class="lvl">' + (A.avg == null ? "مفيش بيانات" : lvl(A.avg)) + '</div><div class="muted" style="font-size:13px;margin:4px 0 2px">متوسط درجة اليوم (مهام + صلاة)</div>' + delta + '</div></div><div class="meters">' + meter2("المهام", "--task", A.total ? A.done + " من " + A.total + " (هدفك " + tg + "%)" : "مفيش مهام", tPct) + meter2("الصلاة", "--pc-pray", PP.txt, PP.pct) + "</div></div>";
+    h += '<button class="card mcard" data-act="emoms"><span class="mc-h"><span class="fold-t"><b>لحظات مثيرة</b></span><i class="chev" aria-hidden="true">‹</i></span><span class="big num" style="display:block;margin-top:6px">' + momsIn2(keys).length + "</span></button>";
     var gs = chartGroups(mode, ui.eAnchor), si = scoreItems(gs);
     h += '<div class="card chartbox"><h2>درجة الإنجاز (مهام + صلاة) ' + (mode === "year" ? "شهر بشهر" : "يوم بيوم") + "</h2>" + proChart("score", si, { max: 100, ticks: [0, 50, 100], fmt: function(t) {
       return t + "%";
@@ -3380,7 +3426,7 @@ function shareGo(D) {
     var op = !!ui.carryOpen;
     var h = '<div class="card"><button class="fold" data-act="carrytog" aria-expanded="' + op + '" style="padding:0 0 4px"><span class="fold-t"><b>المهام المتراكمة</b><small class="num">' + und + " من " + tot + '</small></span><i class="chev' + (op ? " open" : "") + '">‹</i></button><div class="muted" style="font-size:13px;margin-bottom:8px">اتأجّلت: ' + mvd + " · لسه مفتوحة: " + open + (op ? "" : " · اضغط لعرض التفاصيل") + "</div>";
     if (mode !== "day" && ord.length > 1) h += ord.map(function(g) {
-      return meter(lab(g), "--task", grp[g] + " مهمة", mx ? grp[g] / mx * 100 : 0);
+      return meter2(lab(g), "--task", grp[g] + " مهمة", mx ? grp[g] / mx * 100 : 0);
     }).join("");
     if (op) {
       var ks = keys.filter(function(k) {
@@ -7060,7 +7106,7 @@ function shareGo(D) {
       ng = 1;
     }
     if (o.moments && typeof o.moments === "object") Object.keys(o.moments).forEach(function(i) {
-      var b = normMom(o.moments[i], i), l = moms[b.id];
+      var b = normMom2(o.moments[i], i), l = moms[b.id];
       if (!l || b.u > l.u) {
         var ph = o.photos && o.photos[b.id];
         if (typeof ph === "string" && ph.indexOf("data:image/") === 0) {
