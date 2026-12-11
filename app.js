@@ -1946,6 +1946,21 @@ function dayMeters(D, m, d, k) {
   return '<div class="meters">' + meter("المهام", "--task", tTxt, tPct) + meter("الصلاة", "--pc-pray", D.prayN(d) + " من " + g.pray, Math.min(100, D.prayN(d) / g.pray * 100)) + "</div>";
 }
 
+// src/screens/chart.ts
+function topRound(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  if (h <= 0) return "";
+  return "M" + x + " " + (y + h) + "V" + (y + r) + "Q" + x + " " + y + " " + (x + r) + " " + y + "H" + (x + w - r) + "Q" + (x + w) + " " + y + " " + (x + w) + " " + (y + r) + "V" + (y + h) + "Z";
+}
+function frame(W, H, pt, pb, pr, pl, max, ticks, fmt) {
+  var ih = H - pt - pb, s = "";
+  ticks.forEach(function(t) {
+    var y = pt + ih - t / max * ih;
+    s += '<line class="' + (t === 0 ? "base" : "gl") + '" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="' + (W - pr + 6) + '" y="' + (y + 4) + '" text-anchor="start">' + fmt(t) + "</text>";
+  });
+  return s;
+}
+
 // src/screens/moments.ts
 function normMom(D, d, id) {
   d = d || {};
@@ -3303,7 +3318,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.65" };
+  var APP_VER = { name: "0.1.66" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -4299,13 +4314,13 @@ function campActions(P) {
     ui.cs[id] = sel;
     CH[id] = { items, W, pr, slot };
     var col2 = "var(" + o.color + ")", step = 1;
-    var s = '<div class="pcw" data-ch="' + id + '" style="--c:' + col2 + '"><div class="pcs" data-sc="' + id + '"><svg style="--lf:' + Math.max(9, Math.min(15, Math.floor(slot * 0.8))) + "px;width:" + W + 'px;max-width:none" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.aria) + '"><defs><linearGradient id="gr-' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + col2 + '"/><stop offset="1" style="stop-color:' + col2 + ';stop-opacity:.55"/></linearGradient></defs>' + frame(W, H, pt, pb, pr, pl, o.max, o.ticks, o.fmt);
+    var s = '<div class="pcw" data-ch="' + id + '" style="--c:' + col2 + '"><div class="pcs" data-sc="' + id + '"><svg style="--lf:' + Math.max(9, Math.min(15, Math.floor(slot * 0.8))) + "px;width:" + W + 'px;max-width:none" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.aria) + '"><defs><linearGradient id="gr-' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + col2 + '"/><stop offset="1" style="stop-color:' + col2 + ';stop-opacity:.55"/></linearGradient></defs>' + frame2(W, H, pt, pb, pr, pl, o.max, o.ticks, o.fmt);
     s += '<rect class="selband" x="0" y="' + (pt - 4) + '" width="' + slot + '" height="' + (ih + 4) + '" rx="9" style="transform:translateX(' + (W - pr - slot * (sel + 1)) + 'px)"/>';
     items.forEach(function(it, i) {
       var cx = W - pr - slot * (i + 0.5), x = cx - bw / 2;
       if (it.v != null && it.v > 0) {
         var bh = Math.max(3, Math.min(it.v, o.max) / o.max * ih);
-        s += '<path class="bar' + (i === sel ? " on" : "") + '" data-i="' + i + '" d="' + topRound(x, pt + ih - bh, bw, bh, Math.min(6, bw / 2)) + '" fill="url(#gr-' + id + ')"/>';
+        s += '<path class="bar' + (i === sel ? " on" : "") + '" data-i="' + i + '" d="' + topRound2(x, pt + ih - bh, bw, bh, Math.min(6, bw / 2)) + '" fill="url(#gr-' + id + ')"/>';
       } else s += '<rect class="bar zero' + (i === sel ? " on" : "") + '" data-i="' + i + '" x="' + x + '" y="' + (pt + ih - 2) + '" width="' + bw + '" height="2" rx="1" fill="' + col2 + '"/>';
     });
     if (o.goal != null) {
@@ -5158,18 +5173,11 @@ function campActions(P) {
     var v = gid("view");
     return Math.max(260, (v ? v.clientWidth : 340) - 38);
   }
-  function topRound(x, y, w, h, r) {
-    r = Math.min(r, w / 2, h);
-    if (h <= 0) return "";
-    return "M" + x + " " + (y + h) + "V" + (y + r) + "Q" + x + " " + y + " " + (x + r) + " " + y + "H" + (x + w - r) + "Q" + (x + w) + " " + y + " " + (x + w) + " " + (y + r) + "V" + (y + h) + "Z";
+  function topRound2(...a) {
+    return topRound(...a);
   }
-  function frame(W, H, pt, pb, pr, pl, max, ticks, fmt) {
-    var ih = H - pt - pb, s = "";
-    ticks.forEach(function(t) {
-      var y = pt + ih - t / max * ih;
-      s += '<line class="' + (t === 0 ? "base" : "gl") + '" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="' + (W - pr + 6) + '" y="' + (y + 4) + '" text-anchor="start">' + fmt(t) + "</text>";
-    });
-    return s;
+  function frame2(...a) {
+    return frame(...a);
   }
   function evalKeys(anchor, mode) {
     if (mode === "day") return [anchor];
