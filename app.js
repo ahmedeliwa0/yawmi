@@ -1251,6 +1251,124 @@ function momsReview(D, keys, title) {
   return h + momBox(D);
 }
 
+// src/data/calc.ts
+var SPC = [["transport", "مواصلات"], ["tea", "شاي"], ["gum", "لبان"], ["tissue", "مناديل"], ["water", "مياه"], ["other", "أخرى"]];
+function calcSpName(D, c) {
+  var n = "أخرى";
+  SPC.forEach(function(x) {
+    if (x[0] === c) n = x[1];
+  });
+  return n;
+}
+function calcSpTotal(D, d) {
+  var t = 0;
+  (d && d.expenses || []).forEach(function(x) {
+    t += +x.a || 0;
+  });
+  return D.r2(t);
+}
+function calcSpGroups(D, ex) {
+  var g = [], idx = {};
+  ex.forEach(function(x) {
+    var n = x.c === "other" ? String(x.n || "").trim() : "", key = x.c + "|" + n;
+    if (idx[key] === void 0) {
+      idx[key] = g.length;
+      g.push({ c: x.c, n, items: [], t: 0 });
+    }
+    var o = g[idx[key]];
+    o.items.push(x);
+    o.t = D.r2(o.t + (+x.a || 0));
+  });
+  return g.map(function(o) {
+    var one = o.items.length === 1, x0 = o.items[0];
+    var E = "تعديل";
+    function acts(x) {
+      return '<span class="mact"><button class="x" data-act="edit" data-arg="spend:' + D.esc(x.id) + '" aria-label="' + E + '">✎</button><button class="x" data-act="delspend" data-arg="' + D.esc(x.id) + '" aria-label="احذف">×</button></span>';
+    }
+    var head = '<li><span class="tx">' + calcSpName(D, o.c) + (o.n ? "<small>" + D.esc(o.n) + "</small>" : "") + '</span><span class="meta num" style="font-size:15px;font-weight:500;color:var(--ink)">' + D.num(o.t) + ' جنيه</span><span class="notetime num">' + (one ? D.esc(x0.at || "") : "×" + o.items.length) + "</span>" + (one ? acts(x0) : "") + "</li>";
+    var subs = one ? "" : o.items.map(function(x) {
+      return '<li style="min-height:40px;padding-block:6px"><span class="tx"></span><span class="meta num" style="font-size:14px">' + D.num(+x.a || 0) + ' جنيه</span><span class="notetime num">' + D.esc(x.at || "") + "</span>" + acts(x) + "</li>";
+    }).join("");
+    return '<div class="card ic"><ul class="list nt sl">' + head + subs + "</ul></div>";
+  }).join("");
+}
+var WRD = [["quran", "ورد القرآن"], ["am", "أذكار الصباح"], ["pm", "أذكار المساء"], ["sl", "أذكار النوم"], ["sn", "السنن الرواتب"], ["du", "الضحى"], ["wt", "الوتر"]];
+function calcWdN(D, d) {
+  var n = 0;
+  WRD.forEach(function(w) {
+    if (d.wd && d.wd[w[0]]) n++;
+  });
+  return n;
+}
+function calcFxm(D, a, b) {
+  a = a - b * Math.floor(a / b);
+  return a < 0 ? a + b : a;
+}
+var PT_C = {};
+function calcPtimes(D, k) {
+  if (PT_C[k]) return PT_C[k];
+  var p = k.split("-"), Y = +p[0], M = +p[1], D = +p[2], la = 28.4167, lo = 30.7833, R = Math.PI / 180;
+  var tz = -new Date(Y, M - 1, D, 12).getTimezoneOffset() / 60, jd = Date.UTC(Y, M - 1, D) / 864e5 + 24405875e-1 - lo / 360;
+  function sp(t) {
+    var d = jd + t - 2451545, g = calcFxm(D, 357.529 + 0.98560028 * d, 360), q = calcFxm(D, 280.459 + 0.98564736 * d, 360), L = calcFxm(D, q + 1.915 * Math.sin(g * R) + 0.02 * Math.sin(2 * g * R), 360), e = 23.439 - 36e-8 * d, ra = calcFxm(D, Math.atan2(Math.cos(e * R) * Math.sin(L * R), Math.cos(L * R)) / R / 15, 24);
+    return { dec: Math.asin(Math.sin(e * R) * Math.sin(L * R)) / R, eq: q / 15 - ra };
+  }
+  function md(t) {
+    return calcFxm(D, 12 - sp(t).eq, 24);
+  }
+  function sa(a, t, ccw) {
+    var dc = sp(t).dec, v = Math.acos((-Math.sin(a * R) - Math.sin(dc * R) * Math.sin(la * R)) / (Math.cos(dc * R) * Math.cos(la * R))) / R / 15;
+    return md(t) + (ccw ? -v : v);
+  }
+  function as(t) {
+    var dc = sp(t).dec;
+    return sa(-Math.atan(1 / (1 + Math.tan(Math.abs(la - dc) * R))) / R, t);
+  }
+  var o = tz - lo / 15;
+  return PT_C[k] = { fajr: sa(19.5, 5 / 24, true) + o, dhuhr: md(0.5) + o, asr: as(13 / 24) + o, maghrib: sa(0.833, 0.75) + o, isha: sa(17.5, 0.75) + o };
+}
+function calcPf(D, h) {
+  h = calcFxm(D, h + 0.5 / 60, 24);
+  var H = Math.floor(h), m = Math.floor((h - H) * 60);
+  return (H % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (H < 12 ? " ص" : " م");
+}
+function calcNextP(D, k, T) {
+  if (k !== D.todayKey()) return "";
+  var nw = /* @__PURE__ */ new Date(), hn = nw.getHours() + nw.getMinutes() / 60, nm = "", t = 0;
+  for (var i = 0; i < 5; i++) {
+    if (T[PR[i][0]] > hn) {
+      nm = PR[i][1];
+      t = T[PR[i][0]];
+      break;
+    }
+  }
+  if (!nm) {
+    nm = PR[0][1];
+    t = calcPtimes(D, D.addDays(k, 1)).fajr + 24;
+  }
+  var m = Math.max(0, Math.round((t - hn) * 60)), x = m >= 60 ? Math.floor(m / 60) + " س " + m % 60 + " د" : m + " د";
+  return '<div id="nxP" class="muted num" style="font-size:13px;margin:6px 0 10px">الجاية: ' + nm + " " + calcPf(D, t) + " · بعد " + x + " · توقيت مطاي</div>";
+}
+function calcDsc(D, k) {
+  var d = D.days[k];
+  if (!d) return 0;
+  var a = [calcPrayN(D, d) / 5, calcWdN(D, d) / WRD.length], hb = D.habsActive(k);
+  if (hb.length) a.push(hb.filter(function(x) {
+    return d.hb && d.hb[x.id];
+  }).length / hb.length);
+  return a.reduce(function(s, x) {
+    return s + x;
+  }, 0) / a.length;
+}
+var PR = [["fajr", "الفجر"], ["dhuhr", "الظهر"], ["asr", "العصر"], ["maghrib", "المغرب"], ["isha", "العشاء"]];
+function calcPrayN(D, d) {
+  var n = 0;
+  PR.forEach(function(p) {
+    if (d.pray && d.pray[p[0]]) n++;
+  });
+  return n;
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -1545,8 +1663,8 @@ function momsReview(D, keys, title) {
       parse,
       getDay: getDay2,
       ptimes,
-      PR,
-      WRD,
+      PR: PR2,
+      WRD: WRD2,
       glowC,
       habEnd,
       hhmm,
@@ -2401,22 +2519,22 @@ function momsReview(D, keys, title) {
       var a = agg(g.keys), single = g.keys.length === 1, len = single ? 1 : Math.max(1, elapsedN(g.keys)), av = single ? a.pray : r2(a.pray / len), det;
       if (single) {
         var d = days[g.k];
-        det = PR.map(function(x) {
+        det = PR2.map(function(x) {
           var ok = d && d.pray && d.pray[x[0]];
           return rr(x[1], ok ? "✓ اتصلّت" : "○ لسه", ok ? "ok" : "no");
         }).join("");
       } else {
         var cnt = {};
-        PR.forEach(function(x) {
+        PR2.forEach(function(x) {
           cnt[x[0]] = 0;
         });
         g.keys.forEach(function(k) {
           var d2 = days[k];
-          if (d2 && d2.pray) PR.forEach(function(x) {
+          if (d2 && d2.pray) PR2.forEach(function(x) {
             if (d2.pray[x[0]]) cnt[x[0]]++;
           });
         });
-        det = rr("إجمالي الصلوات", a.pray + " صلاة") + PR.map(function(x) {
+        det = rr("إجمالي الصلوات", a.pray + " صلاة") + PR2.map(function(x) {
           return rr(x[1], cnt[x[0]] + " من " + len + " يوم");
         }).join("");
       }
@@ -2430,7 +2548,7 @@ function momsReview(D, keys, title) {
         var d = days[g.k], ex = d && d.expenses || [];
         det = ex.length ? ex.map(function(x) {
           var c = "";
-          SPC.forEach(function(p) {
+          SPC2.forEach(function(p) {
             if (p[0] === x.c) c = p[1];
           });
           return rr(esc(c || x.c || "أخرى") + (x.n ? " · " + esc(x.n) : "") + (x.at ? ' <small class="num">' + x.at + "</small>" : ""), num(+x.a || 0) + " جنيه");
@@ -2439,7 +2557,7 @@ function momsReview(D, keys, title) {
         var nd = a.per.filter(function(p) {
           return spTotal(p.d) > 0;
         }).length;
-        det = rr("أيام فيها مصروفات", nd + " من " + g.keys.length) + SPC.filter(function(p) {
+        det = rr("أيام فيها مصروفات", nd + " من " + g.keys.length) + SPC2.filter(function(p) {
           return a.spendBy[p[0]];
         }).sort(function(x, y) {
           return a.spendBy[y[0]] - a.spendBy[x[0]];
@@ -2490,18 +2608,18 @@ function momsReview(D, keys, title) {
     var tot = sum(A), ptot = sum(P), ne = Math.max(1, elapsedN(A.per.map(function(p) {
       return p.k;
     }))), max = ne * 5;
-    PR.forEach(function(x) {
+    PR2.forEach(function(x) {
       cnt[x[0]] = 0;
     });
     A.per.forEach(function(p) {
       var c = p.d ? prayN(p.d) : 0;
       if (c === 5) full++;
-      if (p.d && p.d.pray) PR.forEach(function(x) {
+      if (p.d && p.d.pray) PR2.forEach(function(x) {
         if (p.d.pray[x[0]]) cnt[x[0]]++;
       });
     });
     if ((tot > 0 || ptot > 0) && hasP(P)) cmp = cmpTxt(tot - ptot, "صلاة", W);
-    var rows = PR.map(function(x) {
+    var rows = PR2.map(function(x) {
       return meter2(x[1], "--pc-pray", cnt[x[0]] + " من " + ne, cnt[x[0]] / ne * 100);
     }).join("");
     var gs = chartGroups(mode, ui.eAnchor), items = prayItems(gs);
@@ -2560,7 +2678,7 @@ function momsReview(D, keys, title) {
       if (i.v > mv) mv = i.v;
     });
     var maxY = niceMax(mv, 10);
-    var rows = SPC.filter(function(x) {
+    var rows = SPC2.filter(function(x) {
       return A.spendBy[x[0]];
     }).sort(function(a, b) {
       return A.spendBy[b[0]] - A.spendBy[a[0]];
@@ -2916,6 +3034,51 @@ function momsReview(D, keys, title) {
     queue(k);
     render();
   }
+  var CALC_DEPS = {
+    esc,
+    num,
+    r2,
+    habsActive,
+    todayKey,
+    addDays,
+    get days() {
+      return days;
+    },
+    get goals() {
+      return goals;
+    }
+  };
+  var SPC2 = SPC, WRD2 = WRD, PR2 = PR;
+  function spName(c) {
+    return calcSpName(CALC_DEPS, c);
+  }
+  function spTotal(d) {
+    return calcSpTotal(CALC_DEPS, d);
+  }
+  function spGroups(ex) {
+    return calcSpGroups(CALC_DEPS, ex);
+  }
+  function wdN(d) {
+    return calcWdN(CALC_DEPS, d);
+  }
+  function fxm(a, b) {
+    return calcFxm(CALC_DEPS, a, b);
+  }
+  function ptimes(k) {
+    return calcPtimes(CALC_DEPS, k);
+  }
+  function pf(h) {
+    return calcPf(CALC_DEPS, h);
+  }
+  function nextP(k, T) {
+    return calcNextP(CALC_DEPS, k, T);
+  }
+  function prayN(d) {
+    return calcPrayN(CALC_DEPS, d);
+  }
+  function dsc(k) {
+    return calcDsc(CALC_DEPS, k);
+  }
   function dayView() {
     var k = ui.dayKey, d = getDay2(k), m = dayM(k), isToday = k === todayKey();
     var h = "";
@@ -2999,53 +3162,13 @@ function momsReview(D, keys, title) {
     if (own) return hNav + '<div class="pgh"><b style="color:var(' + pcol + ')">' + HID[pg][0] + '</b></div><div class="pg" style="--pc:var(' + pcol + ')">' + body + "</div>";
     return hNav + bar + '<div class="pg" style="--pc:var(' + pcol + ')">' + body + "</div>";
   }
-  var SPC = [["transport", "مواصلات"], ["tea", "شاي"], ["gum", "لبان"], ["tissue", "مناديل"], ["water", "مياه"], ["other", "أخرى"]];
-  function spName(c) {
-    var n = "أخرى";
-    SPC.forEach(function(x) {
-      if (x[0] === c) n = x[1];
-    });
-    return n;
-  }
-  function spTotal(d) {
-    var t = 0;
-    (d && d.expenses || []).forEach(function(x) {
-      t += +x.a || 0;
-    });
-    return r2(t);
-  }
-  function spGroups(ex) {
-    var g = [], idx = {};
-    ex.forEach(function(x) {
-      var n = x.c === "other" ? String(x.n || "").trim() : "", key2 = x.c + "|" + n;
-      if (idx[key2] === void 0) {
-        idx[key2] = g.length;
-        g.push({ c: x.c, n, items: [], t: 0 });
-      }
-      var o = g[idx[key2]];
-      o.items.push(x);
-      o.t = r2(o.t + (+x.a || 0));
-    });
-    return g.map(function(o) {
-      var one = o.items.length === 1, x0 = o.items[0];
-      var E = "تعديل";
-      function acts(x) {
-        return '<span class="mact"><button class="x" data-act="edit" data-arg="spend:' + esc(x.id) + '" aria-label="' + E + '">✎</button><button class="x" data-act="delspend" data-arg="' + esc(x.id) + '" aria-label="احذف">×</button></span>';
-      }
-      var head = '<li><span class="tx">' + spName(o.c) + (o.n ? "<small>" + esc(o.n) + "</small>" : "") + '</span><span class="meta num" style="font-size:15px;font-weight:500;color:var(--ink)">' + num(o.t) + ' جنيه</span><span class="notetime num">' + (one ? esc(x0.at || "") : "×" + o.items.length) + "</span>" + (one ? acts(x0) : "") + "</li>";
-      var subs = one ? "" : o.items.map(function(x) {
-        return '<li style="min-height:40px;padding-block:6px"><span class="tx"></span><span class="meta num" style="font-size:14px">' + num(+x.a || 0) + ' جنيه</span><span class="notetime num">' + esc(x.at || "") + "</span>" + acts(x) + "</li>";
-      }).join("");
-      return '<div class="card ic"><ul class="list nt sl">' + head + subs + "</ul></div>";
-    }).join("");
-  }
   function spendPage(k, d) {
     var ex = d.expenses || [], tot = spTotal(d), cat = ui.spCat || "transport", by = {};
     ex.forEach(function(x) {
       by[x.c] = r2((by[x.c] || 0) + (+x.a || 0));
     });
     var h = '<div class="card"><h2>مصروفات اليوم <small class="num">' + ex.length + ' بند</small></h2><div class="score-head" style="margin-bottom:12px"><div class="big num">' + num(tot) + '<small>جنيه</small></div><div class="muted" style="font-size:13px">إجمالي اليوم</div></div>';
-    var tg = SPC.filter(function(x) {
+    var tg = SPC2.filter(function(x) {
       return by[x[0]];
     }).map(function(x) {
       return '<span class="tag num">' + x[1] + " " + num(by[x[0]]) + "</span>";
@@ -3055,89 +3178,21 @@ function momsReview(D, keys, title) {
     h += '<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div class="row" style="align-items:flex-end"><div style="flex:1 1 120px"><label class="field-label" for="spCash">المبلغ اللي معايا</label><input type="text" id="spCash" inputmode="decimal" placeholder="مثلاً 200" value="' + (cash === null ? "" : cash) + '" data-enter="setcash" autocomplete="off"></div><button class="btn primary" data-act="setcash">حفظ</button></div>';
     h += rem === null ? "" : '<div class="score-head" style="margin-top:12px"><div class="big num"' + (rem < 0 ? ' style="color:var(--danger)"' : "") + ">" + (rem < 0 ? "−" : "") + String(Math.abs(rem)) + '<small>جنيه</small></div><div class="muted" style="font-size:13px">' + (rem < 0 ? "عجز عن اللي معاك" : "المتبقي") + "</div></div>";
     h += "</div>";
-    h += '</div><div class="card"><h2>سجّل مصروف</h2><div class="row" style="margin-bottom:12px">' + SPC.map(function(x) {
+    h += '</div><div class="card"><h2>سجّل مصروف</h2><div class="row" style="margin-bottom:12px">' + SPC2.map(function(x) {
       return '<button class="chip" data-act="spcat" data-arg="' + x[0] + '" aria-pressed="' + (cat === x[0]) + '">' + x[1] + "</button>";
     }).join("") + '</div><div class="addmini"><input type="text" id="spAmt" inputmode="decimal" placeholder="المبلغ بالجنيه" aria-label="المبلغ" data-enter="addspend" autocomplete="off"><button class="btn primary" data-act="addspend">أضف</button></div>' + (cat === "other" ? '<div class="addmini" style="margin-top:8px"><input type="text" id="spNote" placeholder="إيه المصروف؟ (اختياري)" aria-label="وصف المصروف" data-enter="addspend" autocomplete="off"></div>' : "") + "</div>";
     h += '<div class="dh">المصروفات المسجلة <span class="num">' + (ex.length || "") + "</span></div>";
     h += ex.length ? spGroups(ex) : '<div class="card"><div class="empty">مفيش مصروفات في اليوم ده.</div></div>';
     return h;
   }
-  var WRD = [["quran", "ورد القرآن"], ["am", "أذكار الصباح"], ["pm", "أذكار المساء"], ["sl", "أذكار النوم"], ["sn", "السنن الرواتب"], ["du", "الضحى"], ["wt", "الوتر"]];
-  function wdN(d) {
-    var n = 0;
-    WRD.forEach(function(w) {
-      if (d.wd && d.wd[w[0]]) n++;
-    });
-    return n;
-  }
-  function fxm(a, b) {
-    a = a - b * Math.floor(a / b);
-    return a < 0 ? a + b : a;
-  }
-  var PT_C = {};
-  function ptimes(k) {
-    if (PT_C[k]) return PT_C[k];
-    var p = k.split("-"), Y = +p[0], M = +p[1], D = +p[2], la = 28.4167, lo = 30.7833, R = Math.PI / 180;
-    var tz = -new Date(Y, M - 1, D, 12).getTimezoneOffset() / 60, jd = Date.UTC(Y, M - 1, D) / 864e5 + 24405875e-1 - lo / 360;
-    function sp(t) {
-      var d = jd + t - 2451545, g = fxm(357.529 + 0.98560028 * d, 360), q = fxm(280.459 + 0.98564736 * d, 360), L = fxm(q + 1.915 * Math.sin(g * R) + 0.02 * Math.sin(2 * g * R), 360), e = 23.439 - 36e-8 * d, ra = fxm(Math.atan2(Math.cos(e * R) * Math.sin(L * R), Math.cos(L * R)) / R / 15, 24);
-      return { dec: Math.asin(Math.sin(e * R) * Math.sin(L * R)) / R, eq: q / 15 - ra };
-    }
-    function md(t) {
-      return fxm(12 - sp(t).eq, 24);
-    }
-    function sa(a, t, ccw) {
-      var dc = sp(t).dec, v = Math.acos((-Math.sin(a * R) - Math.sin(dc * R) * Math.sin(la * R)) / (Math.cos(dc * R) * Math.cos(la * R))) / R / 15;
-      return md(t) + (ccw ? -v : v);
-    }
-    function as(t) {
-      var dc = sp(t).dec;
-      return sa(-Math.atan(1 / (1 + Math.tan(Math.abs(la - dc) * R))) / R, t);
-    }
-    var o = tz - lo / 15;
-    return PT_C[k] = { fajr: sa(19.5, 5 / 24, true) + o, dhuhr: md(0.5) + o, asr: as(13 / 24) + o, maghrib: sa(0.833, 0.75) + o, isha: sa(17.5, 0.75) + o };
-  }
-  function pf(h) {
-    h = fxm(h + 0.5 / 60, 24);
-    var H = Math.floor(h), m = Math.floor((h - H) * 60);
-    return (H % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (H < 12 ? " ص" : " م");
-  }
-  function nextP(k, T) {
-    if (k !== todayKey()) return "";
-    var nw = /* @__PURE__ */ new Date(), hn = nw.getHours() + nw.getMinutes() / 60, nm = "", t = 0;
-    for (var i = 0; i < 5; i++) {
-      if (T[PR[i][0]] > hn) {
-        nm = PR[i][1];
-        t = T[PR[i][0]];
-        break;
-      }
-    }
-    if (!nm) {
-      nm = PR[0][1];
-      t = ptimes(addDays(k, 1)).fajr + 24;
-    }
-    var m = Math.max(0, Math.round((t - hn) * 60)), x = m >= 60 ? Math.floor(m / 60) + " س " + m % 60 + " د" : m + " د";
-    return '<div id="nxP" class="muted num" style="font-size:13px;margin:6px 0 10px">الجاية: ' + nm + " " + pf(t) + " · بعد " + x + " · توقيت مطاي</div>";
-  }
   function wirdCard(k, d) {
     var n = wdN(d), WRv = goals.wr && typeof goals.wr === "object" ? goals.wr : {}, anyT = false;
-    var rows = WRD.map(function(w) {
+    var rows = WRD2.map(function(w) {
       var on = !!(d.wd && d.wd[w[0]]), tv = WRv[w[0]] || "";
       if (tv) anyT = true;
       return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglewd" data-arg="' + w[0] + '" aria-label="' + w[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + w[1] + '</span><input type="time" class="wrt' + (tv ? " has" : "") + '" id="wrt-' + w[0] + '" data-wr="' + w[0] + '" value="' + esc(tv) + '" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير ' + w[1] + '"><span class="meta">' + (on ? "تم" : "") + "</span></li>";
     }).join("");
-    return '<div class="card"><h2>الورد والأذكار <small class="num">' + n + " من " + WRD.length + '</small></h2><div class="track" style="margin-bottom:4px"><span style="width:' + n / WRD.length * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
-  }
-  function dsc(k) {
-    var d = days[k];
-    if (!d) return 0;
-    var a = [prayN(d) / 5, wdN(d) / WRD.length], hb = habsActive(k);
-    if (hb.length) a.push(hb.filter(function(x) {
-      return d.hb && d.hb[x.id];
-    }).length / hb.length);
-    return a.reduce(function(s, x) {
-      return s + x;
-    }, 0) / a.length;
+    return '<div class="card"><h2>الورد والأذكار <small class="num">' + n + " من " + WRD2.length + '</small></h2><div class="track" style="margin-bottom:4px"><span style="width:' + n / WRD2.length * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
   }
   function heatReview() {
     var tk = todayKey(), st2 = addDays(weekStart(tk), -119), c = "", n = 0;
@@ -3179,20 +3234,12 @@ function momsReview(D, keys, title) {
       return '<span><i class="dot" style="background:var(' + s[2] + ')"></i> ' + s[1] + ' <b class="num">' + s[3] + "</b></span>";
     }).join("") + "</div></div>";
   }
-  var PR = [["fajr", "الفجر"], ["dhuhr", "الظهر"], ["asr", "العصر"], ["maghrib", "المغرب"], ["isha", "العشاء"]];
-  function prayN(d) {
-    var n = 0;
-    PR.forEach(function(p) {
-      if (d.pray && d.pray[p[0]]) n++;
-    });
-    return n;
-  }
   function prayPage(k, d) {
     return prayPage0(k, d) + (k === todayKey() ? sleepBox() : "");
   }
   function prayPage0(k, d) {
     var n = prayN(d), PT = ptimes(k);
-    var h = '<div class="card"><h2>الصلوات <small class="num">' + n + " من 5</small></h2>" + nextP(k, PT) + '<div class="track" style="margin-bottom:4px"><span style="width:' + n / 5 * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + PR.map(function(p) {
+    var h = '<div class="card"><h2>الصلوات <small class="num">' + n + " من 5</small></h2>" + nextP(k, PT) + '<div class="track" style="margin-bottom:4px"><span style="width:' + n / 5 * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + PR2.map(function(p) {
       var on = !!(d.pray && d.pray[p[0]]);
       return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglepray" data-arg="' + p[0] + '" aria-label="' + p[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + p[1] + '</span><span class="meta num">' + pf(PT[p[0]]) + (on ? " · تمت" : "") + "</span></li>";
     }).join("") + "</ul></div>";
@@ -4074,7 +4121,7 @@ function momsReview(D, keys, title) {
     goals: function() {
       return goals;
     },
-    SPC,
+    SPC: SPC2,
     doc: function() {
       return document;
     }
@@ -4697,10 +4744,10 @@ function momsReview(D, keys, title) {
   }
   function calOwnTimes(k) {
     var PT = ptimes(k), wr = goals.wr && typeof goals.wr === "object" ? goals.wr : {}, out = [];
-    PR.forEach(function(p) {
+    PR2.forEach(function(p) {
       out.push({ t: PT[p[0]], n: p[1] });
     });
-    WRD.forEach(function(w) {
+    WRD2.forEach(function(w) {
       var v = wr[w[0]];
       if (!v || !/^\d{1,2}:\d{2}$/.test(v)) return;
       var a = String(v).split(":");
@@ -7547,7 +7594,7 @@ function momsReview(D, keys, title) {
     if (d.getAttribute("data-native") === "1" || d.textContent) return;
     d.textContent = "الإصدار " + APP_VER.name;
   }
-  window.YawmiApp = { remItems, ptimes, getDay: getDay2, addDays, todayKey, hhmm, remPad, remPassed, PR, WRD, goals: function() {
+  window.YawmiApp = { remItems, ptimes, getDay: getDay2, addDays, todayKey, hhmm, remPad, remPassed, PR: PR2, WRD: WRD2, goals: function() {
     return goals;
   }, days: function() {
     return days;
@@ -8776,8 +8823,8 @@ function momsReview(D, keys, title) {
     gid,
     toast,
     MONTHS,
-    PR,
-    WRD,
+    PR: PR2,
+    WRD: WRD2,
     days: function() {
       return days;
     },
