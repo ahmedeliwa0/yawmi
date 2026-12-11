@@ -1,4 +1,22 @@
 /* ---------- views ---------- */
+/* the numbers behind the screens live in src/data/calc.ts; the tables stay the same
+   objects so every caller keeps working */
+var CALC_DEPS:any = {
+  esc:esc, num:num, r2:r2, habsActive:habsActive, todayKey:todayKey, addDays:addDays,
+  get days(){ return days }, get goals(){ return goals }
+};
+var SPC = K.SPC, WRD = K.WRD, PR = K.PR;
+function spName(c){ return K.calcSpName(CALC_DEPS,c) }
+function spTotal(d){ return K.calcSpTotal(CALC_DEPS,d) }
+function spGroups(ex){ return K.calcSpGroups(CALC_DEPS,ex) }
+function wdN(d){ return K.calcWdN(CALC_DEPS,d) }
+function fxm(a,b){ return K.calcFxm(CALC_DEPS,a,b) }
+function ptimes(k){ return K.calcPtimes(CALC_DEPS,k) }
+function pf(h){ return K.calcPf(CALC_DEPS,h) }
+function nextP(k,T){ return K.calcNextP(CALC_DEPS,k,T) }
+function prayN(d){ return K.calcPrayN(CALC_DEPS,d) }
+function dsc(k){ return K.calcDsc(CALC_DEPS,k) }
+/* ---------- views ---------- */
 function dayView(){
   var k=ui.dayKey, d=getDay(k), m=dayM(k), isToday=(k===todayKey());
   var h='';
@@ -68,25 +86,6 @@ function dayView(){
   if(own) return hNav+'<div class="pgh"><b style="color:var('+pcol+')">'+HID[pg][0]+'</b></div><div class="pg" style="--pc:var('+pcol+')">'+body+'</div>';
   return hNav+bar+'<div class="pg" style="--pc:var('+pcol+')">'+body+'</div>';
 }
-var SPC=[['transport','مواصلات'],['tea','شاي'],['gum','لبان'],['tissue','مناديل'],['water','مياه'],['other','أخرى']];
-function spName(c){var n='أخرى'; SPC.forEach(function(x){if(x[0]===c) n=x[1]}); return n}
-function spTotal(d){var t=0; ((d&&d.expenses)||[]).forEach(function(x){t+=+x.a||0}); return r2(t)}
-function spGroups(ex){
-  var g=[], idx={};
-  ex.forEach(function(x){
-    var n=(x.c==='other')?String(x.n||'').trim():'', key=x.c+'|'+n;
-    if(idx[key]===undefined){idx[key]=g.length; g.push({c:x.c,n:n,items:[],t:0})}
-    var o=g[idx[key]]; o.items.push(x); o.t=r2(o.t+(+x.a||0));
-  });
-  return g.map(function(o){
-    var one=o.items.length===1, x0=o.items[0];
-    var E='تعديل';
-    function acts(x){return '<span class="mact"><button class="x" data-act="edit" data-arg="spend:'+esc(x.id)+'" aria-label="'+E+'">✎</button><button class="x" data-act="delspend" data-arg="'+esc(x.id)+'" aria-label="احذف">×</button></span>'}
-    var head='<li><span class="tx">'+spName(o.c)+(o.n?'<small>'+esc(o.n)+'</small>':'')+'</span><span class="meta num" style="font-size:15px;font-weight:500;color:var(--ink)">'+num(o.t)+' جنيه</span><span class="notetime num">'+(one?esc(x0.at||''):'×'+o.items.length)+'</span>'+(one?acts(x0):'')+'</li>';
-    var subs=one?'':o.items.map(function(x){return '<li style="min-height:40px;padding-block:6px"><span class="tx"></span><span class="meta num" style="font-size:14px">'+num(+x.a||0)+' جنيه</span><span class="notetime num">'+esc(x.at||'')+'</span>'+acts(x)+'</li>'}).join('');
-    return '<div class="card ic"><ul class="list nt sl">'+head+subs+'</ul></div>';
-  }).join('');
-}
 function spendPage(k,d){
   var ex=d.expenses||[], tot=spTotal(d), cat=ui.spCat||'transport', by={};
   ex.forEach(function(x){by[x.c]=r2((by[x.c]||0)+(+x.a||0))});
@@ -104,30 +103,6 @@ function spendPage(k,d){
   h+=ex.length?spGroups(ex):'<div class="card"><div class="empty">مفيش مصروفات في اليوم ده.</div></div>';
   return h;
 }
-var WRD=[['quran','ورد القرآن'],['am','أذكار الصباح'],['pm','أذكار المساء'],['sl','أذكار النوم'],['sn','السنن الرواتب'],['du','الضحى'],['wt','الوتر']];
-function wdN(d){var n=0; WRD.forEach(function(w){if(d.wd&&d.wd[w[0]]) n++}); return n}
-function fxm(a,b){a=a-b*Math.floor(a/b); return a<0?a+b:a}
-var PT_C={};
-function ptimes(k){
-  if(PT_C[k]) return PT_C[k];
-  var p=k.split('-'),Y=+p[0],M=+p[1],D=+p[2],la=28.4167,lo=30.7833,R=Math.PI/180;
-  var tz=-new Date(Y,M-1,D,12).getTimezoneOffset()/60, jd=Date.UTC(Y,M-1,D)/864e5+2440587.5-lo/360;
-  function sp(t){var d=jd+t-2451545,g=fxm(357.529+0.98560028*d,360),q=fxm(280.459+0.98564736*d,360),L=fxm(q+1.915*Math.sin(g*R)+0.02*Math.sin(2*g*R),360),e=23.439-3.6e-7*d,ra=fxm(Math.atan2(Math.cos(e*R)*Math.sin(L*R),Math.cos(L*R))/R/15,24);return {dec:Math.asin(Math.sin(e*R)*Math.sin(L*R))/R,eq:q/15-ra}}
-  function md(t){return fxm(12-sp(t).eq,24)}
-  function sa(a,t,ccw){var dc=sp(t).dec,v=Math.acos((-Math.sin(a*R)-Math.sin(dc*R)*Math.sin(la*R))/(Math.cos(dc*R)*Math.cos(la*R)))/R/15;return md(t)+(ccw?-v:v)}
-  function as(t){var dc=sp(t).dec;return sa(-Math.atan(1/(1+Math.tan(Math.abs(la-dc)*R)))/R,t)}
-  var o=tz-lo/15;
-  return PT_C[k]={fajr:sa(19.5,5/24,true)+o,dhuhr:md(.5)+o,asr:as(13/24)+o,maghrib:sa(0.833,.75)+o,isha:sa(17.5,.75)+o};
-}
-function pf(h){h=fxm(h+0.5/60,24); var H=Math.floor(h),m=Math.floor((h-H)*60); return (H%12||12)+':'+(m<10?'0':'')+m+(H<12?' ص':' م')}
-function nextP(k,T){
-  if(k!==todayKey()) return '';
-  var nw=new Date(), hn=nw.getHours()+nw.getMinutes()/60, nm='', t=0;
-  for(var i=0;i<5;i++){if(T[PR[i][0]]>hn){nm=PR[i][1]; t=T[PR[i][0]]; break}}
-  if(!nm){nm=PR[0][1]; t=ptimes(addDays(k,1)).fajr+24}
-  var m=Math.max(0,Math.round((t-hn)*60)), x=m>=60?Math.floor(m/60)+' س '+(m%60)+' د':m+' د';
-  return '<div id="nxP" class="muted num" style="font-size:13px;margin:6px 0 10px">الجاية: '+nm+' '+pf(t)+' · بعد '+x+' · توقيت مطاي</div>';
-}
 function wirdCard(k,d){
   var n=wdN(d), WRv=(goals.wr&&typeof goals.wr==='object')?goals.wr:{}, anyT=false;
   var rows=WRD.map(function(w){
@@ -140,7 +115,6 @@ function wirdCard(k,d){
   return '<div class="card"><h2>الورد والأذكار <small class="num">'+n+' من '+WRD.length+'</small></h2><div class="track" style="margin-bottom:4px"><span style="width:'+(n/WRD.length*100)+'%;background:var(--pc)"></span></div><ul class="list prl">'+rows+'</ul>'+
     (anyT?'':'<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>')+'</div>';
 }
-function dsc(k){var d=days[k]; if(!d) return 0; var a=[prayN(d)/5,wdN(d)/WRD.length], hb=habsActive(k); if(hb.length) a.push(hb.filter(function(x){return d.hb&&d.hb[x.id]}).length/hb.length); return a.reduce(function(s,x){return s+x},0)/a.length}
 function heatReview(){
   var tk=todayKey(), st=addDays(weekStart(tk),-119), c='', n=0;
   for(var i=0;i<126;i++){var k=addDays(st,i); if(k>tk){c+='<i style="visibility:hidden"></i>'; continue}
@@ -158,8 +132,6 @@ function moodReview(){
   var g=''; for(var j=1;j<=5;j++) g+='<line x1="5" x2="295" y1="'+(110-(j-1)*25)+'" y2="'+(110-(j-1)*25)+'" stroke="var(--grid)"/>';
   return '<div class="card"><h2>الطاقة والمزاج والتركيز <small class="num">آخر 30 يوم · التقييم من 1 لـ 5</small></h2><div style="direction:ltr"><svg viewBox="0 0 300 120" width="100%" role="img" aria-label="الطاقة والمزاج والتركيز">'+g+sv+'</svg></div><div class="row" style="gap:14px;margin-top:8px;font-size:13px">'+S.map(function(s){return '<span><i class="dot" style="background:var('+s[2]+')"></i> '+s[1]+' <b class="num">'+s[3]+'</b></span>'}).join('')+'</div></div>';
 }
-var PR=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
-function prayN(d){var n=0; PR.forEach(function(p){if(d.pray&&d.pray[p[0]]) n++}); return n}
 function prayPage(k,d){return prayPage0(k,d)+(k===todayKey()?sleepBox():'')}
 function prayPage0(k,d){
   var n=prayN(d), PT=ptimes(k);

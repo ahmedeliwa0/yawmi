@@ -18,7 +18,7 @@ if (!all.length) throw new Error('no parts in src/parts');
 const testMode = process.argv.includes('--test');
 const parts = testMode ? all.filter((f) => /^(01-core|11-parse)\.ts$/.test(f)) : all;
 const hook = testMode
-  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
+  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
   : '';
 
 const body = parts
@@ -42,6 +42,7 @@ import * as SH from './screens/sheet';
 import * as SHX from './screens/share';
 import * as B from './screens/bits';
 import * as M from './screens/moments';
+import * as K from './data/calc';
 `;
 
 const scope = testMode
