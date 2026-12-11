@@ -49,3 +49,4 @@ declare var DAYX: any;
 declare var CORE: any;
 declare var TIME: any;
 declare var HOURX: any;
+declare var FINDX: any;
