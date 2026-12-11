@@ -10,17 +10,10 @@ var CAL_ACTIONS = CALACT.calActions({
 /* ---------- actions ---------- */
 function val(id){var el=gid(id) as HTMLInputElement; return el?el.value:''}
 var A_={
-  tab:function(a){setTab(a)},
-  theme:function(){var o=['auto','light','dark'],c=window.__yawmiTheme?window.__yawmiTheme():'auto',n=o[(o.indexOf(c)+1)%3]; window.__yawmiTheme(n); themeLbl()},
-  tkmenu:function(a){ui.tkMenu=(ui.tkMenu===a)?null:a; render()},
   retrynow:function(){flushAll(); setStatus('wait','جاري المزامنة')},
   alarmtest:function(){ if(!window.yawmiAlarmTest){ toast('التجربة في تطبيق الأندرويد بس'); return }
     window.yawmiAlarmTest().then(function(st){ toast(st&&st.testAt? 'التنبيه جاي بعد ١٠ ثواني' : 'مش قادر أسلّح التجربة'); setTimeout(alarmPaint,500); }).catch(function(){ toast('مش قادر أسلّح التجربة') }) },
   alarmset:function(){ if(window.yawmiAlarmSettings) window.yawmiAlarmSettings().then(function(){ setTimeout(alarmPaint,800) }); else toast('ده في تطبيق الأندرويد بس') },
-  menu:function(){var m=gid('menuP'),b=gid('menuB'); m.hidden=!m.hidden; b.setAttribute('aria-expanded',String(!m.hidden))},
-  dprev:function(){ui.dayKey=addDays(ui.dayKey,-1); render()},
-  dnext:function(){ui.dayKey=addDays(ui.dayKey,1); render()},
-  dtoday:function(){ui.dayKey=todayKey(); render()},
   sleepgo:function(){if(openSleep()){toast('انت نايم بالفعل'); return} var k=todayKey(), d=editDay(k), sn=JSON.stringify(d); if(!d.ev) d.ev=[]; d.ev.push({id:uid(),k:'sleep',at:Date.now()}); commit(k); undoDay(k,sn)},
   wakeup:function(){var o=openSleep(); if(!o){toast('مفيش نوم متسجل'); return} var k=todayKey(), d=editDay(k), sn=JSON.stringify(d), n=Date.now(); if(!d.ev) d.ev=[]; d.ev.push({id:uid(),k:'wake',at:n,dur:Math.max(0,n-o.e.at-36e5)}); commit(k); undoDay(k,sn)},
   evlog:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); if(!d.ev) d.ev=[]; var t=parse(k), n=new Date(); t.setHours(n.getHours(),n.getMinutes(),0,0); d.ev.push({id:uid(),k:a,at:t.getTime()}); commit(k); undoDay(k,sn)},
@@ -62,26 +55,6 @@ var A_={
     }).catch(function(e){if(e&&e.code==='declined') return; toast('\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u062a\u0635\u062f\u064a\u0631')});
   },
   importdata:function(){var f=gid('impF'); if(f) f.click()},
-  gospend:function(){ui.dayKey=todayKey(); setTab('spend')},
-  gofun:function(){ui.dayKey=todayKey(); setTab('fun')},
-  /* a home-screen card was tapped: land on the page it belongs to */
-  wgo:function(a){
-    if(a==='tasks'){ui.dayKey=todayKey(); setTab('day'); A_.openpage('tasks'); return 'tasks'}
-    if(a==='pray'){ui.dayKey=todayKey(); ui.dsub='pray'; ui.page=null; setTab('day'); return 'pray'}
-    if(a==='cal'){setTab('cal'); return 'cal'}
-    if(a==='fun'){A_.gofun(); return 'fun'}
-    if(a==='week'){ui.eMode='week'; ui.eAnchor=weekStart(todayKey()); ui.eMom=false; ui.cs={}; setTab('review'); return 'week'}
-    return ''
-  },
-  gomoments:function(){setTab('moments')},
-  shareopen:function(){shareOpen()},
-  shareclose:function(){shareClose()},
-  sharetog:function(a){SHARE_ON[a]=!SHARE_ON[a]; shareDraw()},
-  shareall:function(){var on=!SHARE_SEC.every(function(x){return SHARE_ON[x[0]]}); SHARE_SEC.forEach(function(x){SHARE_ON[x[0]]=on}); shareDraw()},
-  sharego:function(){shareGo()},
-  gocarry:function(){ui.dsub='carry'; setTab('day')},
-  goglow:function(){setTab('goals')},
-  gocamp:function(){setTab('camp')},
   editmom:function(a){var m=moms[a]; if(!m) return; ui.momEdit=a; ui.momForm=false; ui.momImg=m.img||null; var el=gid('momTx'); if(el) el.value=m.t; render(); window.scrollTo(0,0); el=gid('momTx'); if(el) el.focus()},
   momnew:function(){ui.momEdit=null; ui.momImg=null; var el0=gid('momTx'); if(el0) el0.value=''; ui.momForm=true; render(); var el=gid('momTx'); if(el) el.focus()},
   momcancel:function(){ui.momForm=false; ui.momEdit=null; ui.momImg=null; render()},
@@ -336,6 +309,23 @@ var SPEND_ACTIONS = SPENDACT.spendActions({
   val:val
 });
 Object.assign(A_, SPEND_ACTIONS);
+var NAV_ACTIONS = NAVACT.navActions({
+  A_:A_,
+  SHARE_SEC:SHARE_SEC,
+  addDays:addDays,
+  gid:gid,
+  render:render,
+  setTab:setTab,
+  shareClose:shareClose,
+  shareDraw:shareDraw,
+  shareGo:shareGo,
+  shareOpen:shareOpen,
+  themeLbl:themeLbl,
+  todayKey:todayKey,
+  get ui(){ return ui },
+  weekStart:weekStart
+});
+Object.assign(A_, NAV_ACTIONS);
 
 
 Object.keys(DAY_ACTIONS).forEach(function(k){ A_[k]=DAY_ACTIONS[k] });
@@ -542,7 +532,7 @@ function addVerLine(){
   d.textContent='الإصدار '+APP_VER.name;
 }
 /* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
-window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals},days:function(){return days},st:function(){return st},cal:function(){return CAL},bikeStats:bikeStats,agg:agg,weekStart:weekStart,prayN:prayN,rideW:rideW,startRide:function(){(A_ as any).startride()},wgo:function(a){return A_.wgo(a)},openEv:evOpenById};
+window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals},days:function(){return days},st:function(){return st},cal:function(){return CAL},bikeStats:bikeStats,agg:agg,weekStart:weekStart,prayN:prayN,rideW:rideW,startRide:function(){(A_ as any).startride()},wgo:function(a){return (A_ as any).wgo(a)},openEv:evOpenById};
 document.addEventListener('change',function(e){
   var el=(e.target as any);
   if(!el||el.id!=='fFile'||!el.files||!el.files.length) return;

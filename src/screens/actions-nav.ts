@@ -1,0 +1,49 @@
+/* Moving around: the tabs, the day arrows, the home-screen cards' landing pages, and the share panel. */
+export interface NavActionDeps {
+  A_: any;
+  SHARE_SEC: any;
+  addDays: any;
+  gid: any;
+  render: any;
+  setTab: any;
+  shareClose: any;
+  shareDraw: any;
+  shareGo: any;
+  shareOpen: any;
+  themeLbl: any;
+  todayKey: any;
+  ui: any;
+  weekStart: any;
+}
+
+export function navActions(D: NavActionDeps) {
+  return {
+  tab:function(a){D.setTab(a)},
+  theme:function(){var o=['auto','light','dark'],c=window.__yawmiTheme?window.__yawmiTheme():'auto',n=o[(o.indexOf(c)+1)%3]; window.__yawmiTheme(n); D.themeLbl()},
+  tkmenu:function(a){D.ui.tkMenu=(D.ui.tkMenu===a)?null:a; D.render()},
+  menu:function(){var m=D.gid('menuP'),b=D.gid('menuB'); m.hidden=!m.hidden; b.setAttribute('aria-expanded',String(!m.hidden))},
+  dprev:function(){D.ui.dayKey=D.addDays(D.ui.dayKey,-1); D.render()},
+  dnext:function(){D.ui.dayKey=D.addDays(D.ui.dayKey,1); D.render()},
+  dtoday:function(){D.ui.dayKey=D.todayKey(); D.render()},
+  gospend:function(){D.ui.dayKey=D.todayKey(); D.setTab('spend')},
+  gofun:function(){D.ui.dayKey=D.todayKey(); D.setTab('fun')},
+  /* a home-screen card was tapped: land on the page it belongs to */
+  wgo:function(a){
+    if(a==='tasks'){D.ui.dayKey=D.todayKey(); D.setTab('day'); D.A_.openpage('tasks'); return 'tasks'}
+    if(a==='pray'){D.ui.dayKey=D.todayKey(); D.ui.dsub='pray'; D.ui.page=null; D.setTab('day'); return 'pray'}
+    if(a==='cal'){D.setTab('cal'); return 'cal'}
+    if(a==='fun'){D.A_.gofun(); return 'fun'}
+    if(a==='week'){D.ui.eMode='week'; D.ui.eAnchor=D.weekStart(D.todayKey()); D.ui.eMom=false; D.ui.cs={}; D.setTab('review'); return 'week'}
+    return ''
+  },
+  gomoments:function(){D.setTab('moments')},
+  shareopen:function(){D.shareOpen()},
+  shareclose:function(){D.shareClose()},
+  sharetog:function(a){SHARE_ON[a]=!SHARE_ON[a]; D.shareDraw()},
+  shareall:function(){var on=!D.SHARE_SEC.every(function(x){return SHARE_ON[x[0]]}); D.SHARE_SEC.forEach(function(x){SHARE_ON[x[0]]=on}); D.shareDraw()},
+  sharego:function(){D.shareGo()},
+  gocarry:function(){D.ui.dsub='carry'; D.setTab('day')},
+  goglow:function(){D.setTab('goals')},
+  gocamp:function(){D.setTab('camp')},
+  };
+}
