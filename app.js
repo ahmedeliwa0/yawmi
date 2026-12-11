@@ -959,6 +959,90 @@ function cmdVoice(D) {
   }
 }
 
+// src/bar/guards.ts
+var CMDYES = /^(تمام|تم|ايوه|ايوا|ايوة|ماشي|يلا|نفذ|انفذ|اكد|اوك|موافق|الكل|كلهم|الغي الكل|الغيهم|امسحهم|شيلهم|امسح الكل|ok|yes)$/;
+var CMDNO = /^(لا|لاء|سيب|سيبها|سيبهم|سيبيه|بلاش|مش|استني|استنى|كنسل|الغيه)$/;
+function guards(P) {
+  function cmdLatin(x) {
+    return String(x || "").replace(/[٠-٩]/g, function(d) {
+      return "٠١٢٣٤٥٦٧٨٩".indexOf(d);
+    });
+  }
+  function cmdDayNorm(x) {
+    return cmdLatin(x).replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/(^|\s)لل/g, "$1ال").replace(/(^|\s)لبكر/g, "$1بكر").replace(/(^|\s)لبعد(\s)/g, "$1بعد$2");
+  }
+  function cmdDayGuard(raw, j) {
+    if (!j || !(j.actions instanceof Array)) return j;
+    var t = " " + cmdDayNorm(raw) + " ", hits = [], today = P.todayKey(), dow = (/* @__PURE__ */ new Date()).getDay(), m, i, a;
+    if (/(^|\s)بعد\s*بكر[هة](\s|$)/.test(t)) hits.push(2);
+    else if (/(^|\s)بكر[هة](\s|$)/.test(t)) hits.push(1);
+    if (/(^|\s)(النهارد[هة]?|انهارد[هة]?|الليله)(\s|$)/.test(t)) hits.push(0);
+    var names = [["الاحد", 0], ["الاتنين", 1], ["الاثنين", 1], ["التلات", 2], ["الثلاثاء", 2], ["الاربع", 3], ["الاربعاء", 3], ["الخميس", 4], ["الجمعه", 5], ["السبت", 6]];
+    for (i = 0; i < names.length; i++) if (t.indexOf(" " + names[i][0] + " ") >= 0) hits.push((names[i][1] - dow + 7) % 7 || 7);
+    if (hits.length !== 1) return j;
+    var tk = P.addDays(today, hits[0]);
+    for (i = 0; i < j.actions.length; i++) {
+      a = j.actions[i];
+      if (a.op === "edit") {
+        if (!a.newDay && !a.newTime && (a.day || today) !== tk) a.newDay = tk;
+        else if (a.newTime && !a.newDay && (a.day || today) !== tk && /(^|\s)(خليه|خليها|حطه|حطها|انقله|انقلها|نقل)/.test(t)) a.newDay = tk;
+      } else if (a.op === "add" || a.op === "spend" || a.op === "list" || a.op === "query") {
+        if (!a.day || a.day === today) a.day = tk;
+      }
+    }
+    return j;
+  }
+  function cmdPeriodGuard(raw, j) {
+    if (!j || !(j.actions instanceof Array)) return j;
+    var t = cmdLatin(raw), neg = /(^|\s)(مش|مو|مش عايزه?|ماشي)\s*(ب|ال|بال)?(صبح|صباح|ص)(\s|$)/.test(t) ? "pm" : /(^|\s)(مش|مو|مش عايزه?)\s*(ب|ال|بال)?(ليل|مساء|مسا|عصر|عشا|م)(\s|$)/.test(t) ? "am" : "";
+    var mark = /(صبح|صباح|مساء|مسا|ليل|عصر|ضهر|ظهر|مغرب|عشا|فجر|نهار|(^|\s)[صم](\s|$))/.test(t);
+    var dig = /(^|[^\d:])(1[0-2]|[1-9])(?![\d:])/.test(t) && !/(^|[^\d])(1[3-9]|2[0-3]):[0-5]\d/.test(t);
+    var noMin = !/(نص|نصف|ربع|تلت|:|دقيق|دقايق)/.test(t) && !/بعد\s*(\d+|ساع|ربع|نص|تلت)/.test(t);
+    var hit = false, i, a, f, m;
+    for (i = 0; i < j.actions.length; i++) {
+      a = j.actions[i];
+      for (f = 0; f < 2; f++) {
+        var key = f ? "newTime" : "time";
+        m = /^(\d{1,2}):(\d{2})$/.exec(String(a[key] || ""));
+        if (!m) continue;
+        hit = true;
+        var h = +m[1], mi = +m[2];
+        if (neg && h < 24) {
+          h = neg === "pm" ? h % 12 + 12 : h % 12;
+          if (noMin) mi = 0;
+        } else if (noMin && mi === 30 && /بعد\s*شوي/.test(t)) mi = 0;
+        a[key] = (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
+      }
+    }
+    if (hit && dig && !neg && !mark) {
+      var hn = +/(^|[^\d:])(1[0-2]|[1-9])(?![\d:])/.exec(t)[2], nw = /* @__PURE__ */ new Date(), nowM = nw.getHours() * 60 + nw.getMinutes();
+      for (i = 0; i < j.actions.length; i++) {
+        a = j.actions[i];
+        var tk = a.newTime ? "newTime" : "time", dk = a.newTime ? "newDay" : "day", mm = /^(\d{1,2}):(\d{2})$/.exec(String(a[tk] || ""));
+        if (!mm || +mm[1] % 12 !== hn % 12) continue;
+        var dd = a[dk] || a.day || P.todayKey();
+        if (dd !== P.todayKey()) continue;
+        var mi2 = +mm[2], c1 = hn % 12 * 60 + mi2, c2 = c1 + 720, pick = c1 > nowM ? c1 : c2 > nowM ? c2 : -1;
+        if (pick < 0) {
+          pick = c1;
+          a[dk] = P.addDays(P.todayKey(), 1);
+          if (a.newTime && !a.newDay) a.newDay = a[dk];
+        }
+        a[tk] = p2(Math.floor(pick / 60)) + ":" + p2(pick % 60);
+      }
+    }
+    return j;
+  }
+  function cmdYesNo(raw) {
+    var s = P.cmdNorm(String(raw || "").replace(/[.!،,؟?]+$/, "")).trim();
+    if (!s || s.split(" ").length > 2) return "";
+    if (CMDYES.test(s)) return "yes";
+    if (CMDNO.test(s)) return "no";
+    return "";
+  }
+  return { cmdLatin, cmdDayNorm, cmdDayGuard, cmdPeriodGuard, cmdYesNo, CMDYES, CMDNO };
+}
+
 // src/screens/sheet.ts
 var edUI2 = null;
 function edClose(D) {
@@ -2553,12 +2637,12 @@ function campActions(P) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.57" };
-  function p2(n) {
+  var APP_VER = { name: "0.1.58" };
+  function p22(n) {
     return n < 10 ? "0" + n : "" + n;
   }
   function key(d) {
-    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+    return d.getFullYear() + "-" + p22(d.getMonth() + 1) + "-" + p22(d.getDate());
   }
   function parse(k) {
     var a = k.split("-");
@@ -2597,7 +2681,7 @@ function campActions(P) {
     return da.getDate() + " " + MONTHS[da.getMonth()] + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
   }
   function monthWeeks(y, m) {
-    var first = y + "-" + p2(m + 1) + "-01", last = y + "-" + p2(m + 1) + "-" + p2(daysIn(y, m));
+    var first = y + "-" + p22(m + 1) + "-01", last = y + "-" + p22(m + 1) + "-" + p22(daysIn(y, m));
     var s = weekStart(first), out = [];
     while (s <= last) {
       out.push(s);
@@ -2642,7 +2726,7 @@ function campActions(P) {
   }
   function clock(ms) {
     var d = new Date(ms), h = d.getHours();
-    return (h % 12 || 12) + ":" + p2(d.getMinutes()) + " " + (h >= 12 ? "م" : "ص");
+    return (h % 12 || 12) + ":" + p22(d.getMinutes()) + " " + (h >= 12 ? "م" : "ص");
   }
   function dur(ms) {
     var t = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(t / 60), m = t % 60;
@@ -2812,11 +2896,11 @@ function campActions(P) {
   function hhmm(h) {
     h = fxm(h + 0.5 / 60, 24);
     var H = Math.floor(h);
-    return p2(H) + ":" + p2(Math.floor((h - H) * 60));
+    return p22(H) + ":" + p22(Math.floor((h - H) * 60));
   }
   function remPad(t) {
     var a = String(t).split(":");
-    return p2(+a[0]) + ":" + p2(+a[1]);
+    return p22(+a[0]) + ":" + p22(+a[1]);
   }
   function remMins(t) {
     var a = String(t).split(":");
@@ -3057,7 +3141,7 @@ function campActions(P) {
     addDays,
     parse,
     MONTHS,
-    p2,
+    p2: p22,
     r2,
     rideW,
     prayN: function(d) {
@@ -3459,7 +3543,7 @@ function campActions(P) {
       commit("state");
       return;
     }
-    var rec = { id: uid(), km: r2(Math.min(km, 1e3)), m: mins, s: p2(sd.getHours()) + ":" + p2(sd.getMinutes()), e: p2(ed.getHours()) + ":" + p2(ed.getMinutes()) };
+    var rec = { id: uid(), km: r2(Math.min(km, 1e3)), m: mins, s: p22(sd.getHours()) + ":" + p22(sd.getMinutes()), e: p22(ed.getHours()) + ":" + p22(ed.getMinutes()) };
     if (TRIP.path && TRIP.path.length > 1 && window.YawmiMap) {
       try {
         rec.p = YawmiMap.enc(TRIP.path);
@@ -3539,8 +3623,8 @@ function campActions(P) {
       for (var m = 0; m < 12; m++) {
         (function(m2) {
           var ks = [], n = daysIn(y, m2);
-          for (var d = 1; d <= n; d++) ks.push(y + "-" + p2(m2 + 1) + "-" + p2(d));
-          gs.push({ label: m2 + 1, title: MONTHS[m2] + " " + y, keys: ks, k: null, today: tk.slice(0, 7) === y + "-" + p2(m2 + 1) });
+          for (var d = 1; d <= n; d++) ks.push(y + "-" + p22(m2 + 1) + "-" + p22(d));
+          gs.push({ label: m2 + 1, title: MONTHS[m2] + " " + y, keys: ks, k: null, today: tk.slice(0, 7) === y + "-" + p22(m2 + 1) });
         })(m);
       }
     } else {
@@ -4446,7 +4530,7 @@ function campActions(P) {
       for (var i = 0; i < 7; i++) out.push(addDays(s, i));
     } else {
       var d = parse(anchor), y = d.getFullYear(), m = d.getMonth();
-      for (var j = 1; j <= daysIn(y, m); j++) out.push(y + "-" + p2(m + 1) + "-" + p2(j));
+      for (var j = 1; j <= daysIn(y, m); j++) out.push(y + "-" + p22(m + 1) + "-" + p22(j));
     }
     return out;
   }
@@ -5250,7 +5334,7 @@ function campActions(P) {
   }
   var CAL_GRID = calGrid({ parse, key, addDays, monthWeeks, get ui() {
     return ui;
-  }, hm, p2, esc, feedLabel, get CAL() {
+  }, hm, p2: p22, esc, feedLabel, get CAL() {
     return CAL;
   } });
   function calMs(k, hh, mm) {
@@ -5458,7 +5542,7 @@ function campActions(P) {
     return calEvUI;
   }, set calEvUI(v) {
     calEvUI = v;
-  }, calLabel, calMeta, calNative, calOwnTimes, calTarget, calTime, dayNum, daysIn, esc, evKey, evRec, feedLabel, feeds, gid, key, longDate, monthOf, p2, pf, todayKey, get ui() {
+  }, calLabel, calMeta, calNative, calOwnTimes, calTarget, calTime, dayNum, daysIn, esc, evKey, evRec, feedLabel, feeds, gid, key, longDate, monthOf, p2: p22, pf, todayKey, get ui() {
     return ui;
   } });
   function calView() {
@@ -5728,14 +5812,14 @@ function campActions(P) {
   }
   function stCalHtml() {
     var u = stUI, ym = u.ym || todayKey().slice(0, 7), y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
-    var lead = wIdx(y + "-" + p2(m + 1) + "-01"), n = daysIn(y, m), tk = todayKey(), h = "";
+    var lead = wIdx(y + "-" + p22(m + 1) + "-01"), n = daysIn(y, m), tk = todayKey(), h = "";
     h += '<div class="h"><button type="button" class="btn ghost sm" data-act="dpPrev" aria-label="الشهر اللي قبله">›</button><b>' + MONTHS[m] + " " + y + '</b><button type="button" class="btn ghost sm" data-act="dpNext" aria-label="الشهر اللي بعده">‹</button></div><div class="g">';
     ["سبت", "أحد", "اثن", "ثلا", "أرب", "خمي", "جمع"].forEach(function(w) {
       h += '<span class="wd">' + w + "</span>";
     });
     for (var i = 0; i < lead; i++) h += "<span></span>";
     for (var d = 1; d <= n; d++) {
-      var k = y + "-" + p2(m + 1) + "-" + p2(d);
+      var k = y + "-" + p22(m + 1) + "-" + p22(d);
       h += '<button type="button" class="d' + (k === u.exam ? " on" : "") + (k === tk ? " today" : "") + '" data-act="dpPick" data-arg="' + k + '" aria-label="' + longDate(k) + '">' + d + "</button>";
     }
     h += "</div>" + (u.exam ? '<div class="foot"><button type="button" class="btn ghost sm" data-act="dpClear">امسح اليوم</button></div>' : "");
@@ -6623,7 +6707,7 @@ function campActions(P) {
         return;
       }
       var n = /* @__PURE__ */ new Date();
-      editDay2(ui.dayKey).notes.push({ id: uid(), at: p2(n.getHours()) + ":" + p2(n.getMinutes()), t });
+      editDay2(ui.dayKey).notes.push({ id: uid(), at: p22(n.getHours()) + ":" + p22(n.getMinutes()), t });
       (function(e) {
         e.value = "";
         e.style.height = "";
@@ -6772,7 +6856,7 @@ function campActions(P) {
       }
       var cat = ui.spCat || "transport", n = /* @__PURE__ */ new Date(), note = cat === "other" ? val("spNote").trim() : "", d = editDay2(ui.dayKey);
       if (!d.expenses) d.expenses = [];
-      d.expenses.push({ id: uid(), c: cat, a: r2(Math.min(v, 1e6)), n: note, at: p2(n.getHours()) + ":" + p2(n.getMinutes()) });
+      d.expenses.push({ id: uid(), c: cat, a: r2(Math.min(v, 1e6)), n: note, at: p22(n.getHours()) + ":" + p22(n.getMinutes()) });
       ["spAmt", "spNote"].forEach(function(i) {
         var e = gid(i);
         if (e) e.value = "";
@@ -6886,7 +6970,7 @@ function campActions(P) {
         upQ.push(id);
         pumpUp();
       }
-      moms[id] = { id, k: ui.dayKey, t, at: p2(n.getHours()) + ":" + p2(n.getMinutes()), img: ui.momImg || null, u: Date.now() };
+      moms[id] = { id, k: ui.dayKey, t, at: p22(n.getHours()) + ":" + p22(n.getMinutes()), img: ui.momImg || null, u: Date.now() };
       ui.momForm = false;
       ui.momImg = null;
       commitMom(id);
@@ -6978,7 +7062,7 @@ function campActions(P) {
         m = 11;
         y--;
       }
-      u.ym = y + "-" + p2(m + 1);
+      u.ym = y + "-" + p22(m + 1);
       dpPaint();
     },
     dpNext: function() {
@@ -6989,7 +7073,7 @@ function campActions(P) {
         m = 0;
         y++;
       }
-      u.ym = y + "-" + p2(m + 1);
+      u.ym = y + "-" + p22(m + 1);
       dpPaint();
     },
     dpPick: function(a) {
@@ -7410,7 +7494,7 @@ function campActions(P) {
     },
     mstats: function() {
       ui.eMode = "month";
-      ui.eAnchor = ui.mY + "-" + p2(ui.mM + 1) + "-01";
+      ui.eAnchor = ui.mY + "-" + p22(ui.mM + 1) + "-01";
       ui.cs = {};
       ui.eMom = false;
       setTab("review");
@@ -8421,7 +8505,7 @@ function campActions(P) {
     cmdDo: function(pl) {
       return cmdDo(pl);
     },
-    p2,
+    p2: p22,
     CMD_SECNAME: CMD_SECNAME2,
     CMDNAV,
     get last() {
@@ -8921,7 +9005,7 @@ function campActions(P) {
         nt: tasks.length,
         evs: evs.slice(0, 8).map(function(x) {
           var t = new Date(x.s);
-          return { t: String(x.t || "").slice(0, 22), hm: p2(t.getHours()) + ":" + p2(t.getMinutes()) };
+          return { t: String(x.t || "").slice(0, 22), hm: p22(t.getHours()) + ":" + p22(t.getMinutes()) };
         }),
         tasks: tasks.slice(0, 8).map(function(x) {
           return { t: String(x.t || "").slice(0, 22), d: !!x.d };
@@ -8930,75 +9014,22 @@ function campActions(P) {
     }
     return out;
   }
+  var GUARDS = guards({ todayKey, addDays, cmdNorm: cmdNorm2 });
+  var CMDYES2 = GUARDS.CMDYES, CMDNO2 = GUARDS.CMDNO;
   function cmdLatin(x) {
-    return String(x || "").replace(/[٠-٩]/g, function(d) {
-      return "٠١٢٣٤٥٦٧٨٩".indexOf(d);
-    });
+    return GUARDS.cmdLatin(x);
   }
   function cmdDayNorm(x) {
-    return cmdLatin(x).replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/(^|\s)لل/g, "$1ال").replace(/(^|\s)لبكر/g, "$1بكر").replace(/(^|\s)لبعد(\s)/g, "$1بعد$2");
+    return GUARDS.cmdDayNorm(x);
   }
   function cmdDayGuard(raw, j) {
-    if (!j || !(j.actions instanceof Array)) return j;
-    var t = " " + cmdDayNorm(raw) + " ", hits = [], today = todayKey(), dow = (/* @__PURE__ */ new Date()).getDay(), m, i, a;
-    if (/(^|\s)بعد\s*بكر[هة](\s|$)/.test(t)) hits.push(2);
-    else if (/(^|\s)بكر[هة](\s|$)/.test(t)) hits.push(1);
-    if (/(^|\s)(النهارد[هة]?|انهارد[هة]?|الليله)(\s|$)/.test(t)) hits.push(0);
-    var names = [["الاحد", 0], ["الاتنين", 1], ["الاثنين", 1], ["التلات", 2], ["الثلاثاء", 2], ["الاربع", 3], ["الاربعاء", 3], ["الخميس", 4], ["الجمعه", 5], ["السبت", 6]];
-    for (i = 0; i < names.length; i++) if (t.indexOf(" " + names[i][0] + " ") >= 0) hits.push((names[i][1] - dow + 7) % 7 || 7);
-    if (hits.length !== 1) return j;
-    var tk = addDays(today, hits[0]);
-    for (i = 0; i < j.actions.length; i++) {
-      a = j.actions[i];
-      if (a.op === "edit") {
-        if (!a.newDay && !a.newTime && (a.day || today) !== tk) a.newDay = tk;
-        else if (a.newTime && !a.newDay && (a.day || today) !== tk && /(^|\s)(خليه|خليها|حطه|حطها|انقله|انقلها|نقل)/.test(t)) a.newDay = tk;
-      } else if (a.op === "add" || a.op === "spend" || a.op === "list" || a.op === "query") {
-        if (!a.day || a.day === today) a.day = tk;
-      }
-    }
-    return j;
+    return GUARDS.cmdDayGuard(raw, j);
   }
   function cmdPeriodGuard(raw, j) {
-    if (!j || !(j.actions instanceof Array)) return j;
-    var t = cmdLatin(raw), neg = /(^|\s)(مش|مو|مش عايزه?|ماشي)\s*(ب|ال|بال)?(صبح|صباح|ص)(\s|$)/.test(t) ? "pm" : /(^|\s)(مش|مو|مش عايزه?)\s*(ب|ال|بال)?(ليل|مساء|مسا|عصر|عشا|م)(\s|$)/.test(t) ? "am" : "";
-    var mark = /(صبح|صباح|مساء|مسا|ليل|عصر|ضهر|ظهر|مغرب|عشا|فجر|نهار|(^|\s)[صم](\s|$))/.test(t);
-    var dig = /(^|[^\d:])(1[0-2]|[1-9])(?![\d:])/.test(t) && !/(^|[^\d])(1[3-9]|2[0-3]):[0-5]\d/.test(t);
-    var noMin = !/(نص|نصف|ربع|تلت|:|دقيق|دقايق)/.test(t) && !/بعد\s*(\d+|ساع|ربع|نص|تلت)/.test(t);
-    var hit = false, i, a, f, m;
-    for (i = 0; i < j.actions.length; i++) {
-      a = j.actions[i];
-      for (f = 0; f < 2; f++) {
-        var key2 = f ? "newTime" : "time";
-        m = /^(\d{1,2}):(\d{2})$/.exec(String(a[key2] || ""));
-        if (!m) continue;
-        hit = true;
-        var h = +m[1], mi = +m[2];
-        if (neg && h < 24) {
-          h = neg === "pm" ? h % 12 + 12 : h % 12;
-          if (noMin) mi = 0;
-        } else if (noMin && mi === 30 && /بعد\s*شوي/.test(t)) mi = 0;
-        a[key2] = (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
-      }
-    }
-    if (hit && dig && !neg && !mark) {
-      var hn = +/(^|[^\d:])(1[0-2]|[1-9])(?![\d:])/.exec(t)[2], nw = /* @__PURE__ */ new Date(), nowM = nw.getHours() * 60 + nw.getMinutes();
-      for (i = 0; i < j.actions.length; i++) {
-        a = j.actions[i];
-        var tk = a.newTime ? "newTime" : "time", dk = a.newTime ? "newDay" : "day", mm = /^(\d{1,2}):(\d{2})$/.exec(String(a[tk] || ""));
-        if (!mm || +mm[1] % 12 !== hn % 12) continue;
-        var dd = a[dk] || a.day || todayKey();
-        if (dd !== todayKey()) continue;
-        var mi2 = +mm[2], c1 = hn % 12 * 60 + mi2, c2 = c1 + 720, pick2 = c1 > nowM ? c1 : c2 > nowM ? c2 : -1;
-        if (pick2 < 0) {
-          pick2 = c1;
-          a[dk] = addDays(todayKey(), 1);
-          if (a.newTime && !a.newDay) a.newDay = a[dk];
-        }
-        a[tk] = p2(Math.floor(pick2 / 60)) + ":" + p2(pick2 % 60);
-      }
-    }
-    return j;
+    return GUARDS.cmdPeriodGuard(raw, j);
+  }
+  function cmdYesNo(raw) {
+    return GUARDS.cmdYesNo(raw);
   }
   function cmdAiAsk(raw, retried, withIndex) {
     var url = cmdAiUrl();
@@ -9041,15 +9072,6 @@ function campActions(P) {
     }).then(function() {
       return cmdAiAsk(raw, true);
     });
-  }
-  var CMDYES = /^(تمام|تم|ايوه|ايوا|ايوة|ماشي|يلا|نفذ|انفذ|اكد|اوك|موافق|الكل|كلهم|الغي الكل|الغيهم|امسحهم|شيلهم|امسح الكل|ok|yes)$/;
-  var CMDNO = /^(لا|لاء|سيب|سيبها|سيبهم|سيبيه|بلاش|مش|استني|استنى|كنسل|الغيه)$/;
-  function cmdYesNo(raw) {
-    var s = cmdNorm2(String(raw || "").replace(/[.!،,؟?]+$/, "")).trim();
-    if (!s || s.split(" ").length > 2) return "";
-    if (CMDYES.test(s)) return "yes";
-    if (CMDNO.test(s)) return "no";
-    return "";
   }
   var CMD_VERB_SET = {};
   (function() {
@@ -9193,7 +9215,7 @@ function campActions(P) {
     });
   }
   var SHARE_DEPS = {
-    p2,
+    p2: p22,
     todayKey,
     cmdDigits: cmdDigits2,
     gid,
