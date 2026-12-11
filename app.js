@@ -1604,6 +1604,44 @@ function cmdLearnList(D) {
   return Object.keys(D.learn).map((k) => ({ k, raw: D.learn[k].raw || k, t: D.learn[k].t || 0 })).sort((a, b) => b.t - a.t);
 }
 
+// src/screens/actions-day.ts
+function actionsFor(D) {
+  return {
+    togglehab: function(a) {
+      var d = D.editDay(D.ui.dayKey);
+      if (!d.hb) d.hb = {};
+      d.hb[a] = d.hb[a] ? false : 1;
+      D.commit(D.ui.dayKey);
+    },
+    hlevel: function(a) {
+      var q = a.split(":"), d = D.editDay(D.ui.dayKey);
+      if (!d.hb) d.hb = {};
+      var l = +q[1];
+      d.hb[q[0]] = d.hb[q[0]] === l ? false : l;
+      D.commit(D.ui.dayKey);
+    },
+    rvset: function(a) {
+      var p = a.split(":"), d = D.editDay(D.ui.dayKey);
+      if (!d.rv) d.rv = {};
+      if (d.rv[p[0]] === +p[1]) delete d.rv[p[0]];
+      else d.rv[p[0]] = +p[1];
+      D.commit(D.ui.dayKey);
+    },
+    campgt: function(a) {
+      var d = D.editDay(D.todayKey());
+      if (!d.cg) d.cg = {};
+      d.cg[a] = !d.cg[a];
+      D.commit(D.todayKey());
+    },
+    cgt: function(a) {
+      var d = D.editDay(D.ui.dayKey);
+      if (!d.cg) d.cg = {};
+      d.cg[a] = !d.cg[a];
+      D.commit(D.ui.dayKey);
+    }
+  };
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -1618,7 +1656,7 @@ function cmdLearnList(D) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.47" };
+  var APP_VER = { name: "0.1.48" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -5675,6 +5713,9 @@ function cmdLearnList(D) {
     });
   }
   window.yawmiAlarmPaint = alarmPaint;
+  var DAY_ACTIONS = actionsFor({ editDay: editDay2, commit, todayKey, get ui() {
+    return ui;
+  } });
   function val(id) {
     var el = gid(id);
     return el ? el.value : "";
@@ -5783,19 +5824,6 @@ function cmdLearnList(D) {
       commit("goals");
       var e2 = gid("hbTx");
       if (e2) e2.focus();
-    },
-    togglehab: function(a) {
-      var d = editDay2(ui.dayKey);
-      if (!d.hb) d.hb = {};
-      d.hb[a] = d.hb[a] ? false : 1;
-      commit(ui.dayKey);
-    },
-    hlevel: function(a) {
-      var q = a.split(":"), d = editDay2(ui.dayKey);
-      if (!d.hb) d.hb = {};
-      var l = +q[1];
-      d.hb[q[0]] = d.hb[q[0]] === l ? false : l;
-      commit(ui.dayKey);
     },
     hfset: function(a) {
       hfCap();
@@ -5918,13 +5946,6 @@ function cmdLearnList(D) {
         commit("goals");
       });
     },
-    rvset: function(a) {
-      var p = a.split(":"), d = editDay2(ui.dayKey);
-      if (!d.rv) d.rv = {};
-      if (d.rv[p[0]] === +p[1]) delete d.rv[p[0]];
-      else d.rv[p[0]] = +p[1];
-      commit(ui.dayKey);
-    },
     rvsave: function() {
       var k = ui.dayKey, d = editDay2(k);
       if (!d.rv) d.rv = {};
@@ -5985,18 +6006,6 @@ function cmdLearnList(D) {
       if (!t || !goals.camp) return;
       (goals.camp.gs = goals.camp.gs || []).push({ id: uid(), t, s: todayKey() });
       commit("goals");
-    },
-    campgt: function(a) {
-      var d = editDay2(todayKey());
-      if (!d.cg) d.cg = {};
-      d.cg[a] = !d.cg[a];
-      commit(todayKey());
-    },
-    cgt: function(a) {
-      var d = editDay2(ui.dayKey);
-      if (!d.cg) d.cg = {};
-      d.cg[a] = !d.cg[a];
-      commit(ui.dayKey);
     },
     campgx: function(a) {
       if (!goals.camp) return;
@@ -7276,6 +7285,9 @@ function cmdLearnList(D) {
       render();
     }
   };
+  Object.keys(DAY_ACTIONS).forEach(function(k) {
+    A_[k] = DAY_ACTIONS[k];
+  });
   function importBackup(txt) {
     var o;
     try {

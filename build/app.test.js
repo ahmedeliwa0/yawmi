@@ -894,7 +894,7 @@ function cmdForgetAll(D) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.47" };
+  var APP_VER = { name: "0.1.48" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
