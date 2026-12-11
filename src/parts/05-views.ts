@@ -103,34 +103,15 @@ function spendPage(k,d){
   h+=ex.length?spGroups(ex):'<div class="card"><div class="empty">مفيش مصروفات في اليوم ده.</div></div>';
   return h;
 }
-function wirdCard(k,d){
-  var n=wdN(d), WRv=(goals.wr&&typeof goals.wr==='object')?goals.wr:{}, anyT=false;
-  var rows=WRD.map(function(w){
-    var on=!!(d.wd&&d.wd[w[0]]), tv=WRv[w[0]]||''; if(tv) anyT=true;
-    return '<li><button class="check" role="checkbox" aria-checked="'+on+'" data-act="togglewd" data-arg="'+w[0]+'" aria-label="'+w[1]+'">'+(on?'✓':'')+'</button>'+
-      '<span class="tx"'+(on?' style="color:var(--ink)"':' style="color:var(--ink2)"')+'>'+w[1]+'</span>'+
-      '<input type="time" class="wrt'+(tv?' has':'')+'" id="wrt-'+w[0]+'" data-wr="'+w[0]+'" value="'+esc(tv)+'" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير '+w[1]+'">'+
-      '<span class="meta">'+(on?'تم':'')+'</span></li>';
-  }).join('');
-  return '<div class="card"><h2>الورد والأذكار <small class="num">'+n+' من '+WRD.length+'</small></h2><div class="track" style="margin-bottom:4px"><span style="width:'+(n/WRD.length*100)+'%;background:var(--pc)"></span></div><ul class="list prl">'+rows+'</ul>'+
-    (anyT?'':'<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>')+'</div>';
-}
+/* the prayer page and wird card live in src/screens/pray.ts */
+var PRAY = PRAYX.pray({ prayN:function(d){ return prayN(d) }, ptimes:function(k){ return ptimes(k) }, nextP:function(k,T){ return nextP(k,T) }, PR:PR, WDS:WDS, WRD:WRD, esc:esc, todayKey:todayKey, addDays:addDays, weekStart:weekStart, getDay:getDay, longDate:longDate, elapsedN:function(w){ return elapsedN(w) }, pf:function(h){ return pf(h) }, wdN:function(d){ return wdN(d) }, get goals(){ return goals }, sleepBox:function(){ return sleepBox() } });
+function prayPage(...a){ return PRAY.prayPage(...a) }
+function prayPage0(...a){ return PRAY.prayPage0(...a) }
+function wirdCard(...a){ return PRAY.wirdCard(...a) }
 /* the review charts live in src/screens/review.ts */
 var REVIEW = REVIEWX.review({ todayKey:todayKey, addDays:addDays, weekStart:weekStart, dsc:function(k){ return dsc(k) }, get days(){ return days } });
 function heatReview(){ return REVIEW.heatReview() }
 function moodReview(){ return REVIEW.moodReview() }
-function prayPage(k,d){return prayPage0(k,d)+(k===todayKey()?sleepBox():'')}
-function prayPage0(k,d){
-  var n=prayN(d), PT=ptimes(k);
-  var h='<div class="card"><h2>الصلوات <small class="num">'+n+' من 5</small></h2>'+nextP(k,PT)+'<div class="track" style="margin-bottom:4px"><span style="width:'+(n/5*100)+'%;background:var(--pc)"></span></div><ul class="list prl">'+PR.map(function(p){var on=!!(d.pray&&d.pray[p[0]]);
-    return '<li><button class="check" role="checkbox" aria-checked="'+on+'" data-act="togglepray" data-arg="'+p[0]+'" aria-label="'+p[1]+'">'+(on?'✓':'')+'</button><span class="tx"'+(on?' style="color:var(--ink)"':' style="color:var(--ink2)"')+'>'+p[1]+'</span><span class="meta num">'+pf(PT[p[0]])+(on?' · تمت':'')+'</span></li>'}).join('')+'</ul></div>';
-  h+=wirdCard(k,d);
-  var ws=weekStart(k), tot=0, row='', wk=[];
-  for(var i=0;i<7;i++){var dk=addDays(ws,i), c=prayN(getDay(dk)); tot+=c; wk.push(dk);
-    row+='<button class="dc'+(dk===todayKey()?' today':'')+'" data-act="openday" data-arg="'+dk+'" aria-pressed="'+(dk===k)+'" aria-label="'+longDate(dk)+'"><span class="w">'+WDS[i]+'</span><span class="d num">'+c+'</span><span class="bar"><i style="width:'+(c/5*100)+'%;background:var(--pc)"></i></span></button>'}
-  h+='<div class="card"><h2>الأسبوع <small class="num">'+tot+' من '+((elapsedN(wk)||7)*5)+' صلاة</small></h2><div class="daysrow">'+row+'</div></div>';
-  return h;
-}
 
 
 

@@ -2006,6 +2006,40 @@ function review(P) {
   return { heatReview, moodReview };
 }
 
+// src/screens/pray.ts
+function pray(P) {
+  function prayPage(k, d) {
+    return prayPage0(k, d) + (k === P.todayKey() ? P.sleepBox() : "");
+  }
+  function prayPage0(k, d) {
+    var n = P.prayN(d), PT = P.ptimes(k);
+    var h = '<div class="card"><h2>الصلوات <small class="num">' + n + " من 5</small></h2>" + P.nextP(k, PT) + '<div class="track" style="margin-bottom:4px"><span style="width:' + n / 5 * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + P.PR.map(function(p) {
+      var on = !!(d.pray && d.pray[p[0]]);
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglepray" data-arg="' + p[0] + '" aria-label="' + p[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + p[1] + '</span><span class="meta num">' + P.pf(PT[p[0]]) + (on ? " · تمت" : "") + "</span></li>";
+    }).join("") + "</ul></div>";
+    h += wirdCard(k, d);
+    var ws = P.weekStart(k), tot = 0, row = "", wk = [];
+    for (var i = 0; i < 7; i++) {
+      var dk = P.addDays(ws, i), c = P.prayN(P.getDay(dk));
+      tot += c;
+      wk.push(dk);
+      row += '<button class="dc' + (dk === P.todayKey() ? " today" : "") + '" data-act="openday" data-arg="' + dk + '" aria-pressed="' + (dk === k) + '" aria-label="' + P.longDate(dk) + '"><span class="w">' + P.WDS[i] + '</span><span class="d num">' + c + '</span><span class="bar"><i style="width:' + c / 5 * 100 + '%;background:var(--pc)"></i></span></button>';
+    }
+    h += '<div class="card"><h2>الأسبوع <small class="num">' + tot + " من " + (P.elapsedN(wk) || 7) * 5 + ' صلاة</small></h2><div class="daysrow">' + row + "</div></div>";
+    return h;
+  }
+  function wirdCard(k, d) {
+    var n = P.wdN(d), WRv = P.goals.wr && typeof P.goals.wr === "object" ? P.goals.wr : {}, anyT = false;
+    var rows = P.WRD.map(function(w) {
+      var on = !!(d.wd && d.wd[w[0]]), tv = WRv[w[0]] || "";
+      if (tv) anyT = true;
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglewd" data-arg="' + w[0] + '" aria-label="' + w[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + w[1] + '</span><input type="time" class="wrt' + (tv ? " has" : "") + '" id="wrt-' + w[0] + '" data-wr="' + w[0] + '" value="' + P.esc(tv) + '" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير ' + w[1] + '"><span class="meta">' + (on ? "تم" : "") + "</span></li>";
+    }).join("");
+    return '<div class="card"><h2>الورد والأذكار <small class="num">' + n + " من " + P.WRD.length + '</small></h2><div class="track" style="margin-bottom:4px"><span style="width:' + n / P.WRD.length * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
+  }
+  return { prayPage, prayPage0, wirdCard };
+}
+
 // src/screens/moments.ts
 function normMom(D, d, id) {
   d = d || {};
@@ -2909,13 +2943,13 @@ function mDayM(D, k) {
     return t.d;
   }).length;
   var tasks = hasTasks ? Math.min(1, done / d.tasks.length / (g.taskRate / 100)) : null;
-  var pray = Math.min(1, pn / g.pray);
-  var parts = [pray];
+  var pray2 = Math.min(1, pn / g.pray);
+  var parts = [pray2];
   if (tasks != null) parts.push(tasks);
   var score = parts.reduce(function(a, b) {
     return a + b;
   }, 0) / parts.length * 100;
-  return { tracked: true, score, pray, tasks, done, total: d.tasks.length, prayN: pn };
+  return { tracked: true, score, pray: pray2, tasks, done, total: d.tasks.length, prayN: pn };
 }
 function mPrayProg(D, A, keys, g) {
   var el = D.elapsedN(keys), want = g * el;
@@ -3363,7 +3397,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.67" };
+  var APP_VER = { name: "0.1.68" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -5111,14 +5145,31 @@ function campActions(P) {
     h += ex.length ? spGroups(ex) : '<div class="card"><div class="empty">مفيش مصروفات في اليوم ده.</div></div>';
     return h;
   }
-  function wirdCard(k, d) {
-    var n = wdN(d), WRv = goals.wr && typeof goals.wr === "object" ? goals.wr : {}, anyT = false;
-    var rows = WRD2.map(function(w) {
-      var on = !!(d.wd && d.wd[w[0]]), tv = WRv[w[0]] || "";
-      if (tv) anyT = true;
-      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglewd" data-arg="' + w[0] + '" aria-label="' + w[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + w[1] + '</span><input type="time" class="wrt' + (tv ? " has" : "") + '" id="wrt-' + w[0] + '" data-wr="' + w[0] + '" value="' + esc(tv) + '" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير ' + w[1] + '"><span class="meta">' + (on ? "تم" : "") + "</span></li>";
-    }).join("");
-    return '<div class="card"><h2>الورد والأذكار <small class="num">' + n + " من " + WRD2.length + '</small></h2><div class="track" style="margin-bottom:4px"><span style="width:' + n / WRD2.length * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
+  var PRAY = pray({ prayN: function(d) {
+    return prayN(d);
+  }, ptimes: function(k) {
+    return ptimes(k);
+  }, nextP: function(k, T) {
+    return nextP(k, T);
+  }, PR: PR2, WDS: WDS2, WRD: WRD2, esc, todayKey: todayKey3, addDays: addDays2, weekStart: weekStart2, getDay: getDay3, longDate: longDate2, elapsedN: function(w) {
+    return elapsedN(w);
+  }, pf: function(h) {
+    return pf(h);
+  }, wdN: function(d) {
+    return wdN(d);
+  }, get goals() {
+    return goals;
+  }, sleepBox: function() {
+    return sleepBox();
+  } });
+  function prayPage(...a) {
+    return PRAY.prayPage(...a);
+  }
+  function prayPage0(...a) {
+    return PRAY.prayPage0(...a);
+  }
+  function wirdCard(...a) {
+    return PRAY.wirdCard(...a);
   }
   var REVIEW = review({ todayKey: todayKey3, addDays: addDays2, weekStart: weekStart2, dsc: function(k) {
     return dsc(k);
@@ -5130,26 +5181,6 @@ function campActions(P) {
   }
   function moodReview() {
     return REVIEW.moodReview();
-  }
-  function prayPage(k, d) {
-    return prayPage0(k, d) + (k === todayKey3() ? sleepBox() : "");
-  }
-  function prayPage0(k, d) {
-    var n = prayN(d), PT = ptimes(k);
-    var h = '<div class="card"><h2>الصلوات <small class="num">' + n + " من 5</small></h2>" + nextP(k, PT) + '<div class="track" style="margin-bottom:4px"><span style="width:' + n / 5 * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + PR2.map(function(p) {
-      var on = !!(d.pray && d.pray[p[0]]);
-      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglepray" data-arg="' + p[0] + '" aria-label="' + p[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + p[1] + '</span><span class="meta num">' + pf(PT[p[0]]) + (on ? " · تمت" : "") + "</span></li>";
-    }).join("") + "</ul></div>";
-    h += wirdCard(k, d);
-    var ws = weekStart2(k), tot = 0, row = "", wk = [];
-    for (var i = 0; i < 7; i++) {
-      var dk = addDays2(ws, i), c = prayN(getDay3(dk));
-      tot += c;
-      wk.push(dk);
-      row += '<button class="dc' + (dk === todayKey3() ? " today" : "") + '" data-act="openday" data-arg="' + dk + '" aria-pressed="' + (dk === k) + '" aria-label="' + longDate2(dk) + '"><span class="w">' + WDS2[i] + '</span><span class="d num">' + c + '</span><span class="bar"><i style="width:' + c / 5 * 100 + '%;background:var(--pc)"></i></span></button>';
-    }
-    h += '<div class="card"><h2>الأسبوع <small class="num">' + tot + " من " + (elapsedN(wk) || 7) * 5 + ' صلاة</small></h2><div class="daysrow">' + row + "</div></div>";
-    return h;
   }
   function dayPanel(k) {
     var d = getDay3(k), m = dayM(k);
