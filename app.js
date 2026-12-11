@@ -1406,7 +1406,7 @@ function campKeysFor(D, s, len) {
   return a;
 }
 function campSum(D, c, len) {
-  var ks = campKeysFor(D, c.s, len), S = campStats(ks), A = agg(ks), tr = 0, best = null, worst = null;
+  var ks = campKeysFor(D, c.s, len), S = D.campStats(ks), A = D.agg(ks), tr = 0, best = null, worst = null;
   A.per.forEach(function(p) {
     if (p.m.tracked) {
       tr++;
@@ -1418,7 +1418,7 @@ function campSum(D, c, len) {
     var q = campGStat(D, c, x);
     return { t: x.t, x: q.t, n: q.n };
   });
-  return { tr, avg: A.avg == null ? null : Math.round(A.avg), done: A.done, total: A.total, pray: A.pray, spend: A.spend, bikeKm: A.bikeKm, e: avgA(S.e), m: avgA(S.m), f: avgA(S.f), hp: S.hp, ev: S.ev, gp: campProg(D, c), g, best: best && best.k, worst: worst && worst.k };
+  return { tr, avg: A.avg == null ? null : Math.round(A.avg), done: A.done, total: A.total, pray: A.pray, spend: A.spend, bikeKm: A.bikeKm, e: D.avgA(S.e), m: D.avgA(S.m), f: D.avgA(S.f), hp: S.hp, ev: S.ev, gp: campProg(D, c), g, best: best && best.k, worst: worst && worst.k };
 }
 function campSumLine(D, z, len) {
   if (!z) return "";
@@ -1656,7 +1656,7 @@ function actionsFor(D) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.48" };
+  var APP_VER = { name: "0.1.49" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -2743,7 +2743,7 @@ function actionsFor(D) {
   }
   function scoreItems(gs) {
     return gs.map(function(g) {
-      var a = agg2(g.keys), single = g.keys.length === 1, v = a.avg, det;
+      var a = agg(g.keys), single = g.keys.length === 1, v = a.avg, det;
       if (a.tracked) det = rr("الصلاة", single ? a.pray + " من 5" : a.pray + " صلاة") + rr("المهام", a.total ? a.done + " من " + a.total : "مفيش مهام") + (single ? "" : rr("أيام مسجلة", a.tracked + " من " + g.keys.length));
       else det = '<div class="rd-empty">مفيش تسجيل في ' + (single ? "اليوم ده" : "الفترة دي") + ".</div>";
       return { label: g.label, v, n: v == null ? null : Math.round(v), dec: false, big: v == null ? "—" : String(Math.round(v)), unit: v == null ? "" : "%", title: g.title, det };
@@ -2751,7 +2751,7 @@ function actionsFor(D) {
   }
   function prayItems(gs) {
     return gs.map(function(g) {
-      var a = agg2(g.keys), single = g.keys.length === 1, len = single ? 1 : Math.max(1, elapsedN(g.keys)), av = single ? a.pray : r2(a.pray / len), det;
+      var a = agg(g.keys), single = g.keys.length === 1, len = single ? 1 : Math.max(1, elapsedN(g.keys)), av = single ? a.pray : r2(a.pray / len), det;
       if (single) {
         var d = days[g.k];
         det = PR2.map(function(x) {
@@ -2778,7 +2778,7 @@ function actionsFor(D) {
   }
   function spendItems(gs) {
     return gs.map(function(g) {
-      var a = agg2(g.keys), single = g.keys.length === 1, v = a.spend, det;
+      var a = agg(g.keys), single = g.keys.length === 1, v = a.spend, det;
       if (single) {
         var d = days[g.k], ex = d && d.expenses || [];
         det = ex.length ? ex.map(function(x) {
@@ -2805,7 +2805,7 @@ function actionsFor(D) {
   }
   function funItems(gs) {
     return gs.map(function(g) {
-      var a = agg2(g.keys), single = g.keys.length === 1, v = a.bikeKm, det;
+      var a = agg(g.keys), single = g.keys.length === 1, v = a.bikeKm, det;
       if (single) {
         var d = days[g.k], B = bikeStats(d);
         det = B.n ? d.bike.map(function(b) {
@@ -2924,7 +2924,7 @@ function actionsFor(D) {
       return num(t);
     }, color: "--spend", aria: "المصروفات", h: 190, sel: defSel(gs, items, mode, ui.eAnchor), legend: '<span><i class="dot" style="background:var(--spend)"></i>' + (mode === "year" ? "مصروفات كل شهر (جنيه)" : "مصروفات كل يوم (جنيه)") + "</span>" }) + (rows ? '<div class="meters" style="margin-top:14px">' + rows + "</div>" : "") + "</div>";
   }
-  function agg2(keys) {
+  function agg(keys) {
     var r = { n: keys.length, tracked: 0, scoreSum: 0, pray: 0, done: 0, total: 0, per: [], bikeKm: 0, bikeKmT: 0, bikeMin: 0, rides: 0, bikeDays: 0, spend: 0, spendBy: {} };
     keys.forEach(function(k) {
       var m = dayM(k), d = days[k];
@@ -3509,7 +3509,7 @@ function actionsFor(D) {
     weeks.forEach(function(ws, wi) {
       var keys = [];
       for (var j = 0; j < 7; j++) keys.push(addDays(ws, j));
-      var W = agg2(keys), selK = ui.sel[ws];
+      var W = agg(keys), selK = ui.sel[ws];
       if (!selK && keys.indexOf(tk) >= 0) selK = tk;
       h += '<section class="week" aria-label="الأسبوع ' + (wi + 1) + '"><div class="week-h"><b>الأسبوع ' + (wi + 1) + ' <span class="num">· ' + rangeLabel(keys[0], keys[6]) + '</span></b><span class="num">' + (W.avg == null ? "لسه" : Math.round(W.avg) + "%") + (W.bikeKm ? " · 🚲 " + num(W.bikeKm) + " كم" : "") + '</span></div><div class="daysrow">';
       keys.forEach(function(dk, di) {
@@ -3564,12 +3564,12 @@ function actionsFor(D) {
   }
   function reviewView() {
     CH = {};
-    var mode = ui.eMode, keys = evalKeys(ui.eAnchor, mode), A = agg2(keys), W = PW(mode);
+    var mode = ui.eMode, keys = evalKeys(ui.eAnchor, mode), A = agg(keys), W = PW(mode);
     var pk0 = evalKeys(shiftAnchor(ui.eAnchor, mode, -1), mode), tk0 = todayKey(), el0 = keys.filter(function(k) {
       return k <= tk0;
     }).length;
     PARTIAL = mode !== "day" && el0 > 0 && el0 < keys.length && keys[0] <= tk0;
-    var P = agg2(PARTIAL ? pk0.slice(0, el0) : pk0);
+    var P = agg(PARTIAL ? pk0.slice(0, el0) : pk0);
     var ed = parse(ui.eAnchor), tk = todayKey();
     var title = mode === "day" ? longDate(ui.eAnchor) : mode === "week" ? rangeLabel(keys[0], keys[keys.length - 1]) : mode === "month" ? MONTHS[ed.getMonth()] + " " + ed.getFullYear() : String(ed.getFullYear());
     var cur = mode === "day" ? ui.eAnchor === tk : mode === "week" ? weekStart(tk) === weekStart(ui.eAnchor) : mode === "month" ? tk.slice(0, 7) === ui.eAnchor.slice(0, 7) : tk.slice(0, 4) === ui.eAnchor.slice(0, 4);
@@ -3634,6 +3634,15 @@ function actionsFor(D) {
     },
     get goals() {
       return goals;
+    },
+    campStats: function(keys) {
+      return campStats(keys);
+    },
+    agg: function(keys) {
+      return agg(keys);
+    },
+    avgA: function(n) {
+      return avgA(n);
     }
   };
   var EVT2 = EVT;
@@ -3760,7 +3769,7 @@ function actionsFor(D) {
       for (var i = 0; i < n; i++) a.push(addDays(tk, -(i + off)));
       return a;
     };
-    var a7 = agg2(K(7, 0)), p7 = agg2(K(7, 7)), a30 = agg2(K(30, 0));
+    var a7 = agg(K(7, 0)), p7 = agg(K(7, 7)), a30 = agg(K(30, 0));
     var dd = a7.avg != null && p7.avg != null ? Math.round(a7.avg - p7.avg) : null;
     var row = function(l, v, act) {
       return (act ? '<button class="row" data-act="' + act + '" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:inherit;justify-content:space-between;padding:9px 0;cursor:pointer">' : '<div class="row" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)">') + '<span class="muted">' + l + '</span><b class="num">' + v + (act ? " ‹" : "") + "</b>" + (act ? "</button>" : "</div>");
@@ -4079,7 +4088,7 @@ function actionsFor(D) {
       }).join("") + '</ul><div class="muted" style="font-size:12px;margin-bottom:6px">العلامة بتعلّم النهارده بس. باقي الأيام من تاب اليوم ← أهداف المعسكر.</div>' : '<div class="muted" style="font-size:13px;margin-bottom:6px">ضيف أهداف، وكل يوم من أيام المعسكر هتعلّمها من تاب اليوم.</div>') + '<div class="addmini" style="margin-bottom:12px"><input type="text" id="cmGn" placeholder="هدف جديد في المعسكر" aria-label="هدف المعسكر" data-enter="campgadd" autocomplete="off"><button class="btn primary" data-act="campgadd">أضف</button></div>';
     })() + '<div class="row" style="gap:8px">' + (c.gs && c.gs.length ? "" : '<button class="btn sm" data-act="campp" data-arg="-10">−10%</button><button class="btn sm" data-act="campp" data-arg="10">+10%</button>') + '<button class="btn sm" data-act="campend">إنهاء المعسكر</button></div></div>';
   }
-  function campStats2(keys) {
+  function campStats(keys) {
     var tk = todayKey(), ks = keys.filter(function(x) {
       return x <= tk;
     }), hb = goals.habs || [];
@@ -4112,20 +4121,20 @@ function actionsFor(D) {
     s.hp = ha ? Math.round(s.hd / ha * 100) : null;
     return s;
   }
-  function avgA2(a) {
+  function avgA(a) {
     return a.length ? Math.round(a.reduce(function(x, y) {
       return x + y;
     }, 0) / a.length * 10) / 10 : null;
   }
   function campReview(keys, pkeys, mode) {
     if (mode !== "week" && mode !== "month") return "";
-    var S = campStats2(keys), Pv = campStats2(pkeys);
+    var S = campStats(keys), Pv = campStats(pkeys);
     function row(l, a, b, suf) {
       if (a === null) return "";
       var dl = b === null ? 0 : a - b, ds = Math.abs(dl) < 0.05 ? "" : '<small class="num" style="color:var(' + (dl > 0 ? "--pc-pray" : "--danger") + ')">' + (dl > 0 ? "+" : "−") + Math.abs(Math.round(dl * 10) / 10) + "</small>";
       return '<li><span class="tx">' + l + "</span>" + ds + '<span class="meta num" style="font-size:16px;color:var(--ink)">' + a + (suf || "") + "</span></li>";
     }
-    var rows = row("متوسط الطاقة", avgA2(S.e), avgA2(Pv.e), " / 5") + row("متوسط المزاج", avgA2(S.m), avgA2(Pv.m), " / 5") + row("متوسط التركيز", avgA2(S.f), avgA2(Pv.f), " / 5") + row("التزام العادات", S.hp, Pv.hp, "%");
+    var rows = row("متوسط الطاقة", avgA(S.e), avgA(Pv.e), " / 5") + row("متوسط المزاج", avgA(S.m), avgA(Pv.m), " / 5") + row("متوسط التركيز", avgA(S.f), avgA(Pv.f), " / 5") + row("التزام العادات", S.hp, Pv.hp, "%");
     var evs = EVT2.filter(function(x) {
       return S.ev[x[0]];
     }).map(function(x) {
@@ -4135,7 +4144,7 @@ function actionsFor(D) {
     var notes = [];
     if (S.best) notes.push("أحسن يوم: " + longDate(S.best.k));
     if (S.worst && S.best && S.worst.k !== S.best.k) notes.push("أضعف يوم: " + longDate(S.worst.k));
-    var ca = avgA2(S.e.concat(S.m, S.f)), cp = avgA2(Pv.e.concat(Pv.m, Pv.f)), vd = "";
+    var ca = avgA(S.e.concat(S.m, S.f)), cp = avgA(Pv.e.concat(Pv.m, Pv.f)), vd = "";
     if (ca !== null && cp !== null) vd = ca > cp + 0.1 ? "أداؤك أحسن من الفترة اللي فاتت." : ca < cp - 0.1 ? "أداؤك أقل من الفترة اللي فاتت." : "أداؤك ثابت مقارنة بالفترة اللي فاتت.";
     if (S.hp !== null && S.hp < 50) vd += (vd ? " " : "") + "التزام العادات أقل من 50%، قلّل العادات أو ركّز على اتنين.";
     return '<div class="card"><h2>مراجعة المعسكر</h2><ul class="list">' + rows + "</ul>" + (evs ? '<div class="subj-sum" style="margin-top:12px">' + evs + "</div>" : "") + (notes.length ? '<p class="muted" style="font-size:13px;margin:12px 0 0">' + notes.join(" · ") + "</p>" : "") + (vd ? '<p style="font-size:14px;margin:10px 0 0">' + vd + "</p>" : "") + "</div>";
@@ -4189,7 +4198,7 @@ function actionsFor(D) {
       return x <= tk;
     }), pws = addDays(ws, -7), pel = [];
     for (i = 0; i < el.length; i++) pel.push(addDays(pws, i));
-    var A = agg2(el), P = agg2(pel), tr = [];
+    var A = agg(el), P = agg(pel), tr = [];
     el.forEach(function(x) {
       var m = dayM(x);
       if (m.tracked) tr.push({ k: x, s: m.score });
@@ -7769,7 +7778,7 @@ function actionsFor(D) {
     return st;
   }, cal: function() {
     return CAL;
-  }, bikeStats, agg: agg2, weekStart, prayN, rideW, startRide: function() {
+  }, bikeStats, agg, weekStart, prayN, rideW, startRide: function() {
     A_.startride();
   }, wgo: function(a) {
     return A_.wgo(a);

@@ -2,7 +2,8 @@
 /* the camp and the carried tasks live in src/data/camp.ts */
 var CAMP_DEPS:any = {
   todayKey:todayKey, addDays:addDays, parse:parse,
-  get days(){ return days }, get goals(){ return goals }
+  get days(){ return days }, get goals(){ return goals },
+  campStats:function(keys){ return campStats(keys) }, agg:function(keys){ return agg(keys) }, avgA:function(n){ return avgA(n) }
 };
 var EVT = CMP.EVT;
 function evName(c){ return CMP.evName(CAMP_DEPS,c) }
