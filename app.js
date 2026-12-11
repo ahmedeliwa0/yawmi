@@ -2040,6 +2040,34 @@ function pray(P) {
   return { prayPage, prayPage0, wirdCard };
 }
 
+// src/screens/spend.ts
+function spend(P) {
+  function spendPage(k, d) {
+    var ex = d.expenses || [], tot = P.spTotal(d), cat = P.ui.spCat || "transport", by = {};
+    ex.forEach(function(x) {
+      by[x.c] = P.r2((by[x.c] || 0) + (+x.a || 0));
+    });
+    var h = '<div class="card"><h2>مصروفات اليوم <small class="num">' + ex.length + ' بند</small></h2><div class="score-head" style="margin-bottom:12px"><div class="big num">' + P.num(tot) + '<small>جنيه</small></div><div class="muted" style="font-size:13px">إجمالي اليوم</div></div>';
+    var tg = P.SPC.filter(function(x) {
+      return by[x[0]];
+    }).map(function(x) {
+      return '<span class="tag P.num">' + x[1] + " " + P.num(by[x[0]]) + "</span>";
+    }).join("");
+    if (tg) h += '<div class="subj-sum" style="margin-top:0">' + tg + "</div>";
+    var cash = typeof d.cash === "number" ? d.cash : null, rem = cash === null ? null : P.r2(cash - tot);
+    h += '<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div class="row" style="align-items:flex-end"><div style="flex:1 1 120px"><label class="field-label" for="spCash">المبلغ اللي معايا</label><input type="text" id="spCash" inputmode="decimal" placeholder="مثلاً 200" value="' + (cash === null ? "" : cash) + '" data-enter="setcash" autocomplete="off"></div><button class="btn primary" data-act="setcash">حفظ</button></div>';
+    h += rem === null ? "" : '<div class="score-head" style="margin-top:12px"><div class="big num"' + (rem < 0 ? ' style="color:var(--danger)"' : "") + ">" + (rem < 0 ? "−" : "") + String(Math.abs(rem)) + '<small>جنيه</small></div><div class="muted" style="font-size:13px">' + (rem < 0 ? "عجز عن اللي معاك" : "المتبقي") + "</div></div>";
+    h += "</div>";
+    h += '</div><div class="card"><h2>سجّل مصروف</h2><div class="row" style="margin-bottom:12px">' + P.SPC.map(function(x) {
+      return '<button class="chip" data-act="spcat" data-arg="' + x[0] + '" aria-pressed="' + (cat === x[0]) + '">' + x[1] + "</button>";
+    }).join("") + '</div><div class="addmini"><input type="text" id="spAmt" inputmode="decimal" placeholder="المبلغ بالجنيه" aria-label="المبلغ" data-enter="addspend" autocomplete="off"><button class="btn primary" data-act="addspend">أضف</button></div>' + (cat === "other" ? '<div class="addmini" style="margin-top:8px"><input type="text" id="spNote" placeholder="إيه المصروف؟ (اختياري)" aria-label="وصف المصروف" data-enter="addspend" autocomplete="off"></div>' : "") + "</div>";
+    h += '<div class="dh">المصروفات المسجلة <span class="num">' + (ex.length || "") + "</span></div>";
+    h += ex.length ? P.spGroups(ex) : '<div class="card"><div class="empty">مفيش مصروفات في اليوم ده.</div></div>';
+    return h;
+  }
+  return { spendPage };
+}
+
 // src/screens/moments.ts
 function normMom(D, d, id) {
   d = d || {};
@@ -3397,7 +3425,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.68" };
+  var APP_VER = { name: "0.1.69" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -5122,28 +5150,31 @@ function campActions(P) {
     if (own) return hNav + '<div class="pgh"><b style="color:var(' + pcol + ')">' + HID[pg][0] + '</b></div><div class="pg" style="--pc:var(' + pcol + ')">' + body + "</div>";
     return hNav + bar + '<div class="pg" style="--pc:var(' + pcol + ')">' + body + "</div>";
   }
-  function spendPage(k, d) {
-    var ex = d.expenses || [], tot = spTotal(d), cat = ui.spCat || "transport", by = {};
-    ex.forEach(function(x) {
-      by[x.c] = r2((by[x.c] || 0) + (+x.a || 0));
-    });
-    var h = '<div class="card"><h2>مصروفات اليوم <small class="num">' + ex.length + ' بند</small></h2><div class="score-head" style="margin-bottom:12px"><div class="big num">' + num(tot) + '<small>جنيه</small></div><div class="muted" style="font-size:13px">إجمالي اليوم</div></div>';
-    var tg = SPC2.filter(function(x) {
-      return by[x[0]];
-    }).map(function(x) {
-      return '<span class="tag num">' + x[1] + " " + num(by[x[0]]) + "</span>";
-    }).join("");
-    if (tg) h += '<div class="subj-sum" style="margin-top:0">' + tg + "</div>";
-    var cash = typeof d.cash === "number" ? d.cash : null, rem = cash === null ? null : r2(cash - tot);
-    h += '<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div class="row" style="align-items:flex-end"><div style="flex:1 1 120px"><label class="field-label" for="spCash">المبلغ اللي معايا</label><input type="text" id="spCash" inputmode="decimal" placeholder="مثلاً 200" value="' + (cash === null ? "" : cash) + '" data-enter="setcash" autocomplete="off"></div><button class="btn primary" data-act="setcash">حفظ</button></div>';
-    h += rem === null ? "" : '<div class="score-head" style="margin-top:12px"><div class="big num"' + (rem < 0 ? ' style="color:var(--danger)"' : "") + ">" + (rem < 0 ? "−" : "") + String(Math.abs(rem)) + '<small>جنيه</small></div><div class="muted" style="font-size:13px">' + (rem < 0 ? "عجز عن اللي معاك" : "المتبقي") + "</div></div>";
-    h += "</div>";
-    h += '</div><div class="card"><h2>سجّل مصروف</h2><div class="row" style="margin-bottom:12px">' + SPC2.map(function(x) {
-      return '<button class="chip" data-act="spcat" data-arg="' + x[0] + '" aria-pressed="' + (cat === x[0]) + '">' + x[1] + "</button>";
-    }).join("") + '</div><div class="addmini"><input type="text" id="spAmt" inputmode="decimal" placeholder="المبلغ بالجنيه" aria-label="المبلغ" data-enter="addspend" autocomplete="off"><button class="btn primary" data-act="addspend">أضف</button></div>' + (cat === "other" ? '<div class="addmini" style="margin-top:8px"><input type="text" id="spNote" placeholder="إيه المصروف؟ (اختياري)" aria-label="وصف المصروف" data-enter="addspend" autocomplete="off"></div>' : "") + "</div>";
-    h += '<div class="dh">المصروفات المسجلة <span class="num">' + (ex.length || "") + "</span></div>";
-    h += ex.length ? spGroups(ex) : '<div class="card"><div class="empty">مفيش مصروفات في اليوم ده.</div></div>';
-    return h;
+  var SPEND = spend({ SPC: SPC2, bikeStats: function(d) {
+    return bikeStats(d);
+  }, dayM: function(k) {
+    return dayM(k);
+  }, dayMeters: function(m, d, k) {
+    return dayMeters2(m, d, k);
+  }, getDay: getDay3, hrs: function(m) {
+    return hrs(m);
+  }, longDate: longDate2, lvl: function(s) {
+    return lvl(s);
+  }, num: function(x) {
+    return num(x);
+  }, prayN: function(d) {
+    return prayN(d);
+  }, r2: function(x) {
+    return r2(x);
+  }, spGroups: function(x) {
+    return spGroups(x);
+  }, spTotal: function(d) {
+    return spTotal(d);
+  }, get ui() {
+    return ui;
+  } });
+  function spendPage(...a) {
+    return SPEND.spendPage(...a);
   }
   var PRAY = pray({ prayN: function(d) {
     return prayN(d);

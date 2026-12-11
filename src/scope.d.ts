@@ -54,3 +54,4 @@ declare var PLANWORDS: any;
 declare var CHART: any;
 declare var REVIEWX: any;
 declare var PRAYX: any;
+declare var SPENDX: any;
