@@ -101,16 +101,9 @@ function moodReview(){ return REVIEW.moodReview() }
 
 
 
-function dayPanel(k){
-  var d=getDay(k), m=dayM(k);
-  var h='<div class="panel"><div class="panel-h"><b>'+longDate(k)+'</b>';
-  h+=m.tracked?'<span><span class="lvl">'+lvl(m.score)+'</span> <b class="num" style="margin-inline-start:6px">'+Math.round(m.score)+'%</b></span>':'<span class="muted" style="font-size:13px">يوم من غير تسجيل</span>';
-  h+='</div>'+dayMeters(m,d,k);
-  var pn=prayN(d); if(pn) h+='<div class="subj-sum"><span class="tag pray">صلاة '+pn+' من 5</span></div>';
-  var spT=spTotal(d); if(spT) h+='<div class="subj-sum"><span class="tag" style="background:color-mix(in srgb,var(--spend) 16%,transparent);color:var(--spend)">مصروفات '+num(spT)+' جنيه</span></div>'; var bk=bikeStats(d); if(bk.n) h+='<div class="subj-sum"><span class="tag fun">🚲 '+num(bk.km)+' كم'+(bk.m?' · '+hrs(bk.m):'')+'</span></div>';
-  h+='<div class="panel-foot"><span class="muted" style="font-size:13px">'+(d.notes.length?d.notes.length+' ملاحظات':'مفيش ملاحظات')+'</span><button class="btn sm" data-act="openday" data-arg="'+k+'">عرض اليوم</button></div></div>';
-  return h;
-}
+/* the day panel lives in src/screens/daypanel.ts */
+var DAYPANEL = DAYPANELX.dayPanel({ bikeStats:function(d){ return bikeStats(d) }, dayM:function(k){ return dayM(k) }, dayMeters:function(m,d,k){ return dayMeters(m,d,k) }, getDay:getDay, hrs:function(m){ return hrs(m) }, longDate:longDate, lvl:function(s){ return lvl(s) }, num:function(x){ return num(x) }, prayN:function(d){ return prayN(d) }, spTotal:function(d){ return spTotal(d) } });
+function dayPanel(...a){ return DAYPANEL.dayPanel(...a) }
 
 function monthView(){
   var y=ui.mY, m=ui.mM, weeks=monthWeeks(y,m), tk=todayKey();

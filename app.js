@@ -2068,6 +2068,25 @@ function spend(P) {
   return { spendPage };
 }
 
+// src/screens/daypanel.ts
+function dayPanel(P) {
+  function dayPanel2(k) {
+    var d = P.getDay(k), m = P.dayM(k);
+    var h = '<div class="panel"><div class="panel-h"><b>' + P.longDate(k) + "</b>";
+    h += m.tracked ? '<span><span class="lvl">' + P.lvl(m.score) + '</span> <b class="num" style="margin-inline-start:6px">' + Math.round(m.score) + "%</b></span>" : '<span class="muted" style="font-size:13px">يوم من غير تسجيل</span>';
+    h += "</div>" + P.dayMeters(m, d, k);
+    var pn = P.prayN(d);
+    if (pn) h += '<div class="subj-sum"><span class="tag pray">صلاة ' + pn + " من 5</span></div>";
+    var spT = P.spTotal(d);
+    if (spT) h += '<div class="subj-sum"><span class="tag" style="background:color-mix(in srgb,var(--spend) 16%,transparent);color:var(--spend)">مصروفات ' + P.num(spT) + " جنيه</span></div>";
+    var bk = P.bikeStats(d);
+    if (bk.n) h += '<div class="subj-sum"><span class="tag fun">🚲 ' + P.num(bk.km) + " كم" + (bk.m ? " · " + P.hrs(bk.m) : "") + "</span></div>";
+    h += '<div class="panel-foot"><span class="muted" style="font-size:13px">' + (d.notes.length ? d.notes.length + " ملاحظات" : "مفيش ملاحظات") + '</span><button class="btn sm" data-act="openday" data-arg="' + k + '">عرض اليوم</button></div></div>';
+    return h;
+  }
+  return { dayPanel: dayPanel2 };
+}
+
 // src/screens/moments.ts
 function normMom(D, d, id) {
   d = d || {};
@@ -3425,7 +3444,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.69" };
+  var APP_VER = { name: "0.1.70" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -5213,19 +5232,25 @@ function campActions(P) {
   function moodReview() {
     return REVIEW.moodReview();
   }
-  function dayPanel(k) {
-    var d = getDay3(k), m = dayM(k);
-    var h = '<div class="panel"><div class="panel-h"><b>' + longDate2(k) + "</b>";
-    h += m.tracked ? '<span><span class="lvl">' + lvl(m.score) + '</span> <b class="num" style="margin-inline-start:6px">' + Math.round(m.score) + "%</b></span>" : '<span class="muted" style="font-size:13px">يوم من غير تسجيل</span>';
-    h += "</div>" + dayMeters2(m, d, k);
-    var pn = prayN(d);
-    if (pn) h += '<div class="subj-sum"><span class="tag pray">صلاة ' + pn + " من 5</span></div>";
-    var spT = spTotal(d);
-    if (spT) h += '<div class="subj-sum"><span class="tag" style="background:color-mix(in srgb,var(--spend) 16%,transparent);color:var(--spend)">مصروفات ' + num(spT) + " جنيه</span></div>";
-    var bk = bikeStats(d);
-    if (bk.n) h += '<div class="subj-sum"><span class="tag fun">🚲 ' + num(bk.km) + " كم" + (bk.m ? " · " + hrs(bk.m) : "") + "</span></div>";
-    h += '<div class="panel-foot"><span class="muted" style="font-size:13px">' + (d.notes.length ? d.notes.length + " ملاحظات" : "مفيش ملاحظات") + '</span><button class="btn sm" data-act="openday" data-arg="' + k + '">عرض اليوم</button></div></div>';
-    return h;
+  var DAYPANEL = dayPanel({ bikeStats: function(d) {
+    return bikeStats(d);
+  }, dayM: function(k) {
+    return dayM(k);
+  }, dayMeters: function(m, d, k) {
+    return dayMeters2(m, d, k);
+  }, getDay: getDay3, hrs: function(m) {
+    return hrs(m);
+  }, longDate: longDate2, lvl: function(s) {
+    return lvl(s);
+  }, num: function(x) {
+    return num(x);
+  }, prayN: function(d) {
+    return prayN(d);
+  }, spTotal: function(d) {
+    return spTotal(d);
+  } });
+  function dayPanel2(...a) {
+    return DAYPANEL.dayPanel(...a);
   }
   function monthView() {
     var y = ui.mY, m = ui.mM, weeks = monthWeeks2(y, m), tk = todayKey3();
@@ -5241,7 +5266,7 @@ function campActions(P) {
         h += '<button class="dc' + (inM ? "" : " off") + (dk === tk ? " today" : "") + '" data-act="selday" data-arg="' + dk + '" data-wk="' + ws + '" aria-pressed="' + (dk === selK) + '" aria-label="' + longDate2(dk) + '"><span class="w">' + WDS2[di] + '</span><span class="d num">' + dayNum2(dk) + '</span><span class="bar"><i style="width:' + (dm.tracked ? Math.round(dm.score) : 0) + '%"></i></span></button>';
       });
       h += "</div>";
-      if (selK) h += dayPanel(selK);
+      if (selK) h += dayPanel2(selK);
       else h += '<div class="empty" style="margin-top:10px">اختار يوم</div>';
       h += "</section>";
     });
