@@ -64,3 +64,4 @@ declare var CAMPVIEWX: any;
 declare var HABITSX: any;
 declare var HABVIEWX: any;
 declare var CAMPSTATSX: any;
+declare var WHEREX: any;

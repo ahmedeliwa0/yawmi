@@ -28,25 +28,9 @@ function carryMove(...a:any[]){ return (CARRY.carryMove as any)(...a) }
 function carryPage(){ return CARRY.carryPage() }
 function carryReview(...a:any[]){ return (CARRY.carryReview as any)(...a) }
 
-function whereView(){
-  var tk=todayKey(), K=function(n,off){var a=[]; for(var i=0;i<n;i++) a.push(addDays(tk,-(i+off))); return a};
-  var a7=agg(K(7,0)), p7=agg(K(7,7)), a30=agg(K(30,0));
-  var dd=(a7.avg!=null&&p7.avg!=null)?Math.round(a7.avg-p7.avg):null;
-  var row=function(l,v?,act?){return (act?'<button class="row" data-act="'+act+'" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:inherit;justify-content:space-between;padding:9px 0;cursor:pointer">':'<div class="row" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)">')+'<span class="muted">'+l+'</span><b class="num">'+v+(act?' ‹':'')+'</b>'+(act?'</button>':'</div>')};
-  var cl=carryList().length, ci=campInfo(), st=null, sa=0;
-  (goals.g||[]).forEach(function(x){ if(glowC(x)) return; var a=Math.round((parse(tk)-parse(x.lt||x.s||tk))/864e5); if(a>=7&&a>sa){sa=a; st=x} });
-  var stN=(goals.g||[]).filter(function(x){return !glowC(x)&&Math.round((parse(tk)-parse(x.lt||x.s||tk))/864e5)>=7}).length;
-  return '<div class="pg" style="--pc:var(--task)"><div class="card"><h2>أنا فين دلوقتي</h2><div class="score-head"><div class="big num">'+(a7.avg==null?'—':Math.round(a7.avg))+'<small>%</small></div><div><div class="muted" style="font-size:13px">متوسط درجة اليوم (مهام + صلاة) · آخر 7 أيام</div>'+
-    (dd==null?'':'<div class="delta '+(dd>=0?'up':'down')+' num">'+(dd===0?'زي الأسبوع اللي قبله':(dd>0?'▲ أحسن بـ '+dd+' نقطة':'▼ أقل بـ '+Math.abs(dd)+' نقطة')+' من الأسبوع اللي قبله')+'</div>')+'</div></div>'+
-    row('درجة آخر 30 يوم',(a30.avg==null?'—':Math.round(a30.avg)+'%')+' · '+a30.tracked+' من 30 مسجل')+
-    row('المهام (آخر 7 أيام)',a7.done+' من '+a7.total)+
-    row('الصلوات (آخر 7 أيام)',a7.pray+' من '+((elapsedN(K(7,0))||7)*5))+
-    row('مهام متراكمة',cl,'gocarry')+
-    (ci?row('المعسكر','يوم '+Math.min(ci.n,ci.c.d)+' من '+ci.c.d,'gocamp'):'')+
-    row('أهداف واقفة من 7+ أيام',stN,'goglow')+
-    (st?'<div class="muted" style="font-size:13px;margin-top:6px">أقدمهم: '+esc(st.t)+' · من '+sa+' يوم'+(st.nx?' · الجاية: '+esc(st.nx):'')+'</div>':'')+
-    '</div></div>';
-}
+/* the where view lives in src/screens/whereview.ts */
+var WHERE = WHEREX.where({ todayKey:todayKey, addDays:addDays, agg:function(k){ return agg(k) }, carryList:function(){ return carryList() }, campInfo:function(){ return campInfo() }, get goals(){ return goals }, glowC:function(x){ return glowC(x) }, parse:parse, elapsedN:function(k){ return elapsedN(k) }, esc:esc });
+function whereView(){ return WHERE.whereView() }
 
 /* ---------- camp tab ---------- */
 function dr(){return ui.cmDraft||(ui.cmDraft={n:'',d:'',t:'',r:'',gs:[]})}
