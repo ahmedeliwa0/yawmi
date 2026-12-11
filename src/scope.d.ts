@@ -52,3 +52,4 @@ declare var HOURX: any;
 declare var FINDX: any;
 declare var PLANWORDS: any;
 declare var CHART: any;
+declare var REVIEWX: any;
