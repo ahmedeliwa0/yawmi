@@ -1910,6 +1910,122 @@ function appointments(P) {
   return { evRec, evKey, ownEvs, evMarkDel, evReconcile, evSave, evDrop, apptNotify, evOpenById };
 }
 
+// src/data/phonecal.ts
+function phoneCal(P) {
+  function calTarget() {
+    var pick = P.CAL.pick || "";
+    var c = (P.CAL.cals || []).filter(function(x) {
+      return String(x.id) === String(pick);
+    })[0];
+    if (!c || !c.writable) c = (P.CAL.cals || []).filter(function(x) {
+      return x.writable && x.primary;
+    })[0] || (P.CAL.cals || []).filter(function(x) {
+      return x.writable;
+    })[0];
+    return c || null;
+  }
+  function calEnsure() {
+    if (!P.calNative()) {
+      P.CAL.granted = false;
+      return;
+    }
+    var tag = P.ui.cY + "-" + P.ui.cM;
+    if (P.CAL.busy || P.CAL.loadedFor === tag) return;
+    P.CAL.busy = true;
+    P.CAL.loadedFor = tag;
+    P.CAL.err = "";
+    window.YawmiCal.status().then(function(s) {
+      P.CAL.granted = !!(s && s.granted);
+      P.CAL.canWrite = !!(s && s.write);
+      if (!P.CAL.granted) return null;
+      return window.YawmiCal.calendars().then(function(r) {
+        P.CAL.cals = r && r.calendars || [];
+        P.CAL.primary = r && r.primary || "";
+        var ks = P.calCells();
+        return window.YawmiCal.events(P.calMs(ks[0]), P.calMs(ks[ks.length - 1]) + 864e5).then(function(ev) {
+          P.CAL.ev = ev && ev.events || [];
+          P.CAL.err = ev && ev.err || "";
+          try {
+            P.evReconcile();
+          } catch (e) {
+          }
+        });
+      });
+    }).catch(function(e) {
+      P.CAL.err = String(e && (e.message || e) || "");
+    }).then(function() {
+      P.CAL.busy = false;
+      if (P.ui.tab === "cal") P.render();
+      calUpStart();
+    });
+  }
+  function calAsk() {
+    if (!P.calNative()) return;
+    P.CAL.asked = true;
+    P.CAL.busy = true;
+    window.YawmiCal.request().then(function(s) {
+      P.CAL.granted = !!(s && s.granted);
+      P.CAL.canWrite = !!(s && s.write);
+    }).catch(function() {
+    }).then(function() {
+      P.CAL.busy = false;
+      P.CAL.loadedFor = "";
+      if (P.ui.tab === "cal") P.render();
+    });
+  }
+  function calUpStart() {
+    if (!P.calNative()) {
+      P.CAL.wState = "off";
+      calUpPush();
+      return;
+    }
+    var now = Date.now();
+    window.YawmiCal.status().then(function(s) {
+      P.CAL.granted = !!(s && s.granted);
+      P.CAL.canWrite = !!(s && s.write);
+      if (!P.CAL.granted) {
+        P.CAL.wState = "perm";
+        return null;
+      }
+      return window.YawmiCal.events(now, now + 14 * 864e5).then(function(ev) {
+        P.CAL.wEv = ev && ev.events || [];
+        P.CAL.err = ev && ev.err || "";
+        P.CAL.wState = P.CAL.err ? "err" : "ok";
+      });
+    }).catch(function(e) {
+      P.CAL.err = String(e && (e.message || e) || "");
+      P.CAL.wState = "err";
+    }).then(function() {
+      P.CAL.wAt = Date.now();
+      calUpPush();
+    });
+  }
+  function calUpPush() {
+    if (!P.CAL.wState || P.CAL.wState === "wait") return;
+    try {
+      if (window.yawmiWidgetPush) window.yawmiWidgetPush(true);
+    } catch (e) {
+    }
+  }
+  function calOwnTimes(k) {
+    var PT = P.ptimes(k), wr = P.goals.wr && typeof P.goals.wr === "object" ? P.goals.wr : {}, out = [];
+    P.PR.forEach(function(p) {
+      out.push({ t: PT[p[0]], n: p[1] });
+    });
+    P.WRD.forEach(function(w) {
+      var v = wr[w[0]];
+      if (!v || !/^\d{1,2}:\d{2}$/.test(v)) return;
+      var a = String(v).split(":");
+      out.push({ t: +a[0] + +a[1] / 60, n: w[1] });
+    });
+    out.sort(function(a, b) {
+      return a.t - b.t;
+    });
+    return out;
+  }
+  return { calTarget, calEnsure, calAsk, calUpStart, calUpPush, calOwnTimes };
+}
+
 // src/data/metrics.ts
 var M_DEF = { pray: 5, taskRate: 80 };
 function mGBase(D) {
@@ -2320,7 +2436,7 @@ function campActions(P) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.55" };
+  var APP_VER = { name: "0.1.56" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -5194,116 +5310,30 @@ function campActions(P) {
       return +a.begin - +b.begin;
     });
   }
+  var PHONECAL = phoneCal({ get CAL() {
+    return CAL;
+  }, calNative, get ui() {
+    return ui;
+  }, calCells, calMs, evReconcile, render, get goals() {
+    return goals;
+  }, ptimes, PR: PR2, WRD: WRD2 });
   function calTarget() {
-    var pick2 = CAL.pick || "";
-    var c = (CAL.cals || []).filter(function(x) {
-      return String(x.id) === String(pick2);
-    })[0];
-    if (!c || !c.writable) c = (CAL.cals || []).filter(function(x) {
-      return x.writable && x.primary;
-    })[0] || (CAL.cals || []).filter(function(x) {
-      return x.writable;
-    })[0];
-    return c || null;
+    return PHONECAL.calTarget();
   }
   function calEnsure() {
-    if (!calNative()) {
-      CAL.granted = false;
-      return;
-    }
-    var tag = ui.cY + "-" + ui.cM;
-    if (CAL.busy || CAL.loadedFor === tag) return;
-    CAL.busy = true;
-    CAL.loadedFor = tag;
-    CAL.err = "";
-    window.YawmiCal.status().then(function(s) {
-      CAL.granted = !!(s && s.granted);
-      CAL.canWrite = !!(s && s.write);
-      if (!CAL.granted) return null;
-      return window.YawmiCal.calendars().then(function(r) {
-        CAL.cals = r && r.calendars || [];
-        CAL.primary = r && r.primary || "";
-        var ks = calCells();
-        return window.YawmiCal.events(calMs(ks[0]), calMs(ks[ks.length - 1]) + 864e5).then(function(ev) {
-          CAL.ev = ev && ev.events || [];
-          CAL.err = ev && ev.err || "";
-          try {
-            evReconcile();
-          } catch (e) {
-          }
-        });
-      });
-    }).catch(function(e) {
-      CAL.err = String(e && (e.message || e) || "");
-    }).then(function() {
-      CAL.busy = false;
-      if (ui.tab === "cal") render();
-      calUpStart();
-    });
+    return PHONECAL.calEnsure();
   }
   function calAsk() {
-    if (!calNative()) return;
-    CAL.asked = true;
-    CAL.busy = true;
-    window.YawmiCal.request().then(function(s) {
-      CAL.granted = !!(s && s.granted);
-      CAL.canWrite = !!(s && s.write);
-    }).catch(function() {
-    }).then(function() {
-      CAL.busy = false;
-      CAL.loadedFor = "";
-      if (ui.tab === "cal") render();
-    });
+    return PHONECAL.calAsk();
   }
   function calUpStart() {
-    if (!calNative()) {
-      CAL.wState = "off";
-      calUpPush();
-      return;
-    }
-    var now = Date.now();
-    window.YawmiCal.status().then(function(s) {
-      CAL.granted = !!(s && s.granted);
-      CAL.canWrite = !!(s && s.write);
-      if (!CAL.granted) {
-        CAL.wState = "perm";
-        return null;
-      }
-      return window.YawmiCal.events(now, now + 14 * 864e5).then(function(ev) {
-        CAL.wEv = ev && ev.events || [];
-        CAL.err = ev && ev.err || "";
-        CAL.wState = CAL.err ? "err" : "ok";
-      });
-    }).catch(function(e) {
-      CAL.err = String(e && (e.message || e) || "");
-      CAL.wState = "err";
-    }).then(function() {
-      CAL.wAt = Date.now();
-      calUpPush();
-    });
+    return PHONECAL.calUpStart();
   }
   function calUpPush() {
-    if (!CAL.wState || CAL.wState === "wait") return;
-    try {
-      if (window.yawmiWidgetPush) window.yawmiWidgetPush(true);
-    } catch (e) {
-    }
+    return PHONECAL.calUpPush();
   }
   function calOwnTimes(k) {
-    var PT = ptimes(k), wr = goals.wr && typeof goals.wr === "object" ? goals.wr : {}, out = [];
-    PR2.forEach(function(p) {
-      out.push({ t: PT[p[0]], n: p[1] });
-    });
-    WRD2.forEach(function(w) {
-      var v = wr[w[0]];
-      if (!v || !/^\d{1,2}:\d{2}$/.test(v)) return;
-      var a = String(v).split(":");
-      out.push({ t: +a[0] + +a[1] / 60, n: w[1] });
-    });
-    out.sort(function(a, b) {
-      return a.t - b.t;
-    });
-    return out;
+    return PHONECAL.calOwnTimes(k);
   }
   function calView() {
     calEnsure();
