@@ -238,7 +238,7 @@ function campCard(){
       (g.length?'<ul class="list tk">'+g.map(function(x){var q=campGStat(c,x), on=!!(td.cg&&td.cg[x.id]); return '<li><button class="check" role="checkbox" aria-checked="'+on+'" data-act="campgt" data-arg="'+x.id+'" aria-label="تم النهارده">'+(on?'✓':'')+'</button><span class="tx">'+esc(x.t)+'<small class="num muted"> '+q.t+' من '+q.n+' يوم</small></span><button class="x" data-act="campgx" data-arg="'+x.id+'" aria-label="احذف">×</button></li>'}).join('')+'</ul><div class="muted" style="font-size:12px;margin-bottom:6px">العلامة بتعلّم النهارده بس. باقي الأيام من تاب اليوم ← أهداف المعسكر.</div>':'<div class="muted" style="font-size:13px;margin-bottom:6px">ضيف أهداف، وكل يوم من أيام المعسكر هتعلّمها من تاب اليوم.</div>')+
       '<div class="addmini" style="margin-bottom:12px"><input type="text" id="cmGn" placeholder="هدف جديد في المعسكر" aria-label="هدف المعسكر" data-enter="campgadd" autocomplete="off"><button class="btn primary" data-act="campgadd">أضف</button></div>'})()+'<div class="row" style="gap:8px">'+(c.gs&&c.gs.length?'':'<button class="btn sm" data-act="campp" data-arg="-10">−10%</button><button class="btn sm" data-act="campp" data-arg="10">+10%</button>')+'<button class="btn sm" data-act="campend">إنهاء المعسكر</button></div></div>';
 }
-function campStats(keys){
+function campStats(keys): any {
   var tk=todayKey(), ks=keys.filter(function(x){return x<=tk}), hb=goals.habs||[];
   var s={n:ks.length,e:[],m:[],f:[],best:null,worst:null,hd:0,ev:{}};
   ks.forEach(function(x){var d=days[x]; if(!d) return; var r=d.rv||{};

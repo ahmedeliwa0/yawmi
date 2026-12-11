@@ -1,7 +1,7 @@
 /* One seam for the DOM. Every read of an element goes through gid/tgt, so the later
    steps have a single place to put real element types instead of casts in 300 spots. */
 function gid(id){ return document.getElementById(id) as any }
-function tgt(e){ return (e && e.target) as any }
+function tgt(e){ return (e && (e.target as any)) as any }
 
 var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var WD=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];       // week starts Saturday

@@ -421,10 +421,10 @@ function searchView(){
     '<div id="sres">'+searchBody(q)+'</div>';
 }
 document.addEventListener('change',function(e){
-  var t:any=e.target;
+  var t:any=(e.target as any);
   if(t&&t.classList&&t.classList.contains('stfile')) stUpload(t,String(t.id||'').replace(/^stf-/,''));
 });
 document.addEventListener('input',function(e){
-  var t=e.target;
+  var t=(e.target as any);
   if(t&&t.id==='sq'){ ui.sq=t.value; var r=gid('sres'); if(r) r.innerHTML=searchBody(t.value) }
 });

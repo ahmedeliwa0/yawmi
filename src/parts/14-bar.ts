@@ -107,7 +107,7 @@ function cmdDone(raw, res){
 function cmdFinish(res){
   cmdWaitClear();
   var say = String(res.say || '');
-  var m = { w: 'a', t: say };
+  var m: any = { w: 'a', t: say };
   if (res.list && res.list.length > 1) { m.list = res.list.slice(); m.head = res.head || ''; m.t = '' }
   var opts = cmdOptsFor();
   if (opts) m.opts = opts;

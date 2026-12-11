@@ -432,7 +432,7 @@ function importBackup(txt){
   toast(nd||nm||ng?('\u0627\u062a\u0633\u062a\u0648\u0631\u062f '+nd+' \u064a\u0648\u0645 \u0648 '+nm+' \u0644\u062d\u0638\u0629'):'\u0645\u0641\u064a\u0634 \u062c\u062f\u064a\u062f \u0641\u064a \u0627\u0644\u0646\u0633\u062e\u0629');
 }
 document.addEventListener('change',function(e){
-  var f=e.target;
+  var f=(e.target as any);
   if(f&&f.id==='impF'&&f.files&&f.files[0]){
     var fr=new FileReader();
     fr.onerror=function(){toast('\u062a\u0639\u0630\u0651\u0631\u062a \u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0645\u0644\u0641')};
@@ -527,22 +527,22 @@ document.addEventListener('keydown',function(e){
   }
 });
 document.addEventListener('change',function(e){
-  var el=e.target; if(!el||(el.id!=='momImg'&&el.id!=='momCam')) return;
+  var el=(e.target as any); if(!el||(el.id!=='momImg'&&el.id!=='momCam')) return;
   var f=el.files&&el.files[0]; try{el.value=''}catch(x){}
   if(!f) return;
   readImg2(f,function(r){ if(!r){toast('مقدرتش أقرأ الصورة'); return} ui.momImg=r.t; ui.momFull=r.f; ui.momFullOf=r.t; render() });
 });
 function growMom(){var t=gid('momTx'); if(!t) return; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,260)+'px'}
-document.addEventListener('input',function(e){var t=e.target; if(!t) return; if(t.id==='wrW') ui.wrW=t.value; else if(t.id==='wrN') ui.wrN=t.value; if(t.id==='momTx') growMom(); else if(t.id==='tkTx'||t.id==='ntTx'){t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,160)+'px'}});
-document.addEventListener('change',function(e){var t=e.target; if(t&&t.id==='cmRt'&&goals.camp){goals.camp.r=t.value||null; commit('goals')}});
+document.addEventListener('input',function(e){var t=(e.target as any); if(!t) return; if(t.id==='wrW') ui.wrW=t.value; else if(t.id==='wrN') ui.wrN=t.value; if(t.id==='momTx') growMom(); else if(t.id==='tkTx'||t.id==='ntTx'){t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,160)+'px'}});
+document.addEventListener('change',function(e){var t=(e.target as any); if(t&&t.id==='cmRt'&&goals.camp){goals.camp.r=t.value||null; commit('goals')}});
 /* the calendar he picks is remembered, so the list stops coming back */
 document.addEventListener('change',function(e){
-  var t=e.target; if(!t||t.id!=='caC'||!t.value) return;
+  var t=(e.target as any); if(!t||t.id!=='caC'||!t.value) return;
   calPickSave(t.value); ui.calPick=false; render();
 });
 /* wird / adhkar reminder time: save into goals.wr, sync settings, then re-sync the worker reminder list */
 document.addEventListener('change',function(e){
-  var t=e.target; if(!t||!t.getAttribute||t.getAttribute('data-wr')===null) return;
+  var t=(e.target as any); if(!t||!t.getAttribute||t.getAttribute('data-wr')===null) return;
   var key=t.getAttribute('data-wr'), v=String(t.value||'').trim();
   if(!goals.wr||typeof goals.wr!=='object') goals.wr={};
   if(/^\d{1,2}:\d{2}$/.test(v)) goals.wr[key]=remPad(v); else delete goals.wr[key];
@@ -617,7 +617,7 @@ function addVerLine(){
 /* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
 window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals},days:function(){return days},st:function(){return st},cal:function(){return CAL},bikeStats:bikeStats,agg:agg,weekStart:weekStart,prayN:prayN,rideW:rideW,startRide:function(){A_.startride()},wgo:function(a){return A_.wgo(a)},openEv:evOpenById};
 document.addEventListener('change',function(e){
-  var el=e.target;
+  var el=(e.target as any);
   if(!el||el.id!=='fFile'||!el.files||!el.files.length) return;
   var file=el.files[0], fr=new FileReader();
   fr.onload=function(){ feedAddFromText(String(fr.result||''),(file.name||'').replace(/\.ics$/i,'')||'ملف مستورد') };
