@@ -1043,6 +1043,50 @@ function guards(P) {
   return { cmdLatin, cmdDayNorm, cmdDayGuard, cmdPeriodGuard, cmdYesNo, CMDYES, CMDNO };
 }
 
+// src/bar/titles.ts
+var CMD_VERB_SET = {};
+(function() {
+  var w = "ضيف اضف اضيف زود حط حطلي سجل سجللي اعمل خلي فكرني ذكرني نبهني امسح امسحي شيل شيلها احذف الغي الغى الغيه كنسل خلصت خلص علم غير عدل اجل مد قدم افتح افتحلي وريني وديني خدني صرفت دفعت اشتريت روح خش".split(" ");
+  for (var i = 0; i < w.length; i++) CMD_VERB_SET[w[i]] = 1;
+})();
+function titles(P) {
+  function cmdFindLoose(kind, ti, k) {
+    var hit = P.cmdFind(kind, ti, k), s2, toks, i, out = [];
+    if (hit.length) return hit;
+    s2 = P.cmdStripRaw(ti);
+    if (s2 && s2 !== ti) {
+      hit = P.cmdFind(kind, s2, k);
+      if (hit.length) return hit;
+    }
+    toks = String(s2 || ti || "").split(" ").filter(Boolean);
+    for (i = 0; i < toks.length; i++) out = out.concat(P.cmdFind(kind, toks[i], k));
+    return out;
+  }
+  function cmdTitleFix(t) {
+    var s = String(t || "").replace(/\s+/g, " ").trim(), i;
+    if (s.split(" ").length > 8) return "";
+    if (s && P.CMDSENT && P.cmdNorm(s) === P.cmdNorm(P.CMDSENT)) return "";
+    for (i = 0; i < 3; i++) s = s.replace(/^(انه|إنه|ان|أن|إن|في|على|علي|بقى|كمان)\s+/, "");
+    if (/^(ان|أن|إن|في|ده|دي|هو|هي|حاجه|حاجة|على|علي)$/.test(s)) return "";
+    return s;
+  }
+  function cmdTitleOk(t, sent) {
+    var tt = P.cmdNorm(String(t || "")).split(" ").filter(Boolean);
+    var ss = P.cmdNorm(String(sent || "")).split(" ").filter(Boolean), i, w, tstr;
+    if (!tt.length || tt.length > 4) return false;
+    for (i = 0; i < tt.length; i++) {
+      w = tt[i].replace(/^و/, "").replace(/^ال/, "");
+      if (CMD_VERB_SET[w]) return false;
+    }
+    if (!ss.length) return true;
+    tstr = tt.join(" ");
+    if (tstr === ss.join(" ")) return false;
+    if (ss.join(" ").indexOf(tstr) >= 0 && tt.length >= Math.ceil(ss.length * 0.7)) return false;
+    return true;
+  }
+  return { cmdFindLoose, cmdTitleFix, cmdTitleOk, CMD_VERB_SET };
+}
+
 // src/screens/sheet.ts
 var edUI2 = null;
 function edClose(D) {
@@ -2637,7 +2681,7 @@ function campActions(P) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.58" };
+  var APP_VER = { name: "0.1.59" };
   function p22(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -8854,25 +8898,18 @@ function campActions(P) {
   function cmdSanOld2(j) {
     return cmdSanOld(j, SAN_DEPS);
   }
+  var TITLES = titles({ cmdNorm: cmdNorm2, cmdFind, cmdStripRaw: cmdStripRaw2, get CMDSENT() {
+    return CMDSENT;
+  } });
+  var CMD_VERB_SET2 = TITLES.CMD_VERB_SET;
   function cmdFindLoose(kind, ti, k) {
-    var hit = cmdFind(kind, ti, k), s2, toks, i, out = [];
-    if (hit.length) return hit;
-    s2 = cmdStripRaw2(ti);
-    if (s2 && s2 !== ti) {
-      hit = cmdFind(kind, s2, k);
-      if (hit.length) return hit;
-    }
-    toks = String(s2 || ti || "").split(" ").filter(Boolean);
-    for (i = 0; i < toks.length; i++) out = out.concat(cmdFind(kind, toks[i], k));
-    return out;
+    return TITLES.cmdFindLoose(kind, ti, k);
   }
   function cmdTitleFix(t) {
-    var s = String(t || "").replace(/\s+/g, " ").trim(), i;
-    if (s.split(" ").length > 8) return "";
-    if (s && CMDSENT && cmdNorm2(s) === cmdNorm2(CMDSENT)) return "";
-    for (i = 0; i < 3; i++) s = s.replace(/^(انه|إنه|ان|أن|إن|في|على|علي|بقى|كمان)\s+/, "");
-    if (/^(ان|أن|إن|في|ده|دي|هو|هي|حاجه|حاجة|على|علي)$/.test(s)) return "";
-    return s;
+    return TITLES.cmdTitleFix(t);
+  }
+  function cmdTitleOk(t, sent) {
+    return TITLES.cmdTitleOk(t, sent);
   }
   function cmdActPlan(a) {
     if (!a || typeof a !== "object") return null;
@@ -9072,25 +9109,6 @@ function campActions(P) {
     }).then(function() {
       return cmdAiAsk(raw, true);
     });
-  }
-  var CMD_VERB_SET = {};
-  (function() {
-    var w = "ضيف اضف اضيف زود حط حطلي سجل سجللي اعمل خلي فكرني ذكرني نبهني امسح امسحي شيل شيلها احذف الغي الغى الغيه كنسل خلصت خلص علم غير عدل اجل مد قدم افتح افتحلي وريني وديني خدني صرفت دفعت اشتريت روح خش".split(" ");
-    for (var i = 0; i < w.length; i++) CMD_VERB_SET[w[i]] = 1;
-  })();
-  function cmdTitleOk(t, sent) {
-    var tt = cmdNorm2(String(t || "")).split(" ").filter(Boolean);
-    var ss = cmdNorm2(String(sent || "")).split(" ").filter(Boolean), i, w, tstr;
-    if (!tt.length || tt.length > 4) return false;
-    for (i = 0; i < tt.length; i++) {
-      w = tt[i].replace(/^و/, "").replace(/^ال/, "");
-      if (CMD_VERB_SET[w]) return false;
-    }
-    if (!ss.length) return true;
-    tstr = tt.join(" ");
-    if (tstr === ss.join(" ")) return false;
-    if (ss.join(" ").indexOf(tstr) >= 0 && tt.length >= Math.ceil(ss.length * 0.7)) return false;
-    return true;
   }
   function cmdPlanOk(p, sent) {
     var a, i;

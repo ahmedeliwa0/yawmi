@@ -514,6 +514,54 @@ function guards(P) {
   return { cmdLatin, cmdDayNorm, cmdDayGuard, cmdPeriodGuard, cmdYesNo, CMDYES, CMDNO };
 }
 
+// src/bar/titles.ts
+var titles_exports = {};
+__export(titles_exports, {
+  titles: () => titles
+});
+var CMD_VERB_SET = {};
+(function() {
+  var w = "ضيف اضف اضيف زود حط حطلي سجل سجللي اعمل خلي فكرني ذكرني نبهني امسح امسحي شيل شيلها احذف الغي الغى الغيه كنسل خلصت خلص علم غير عدل اجل مد قدم افتح افتحلي وريني وديني خدني صرفت دفعت اشتريت روح خش".split(" ");
+  for (var i = 0; i < w.length; i++) CMD_VERB_SET[w[i]] = 1;
+})();
+function titles(P) {
+  function cmdFindLoose(kind, ti, k) {
+    var hit = P.cmdFind(kind, ti, k), s2, toks, i, out = [];
+    if (hit.length) return hit;
+    s2 = P.cmdStripRaw(ti);
+    if (s2 && s2 !== ti) {
+      hit = P.cmdFind(kind, s2, k);
+      if (hit.length) return hit;
+    }
+    toks = String(s2 || ti || "").split(" ").filter(Boolean);
+    for (i = 0; i < toks.length; i++) out = out.concat(P.cmdFind(kind, toks[i], k));
+    return out;
+  }
+  function cmdTitleFix(t) {
+    var s = String(t || "").replace(/\s+/g, " ").trim(), i;
+    if (s.split(" ").length > 8) return "";
+    if (s && P.CMDSENT && P.cmdNorm(s) === P.cmdNorm(P.CMDSENT)) return "";
+    for (i = 0; i < 3; i++) s = s.replace(/^(انه|إنه|ان|أن|إن|في|على|علي|بقى|كمان)\s+/, "");
+    if (/^(ان|أن|إن|في|ده|دي|هو|هي|حاجه|حاجة|على|علي)$/.test(s)) return "";
+    return s;
+  }
+  function cmdTitleOk(t, sent) {
+    var tt = P.cmdNorm(String(t || "")).split(" ").filter(Boolean);
+    var ss = P.cmdNorm(String(sent || "")).split(" ").filter(Boolean), i, w, tstr;
+    if (!tt.length || tt.length > 4) return false;
+    for (i = 0; i < tt.length; i++) {
+      w = tt[i].replace(/^و/, "").replace(/^ال/, "");
+      if (CMD_VERB_SET[w]) return false;
+    }
+    if (!ss.length) return true;
+    tstr = tt.join(" ");
+    if (tstr === ss.join(" ")) return false;
+    if (ss.join(" ").indexOf(tstr) >= 0 && tt.length >= Math.ceil(ss.length * 0.7)) return false;
+    return true;
+  }
+  return { cmdFindLoose, cmdTitleFix, cmdTitleOk, CMD_VERB_SET };
+}
+
 // src/screens/share.ts
 var share_exports = {};
 __export(share_exports, {
@@ -1702,7 +1750,7 @@ function calendarPage(P) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.57" };
+  var APP_VER = { name: "0.1.58" };
   function p22(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -2243,5 +2291,5 @@ function calendarPage(P) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2: p22, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p22, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();
