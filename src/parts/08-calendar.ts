@@ -145,120 +145,15 @@ function calOwnTimes(k){ return PHONECAL.calOwnTimes(k) }
    two weeks when it starts, not only when the calendar tab is opened, and records why the list
    could be empty: no permission, still reading, or a read that failed. */
 /* one push once the answer is in, so the card stops saying "reading" as soon as it can */
-function calView(){
-  calEnsure();
-  var y=ui.cY, m=ui.cM, tk=todayKey(), ks=calCells(), sel=ui.cSel||tk;
-  if(monthOf(sel)!==m||+sel.slice(0,4)!==y) sel=(y===new Date().getFullYear()&&m===new Date().getMonth())?tk:y+'-'+p2(m+1)+'-01';
-  var h='<div class="pgh"><b>التقويم</b>'+(calNative()&&CAL.granted?'<button class="btn sm" data-act="calrefresh">تحديث</button>':'')+'</div>';
-
-  h+='<div class="card calcard"><div class="datenav"><button class="icon-btn" data-act="calprev" aria-label="الشهر اللي قبله">›</button>'+
-    '<div class="t"><b>'+MONTHS[m]+' '+y+'</b><span class="num">'+daysIn(y,m)+' يوم</span></div>'+
-    '<button class="icon-btn" data-act="calnext" aria-label="الشهر اللي بعده">‹</button></div>'+
-    ((y!==new Date().getFullYear()||m!==new Date().getMonth())?'<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="caltoday">ارجع لشهر النهارده</button></div>':'')+
-    '<div class="calwd">'+WDS.map(function(w){return '<span>'+w+'</span>'}).join('')+'</div><div class="calgrid">';
-
-  ks.forEach(function(k){
-    var ev=calAll(k), inM=(monthOf(k)===m&&+k.slice(0,4)===y);
-    h+='<button class="calc'+(inM?'':' off')+(k===tk?' today':'')+(k===sel?' sel':'')+'" data-act="calsel" data-arg="'+k+'" aria-pressed="'+(k===sel)+'" aria-label="'+longDate(k)+(ev.length?' · '+ev.length+' موعد':'')+'">'+
-      '<span class="d num">'+dayNum(k)+'</span><span class="dots">'+
-      ev.slice(0,3).map(function(e){return '<i style="background:'+esc(e.color||'var(--accent)')+'"></i>'}).join('')+'</span></button>';
-  });
-  h+='</div>';
-  if(!calNative()) h+='<div class="calnote">تقويم الموبايل بيظهر جوه تطبيق أندرويد بس. اللي هنا مواعيد يومي.</div>';
-  else if(CAL.err) h+='<div class="calnote">'+esc(CAL.err)+'</div>';
-  h+='</div>';
-
-  /* the day */
-  h+='<div class="card calday"><h2>'+longDate(sel)+'</h2>';
-  var evList=calAll(sel);
-  if(evList.length) h+='<ul class="list calev">'+evList.map(function(e){
-    var mt=calMeta(e);
-    return '<li data-act="calev" data-arg="'+esc(String(e.eventId||''))+'|'+(+e.begin||0)+'|'+esc(e.recId||'')+'|'+esc(e.recDay||'')+'"><span class="tx"><span class="l1"><span class="cdot" style="background:'+esc(e.color||'var(--accent)')+'"></span><b>'+esc(e.title)+'</b><small class="num">'+calTime(e)+'</small></span>'+(mt?'<em class="l2">'+mt+'</em>':'')+'</span></li>';
-  }).join('')+'</ul>';
-  else if(calNative()&&CAL.granted) h+='<div class="empty">'+(CAL.busy?'بنجيب مواعيد اليوم…':'مفيش مواعيد في اليوم ده.')+'</div>';
-  h+='<div class="own-h">مواعيد يومي · توقيت مطاي</div><ul class="list calev">'+calOwnTimes(sel).map(function(o){
-    return '<li><span class="tx"><span class="l1"><span class="cdot" style="background:var(--accent)"></span><b>'+esc(o.n)+'</b><small class="num">'+pf(o.t)+'</small></span></span></li>';
-  }).join('')+'</ul></div>';
-
-  /* imported feeds */
-  h+='<button class="card mcard" data-act="feedopen"><span class="mc-h"><span class="fold-t"><b>استيراد تقويم</b><small class="num">'+(feeds().length||'')+'</small></span><i class="chev" aria-hidden="true">‹</i></span><span class="fold-pv">مواعيد Moodle أو أي ملف ics</span></button>';
-
-  /* adding */
-  if(!calNative()){
-    h+='<div class="card"><div class="muted" style="font-size:13px">إضافة موعد للتقويم متاحة في تطبيق أندرويد.</div></div>';
-  }else if(!CAL.granted){
-    h+='<div class="card"><b style="font-size:16px">محتاجين إذن التقويم</b>'+
-      '<div class="muted" style="font-size:13px;margin-top:6px">يومي بيقرا مواعيد فونك ويعرضها هنا، ويقدر يضيف موعد جديد. مفيش حاجة بتطلع من الفون.</div>'+
-      '<button class="btn primary" data-act="calask" style="margin-top:12px;width:100%">'+(CAL.asked?'جرّب تسمح تاني':'اسمح بالتقويم')+'</button>'+
-      '<div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › يومي › الأذونات › التقويم.</div></div>';
-  }else if(CAL.add){
-    var nn=new Date(), hh=nn.getHours(), mm2=nn.getMinutes()>=30?30:0;
-    var defT=p2(Math.min(23,hh+1))+':'+p2(mm2), tg=calTarget();
-    h+='<div class="card"><h2>موعد جديد <small>'+longDate(ui.cSel||todayKey())+'</small></h2>'+
-      '<label class="field-label" for="caT">اسم الموعد</label><input type="text" id="caT" placeholder="مثال: دكتور" data-enter="calsave" autocomplete="off">'+
-      '<div class="row" style="gap:8px;margin-top:10px"><div style="flex:1 1 130px"><label class="field-label" for="caD">اليوم</label><input type="date" id="caD" value="'+(ui.cSel||todayKey())+'"></div>'+
-      '<div style="flex:1 1 100px"><label class="field-label" for="caS">الساعة</label><input type="time" id="caS" value="'+defT+'"></div></div>'+
-      '<div class="field-label" style="margin-top:10px">المدة</div><div class="row" style="gap:6px">'+[[30,'30 د'],[60,'ساعة'],[90,'ساعة ونص'],[120,'ساعتين']].map(function(x){
-        return '<button class="chip num" data-act="caldur" data-arg="'+x[0]+'" aria-pressed="'+(+CAL.dur===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'+
-      ((CAL.cals.length>1&&ui.calPick)?'<label class="field-label" for="caC" style="margin-top:10px">التقويم</label><select id="caC">'+CAL.cals.map(function(c){
-        return '<option value="'+esc(c.id)+'"'+(tg&&String(c.id)===String(tg.id)?' selected':'')+(c.writable?'':' disabled')+'>'+esc(calLabel(c))+'</option>'}).join('')+'</select>'+
-        '<button class="btn ghost sm" data-act="calpick" data-arg="0" style="margin-top:8px">خليه زي ما هو</button>':
-        (tg?'<div class="muted" style="font-size:13px;margin-top:10px">هيتحفظ في: '+esc(calLabel(tg))+(CAL.cals.length>1?' <button class="btn ghost sm" data-act="calpick" data-arg="1">تغيير</button>':'')+'</div>':''))+
-      '<div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="calsave">'+(CAL.saving?'بينزل…':'أضف الموعد')+'</button><button class="btn" style="flex:1" data-act="caladdclose">إلغاء</button></div>'+
-      '<div class="muted" style="font-size:12px;margin-top:8px">الموعد بيتحفظ في تقويم الفون نفسه، فهيظهر في أي تطبيق تقويم عندك.</div></div>';
-  }else{
-    h+='<div class="card caladd"><button class="btn primary" data-act="caladdopen" style="width:100%">+ إضافة موعد</button></div>';
-  }
-  return h;
-}
+/* the calendar page and appointment sheet live in src/screens/calendar.ts */
+var CALPAGE = CALPAGE_X.calendarPage({ get CAL(){ return CAL }, MONTHS:MONTHS, WDS:WDS, calAll:calAll, calCells:calCells, calEnsure:calEnsure, get calEvUI(){ return calEvUI }, set calEvUI(v){ calEvUI=v }, calLabel:calLabel, calMeta:calMeta, calNative:calNative, calOwnTimes:calOwnTimes, calTarget:calTarget, calTime:calTime, dayNum:dayNum, daysIn:daysIn, esc:esc, evKey:evKey, evRec:evRec, feedLabel:feedLabel, feeds:feeds, gid:gid, key:key, longDate:longDate, monthOf:monthOf, p2:p2, pf:pf, todayKey:todayKey, get ui(){ return ui } });
+function calView(){ return CALPAGE.calView() }
+function calEvClose(){ return CALPAGE.calEvClose() }
+function calEvFind(a){ return CALPAGE.calEvFind(a) }
+function calEvOpen(a,dur){ return CALPAGE.calEvOpen(a,dur) }
 /* tapping an event opens it prefilled: saving changes that appointment, deleting removes it.
    It may be a phone-calendar event, a record يومي keeps (web too), or both. */
 var calEvUI=null;
-function calEvClose(){var b=gid('calBox'); if(b&&b.parentNode) b.parentNode.removeChild(b); calEvUI=null}
-function calEvFind(a){
-  var p=String(a||'').split('|'), pid=p[0]||'', b=+p[1]||0, rid=p[2]||'', dk=p[3]||'';
-  var rec=rid?evRec(dk,rid):null;
-  var inst=pid?(CAL.ev||[]).filter(function(e){return String(e.eventId)===pid&&+e.begin===b})[0]:null;
-  if(!inst&&!rec) return null;
-  return {inst:inst||null,rec:rec||null,day:dk||(rec?evKey(rec):key(new Date(b||Date.now())))};
-}
-function calEvOpen(a,dur){
-  var f=calEvFind(a); if(!f) return;
-  /* a browser cannot reach the phone's calendar: there an appointment opens only when يومي has
-     its own record of it, and saving changes that record */
-  if(!f.rec&&!calNative()) return;
-  var inst=f.inst, rec=f.rec;
-  var title=inst?inst.title:(rec?rec.t:'');
-  var begin=inst?(+inst.begin):(rec?+rec.s:0);
-  var end=inst?(+inst.end):(rec?+rec.e:begin);
-  var allDay=inst?!!inst.allDay:false;
-  var calId=inst?String(inst.cal||''):(rec?String(rec.cal||''):'');
-  var loc=inst?(inst.loc||''):(rec?(rec.loc||''):'');
-  var c=(CAL.cals||[]).filter(function(x){return String(x.id)===calId})[0];
-  var beg=new Date(+begin), mins=Math.max(5,Math.round((end-begin)/60000))||60;
-  calEvClose();
-  calEvUI={eventId:inst?String(inst.eventId):'',recId:rec?rec.id:'',day:f.day,begin:begin,allDay:allDay,
-           dur:+dur||mins,cal:calId,loc:loc};
-  var dk=key(beg), tm=p2(beg.getHours())+':'+p2(beg.getMinutes());
-  var h='<h3>تعديل الموعد</h3>'+
-    '<label class="field-label" for="ceT">اسم الموعد</label><input type="text" id="ceT" value="'+esc(title)+'" data-enter="calevsave" autocomplete="off">';
-  if(!allDay){
-    h+='<div class="fr"><div><label class="field-label" for="ceD">اليوم</label><input type="date" id="ceD" value="'+dk+'"></div>'+
-       '<div><label class="field-label" for="ceS">الساعة</label><input type="time" id="ceS" value="'+tm+'"></div></div>'+
-       '<div class="field-label">المدة</div><div class="row" style="gap:6px">'+[[30,'30 د'],[60,'ساعة'],[90,'ساعة ونص'],[120,'ساعتين']].map(function(x){
-         return '<button class="chip num" data-act="calevdur" data-arg="'+x[0]+'" aria-pressed="'+(+calEvUI.dur===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
-  }else{
-    h+='<div class="muted" style="font-size:13px">موعد طوال اليوم: تقدر تغيّر اسمه أو تحذفه.</div>';
-  }
-  h+='<div class="muted" style="font-size:13px">التقويم: '+esc(c?calLabel(c):'يومي')+'</div>'+
-     (rec&&rec.feed?'<div class="muted" style="font-size:12px">مستورد من: '+esc(feedLabel(rec.feed)||'تقويم')+'</div>':'')+
-     (calNative()?'':'<div class="muted" style="font-size:12px">التعديل هنا في يومي، وبيتزامن مع تقويم الفون أول ما تفتح التطبيق.</div>')+
-     '<div class="acts"><button class="btn primary" data-act="calevsave">حفظ</button><button class="btn" data-act="calevcancel">إلغاء</button><button class="btn" data-act="calevdel" style="color:var(--danger)">احذف</button></div>';
-  var box=document.createElement('div'); box.id='calBox'; box.className='edb'; box.setAttribute('data-act','calevcancel');
-  box.innerHTML='<div class="sh" data-act="calstop" role="dialog" aria-label="تعديل الموعد">'+h+'</div>';
-  document.body.appendChild(box);
-  var fe=box.querySelector('input'); if(fe){fe.focus(); try{var n=fe.value.length; fe.setSelectionRange(n,n)}catch(err){}}
-}
 
 /* ================= الدراسة: المواد وملفاتها وأيام الامتحانات =================
    المواد وسجلات الملفات بتتحفظ جوه goals.study، فبتركب نفس مستند Firestore بتاع
