@@ -380,46 +380,12 @@ function studyView(){
 }
 
 /* ================= بحث في كل حاجة ================= */
-function sqNorm(s){
-  return String(s||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
-}
-function searchHits(q){
-  var nq=sqNorm(q); if(nq.length<2) return [];
-  var out=[], add=function(k,kind,txt,extra?,act?,arg?){ out.push({k:k||'',kind:kind,txt:String(txt||''),extra:extra||'',act:act||'sjump',arg:arg===undefined?(k||''):arg}) };
-  var hit=function(s){ return sqNorm(s).indexOf(nq)>=0 };
-  Object.keys(days).forEach(function(k){
-    var d=days[k]; if(!d) return;
-    (d.tasks||[]).forEach(function(t){ if(hit(t.t)) add(k,'مهمة',t.t,t.d?'خلصت':'مفتوحة') });
-    (d.notes||[]).forEach(function(x){ if(hit(x.t)) add(k,'ملاحظة',x.t,x.at||'') });
-    (d.evs||[]).forEach(function(e){ if(hit(e.t)) add(k,'موعد',e.t,'') });
-    (d.expenses||[]).forEach(function(x){ if(hit(x.n)||hit(x.c)) add(k,'مصروف',(x.n||x.c||''),x.a?String(x.a):'') });
-    (d.ev||[]).forEach(function(x){ if(hit(x.txt)) add(k,'تسجيل',x.txt,'') });
-  });
-  Object.keys(moms).forEach(function(id){ var m=moms[id]; if(hit(m.t)) add(m.k,'لحظة',m.t,m.at||'') });
-  (goals.g||[]).forEach(function(x){ if(hit(x.t)) add('','هدف',x.t,'','sggoals','') });
-  (goals.habs||[]).forEach(function(x){ if(hit(x.t)) add('','عادة',x.t,'','sggoals','') });
-  var sd=studyData();
-  sd.subs.forEach(function(s){ if(hit(s.name)) add('','مادة',s.name,s.exam?longDate(s.exam):'','sgstudy','') });
-  sd.files.forEach(function(f){ if(hit(f.name)) add('','ملف',f.name,stSize(f.size),'sgstudy','') });
-  return out.sort(function(a,b){ return (b.k||'')<(a.k||'')?-1:(b.k||'')>(a.k||'')?1:0 }).slice(0,80);
-}
-function searchBody(q){
-  if(sqNorm(q).length<2) return '<div class="card srlist"><div class="srnote">اكتب حرفين على الأقل. البحث بيلف على كل المهام والملاحظات والمواعيد والمصروفات واللحظات والمواد، من أول يوم لآخر يوم.</div></div>';
-  var hits=searchHits(q);
-  if(!hits.length) return '<div class="card srlist"><div class="srnote">مفيش حاجة فيها «'+esc(q)+'».</div></div>';
-  var h='<div class="card srlist">'+hits.map(function(x){
-    return '<button class="srhit" data-act="'+x.act+'" data-arg="'+esc(x.arg)+'"><span class="srkind">'+x.kind+'</span><span class="st">'+esc(x.txt)+'</span><span class="sd num">'+(x.k?longDate(x.k):esc(x.extra))+'</span></button>';
-  }).join('')+'</div>';
-  h+='<div class="muted" style="font-size:11.5px;padding:2px 4px">'+hits.length+' نتيجة</div>';
-  return h;
-}
-function searchView(){
-  var q=ui.sq||'';
-  return '<div class="pgh"><b>بحث</b></div>'+
-    '<div class="card"><div class="sqbox"><span class="si"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>'+
-    '<input type="search" id="sq" value="'+esc(q)+'" placeholder="مهمة، ملاحظة، موعد، ملف…" autocomplete="off" enterkeyhint="search"></div></div>'+
-    '<div id="sres">'+searchBody(q)+'</div>';
-}
+/* the search views live in src/screens/search.ts */
+var SEARCH = SEARCHX.search({ get days(){ return days }, esc:esc, get goals(){ return goals }, longDate:longDate, get moms(){ return moms }, stSize:function(n){ return stSize(n) }, studyData:function(){ return studyData() }, get ui(){ return ui } });
+function sqNorm(...a:any[]){ return (SEARCH.sqNorm as any)(...a) }
+function searchHits(...a:any[]){ return (SEARCH.searchHits as any)(...a) }
+function searchBody(...a:any[]){ return (SEARCH.searchBody as any)(...a) }
+function searchView(){ return SEARCH.searchView() }
 document.addEventListener('change',function(e){
   var t:any=(e.target as any);
   if(t&&t.classList&&t.classList.contains('stfile')) stUpload(t,String(t.id||'').replace(/^stf-/,''));
