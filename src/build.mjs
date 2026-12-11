@@ -44,6 +44,7 @@ import * as B from './screens/bits';
 import * as M from './screens/moments';
 import * as K from './data/calc';
 import * as CMP from './data/camp';
+import * as MET from './data/metrics';
 `;
 
 const scope = testMode

@@ -1458,6 +1458,133 @@ function hl(D, h) {
   return (h % 12 || 12) + " " + (h >= 12 ? "م" : "ص");
 }
 
+// src/data/metrics.ts
+var M_DEF = { pray: 5, taskRate: 80 };
+function mGBase(D) {
+  return { pray: Math.min(5, D.goals.pray || M_DEF.pray), taskRate: Math.min(100, D.goals.taskRate || M_DEF.taskRate) };
+}
+function mPick(D, map, k) {
+  var b = null;
+  Object.keys(map || {}).forEach(function(x) {
+    if (x <= k && (b === null || x > b)) b = x;
+  });
+  return b;
+}
+function mGw(D, k) {
+  var b = mPick(D, D.goals.w, D.weekStart(k || D.todayKey()));
+  var o = Object.assign(mGBase(D), b ? D.goals.w[b] : {});
+  o.taskRate = Math.min(100, o.taskRate);
+  o.pray = Math.min(5, o.pray);
+  return o;
+}
+function mPKey(D, mode, a) {
+  return mode === "week" ? D.weekStart(a) : mode === "month" ? a.slice(0, 7) : a.slice(0, 4);
+}
+function mNextKey(D, mode, pk) {
+  if (mode === "week") return D.addDays(pk, 7);
+  if (mode === "month") {
+    var y = +pk.slice(0, 4), m = +pk.slice(5, 7);
+    return m === 12 ? y + 1 + "-01" : y + "-" + D.p2(m + 1);
+  }
+  return String(+pk + 1);
+}
+function mPeriodKeys(D, mode, a) {
+  var o = [], y = +a.slice(0, 4);
+  if (mode === "week") {
+    var st = D.weekStart(a);
+    for (var i = 0; i < 7; i++) o.push(D.addDays(st, i));
+    return o;
+  }
+  if (mode === "month") {
+    var m = +a.slice(5, 7) - 1;
+    for (var j = 1; j <= D.daysIn(y, m); j++) o.push(y + "-" + D.p2(m + 1) + "-" + D.p2(j));
+    return o;
+  }
+  for (var mm = 0; mm < 12; mm++) for (var dd = 1; dd <= D.daysIn(y, mm); dd++) o.push(y + "-" + D.p2(mm + 1) + "-" + D.p2(dd));
+  return o;
+}
+function mGRes(D, mode, pk) {
+  var bag = mode === "week" ? D.goals.w : mode === "month" ? D.goals.m : D.goals.y, b = mPick(D, bag, pk);
+  if (mode === "week") return { v: Object.assign(mGBase(D), b ? bag[b] : {}), explicit: !!b, own: b === pk, from: b };
+  var g = mGw(D, mode === "month" ? pk + "-15" : pk + "-07-01"), n = mode === "month" ? D.daysIn(+pk.slice(0, 4), +pk.slice(5, 7) - 1) : 365;
+  var d = { pray: g.pray, taskRate: g.taskRate };
+  return { v: Object.assign(d, b ? bag[b] : {}), explicit: !!b, own: b === pk, from: b };
+}
+function mHrs(D, min) {
+  if (!min) return "0 س";
+  if (min < 60) return Math.round(min) + " د";
+  var h = Math.round(min / 6) / 10;
+  return String(h).replace(/\.0$/, "") + " س";
+}
+function mNum(D, n) {
+  return String(Math.round(n * 10) / 10).replace(/\.0$/, "");
+}
+function mDayM(D, k) {
+  var d = D.days[k];
+  if (!d) return { tracked: false };
+  var pn = D.prayN(d), hasTasks = d.tasks.length > 0;
+  if (!hasTasks && !pn) return { tracked: false };
+  var g = mGw(D, k), done = d.tasks.filter(function(t) {
+    return t.d;
+  }).length;
+  var tasks = hasTasks ? Math.min(1, done / d.tasks.length / (g.taskRate / 100)) : null;
+  var pray = Math.min(1, pn / g.pray);
+  var parts = [pray];
+  if (tasks != null) parts.push(tasks);
+  var score = parts.reduce(function(a, b) {
+    return a + b;
+  }, 0) / parts.length * 100;
+  return { tracked: true, score, pray, tasks, done, total: d.tasks.length, prayN: pn };
+}
+function mPrayProg(D, A, keys, g) {
+  var el = D.elapsedN(keys), want = g * el;
+  return { txt: A.pray + " صلاة (هدفك " + mNum(D, g) + " في اليوم)", pct: want ? Math.min(100, A.pray / want * 100) : 0 };
+}
+function mGlowC(D, x) {
+  if (x.c !== void 0) return x.c;
+  var b = null;
+  Object.keys(D.days).forEach(function(k) {
+    var d = D.days[k];
+    if (d && d.glow && d.glow[x.id] && (b === null || k > b)) b = k;
+  });
+  return b;
+}
+function mGlowIn(D, keys) {
+  var set = {};
+  keys.forEach(function(k) {
+    set[k] = 1;
+  });
+  return (D.goals.g || []).filter(function(x) {
+    var c = mGlowC(D, x);
+    return c && set[c];
+  }).sort(function(a, b) {
+    return mGlowC(D, a) < mGlowC(D, b) ? -1 : 1;
+  });
+}
+function mShortD(D, k) {
+  var d = D.parse(k);
+  return d.getDate() + " " + D.MONTHS[d.getMonth()];
+}
+function mLvl(D, s) {
+  return s >= 90 ? "ممتاز" : s >= 70 ? "كويس" : s >= 50 ? "مقبول" : "محتاج شغل";
+}
+function mBikeStats(D, d) {
+  var a = d && d.bike || [], km = 0, mn = 0, kt = 0;
+  a.forEach(function(b) {
+    km += +b.km || 0;
+    mn += +b.m || 0;
+    if (+b.m > 0) kt += +b.km || 0;
+  });
+  return { km: D.r2(km), m: mn, n: a.length, kt: D.r2(kt) };
+}
+function mHm(D, t) {
+  var a = String(t).split(":"), h = +a[0];
+  return (h % 12 || 12) + ":" + a[1] + " " + (h >= 12 ? "م" : "ص");
+}
+function mSpeed(D, km, mn) {
+  return mn > 0 ? mNum(D, km / (mn / 60)) : "—";
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -1472,7 +1599,7 @@ function hl(D, h) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.45" };
+  var APP_VER = { name: "0.1.46" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -1970,56 +2097,92 @@ function hl(D, h) {
       clearTimeout(loadTimer);
     });
   }
-  var DEF = { pray: 5, taskRate: 80 };
+  var MET_DEPS = {
+    todayKey,
+    weekStart,
+    addDays,
+    parse,
+    MONTHS,
+    p2,
+    r2,
+    rideW,
+    prayN: function(d) {
+      return prayN(d);
+    },
+    wdN: function(d) {
+      return wdN(d);
+    },
+    habsActive: function(k) {
+      return habsActive(k);
+    },
+    dsc: function(k) {
+      return dsc(k);
+    },
+    daysIn,
+    elapsedN: function(d) {
+      return elapsedN(d);
+    },
+    get goals() {
+      return goals;
+    },
+    get days() {
+      return days;
+    }
+  };
+  var DEF = M_DEF;
   function gBase() {
-    return { pray: Math.min(5, goals.pray || DEF.pray), taskRate: Math.min(100, goals.taskRate || DEF.taskRate) };
+    return mGBase(MET_DEPS);
   }
   function pick(map, k) {
-    var b = null;
-    Object.keys(map || {}).forEach(function(x) {
-      if (x <= k && (b === null || x > b)) b = x;
-    });
-    return b;
+    return mPick(MET_DEPS, map, k);
   }
   function gw(k) {
-    var b = pick(goals.w, weekStart(k || todayKey()));
-    var o = Object.assign(gBase(), b ? goals.w[b] : {});
-    o.taskRate = Math.min(100, o.taskRate);
-    o.pray = Math.min(5, o.pray);
-    return o;
+    return mGw(MET_DEPS, k);
   }
   function pKey(mode, a) {
-    return mode === "week" ? weekStart(a) : mode === "month" ? a.slice(0, 7) : a.slice(0, 4);
+    return mPKey(MET_DEPS, mode, a);
   }
   function nextKey(mode, pk) {
-    if (mode === "week") return addDays(pk, 7);
-    if (mode === "month") {
-      var y = +pk.slice(0, 4), m = +pk.slice(5, 7);
-      return m === 12 ? y + 1 + "-01" : y + "-" + p2(m + 1);
-    }
-    return String(+pk + 1);
+    return mNextKey(MET_DEPS, mode, pk);
   }
   function periodKeys(mode, a) {
-    var o = [], y = +a.slice(0, 4);
-    if (mode === "week") {
-      var st2 = weekStart(a);
-      for (var i = 0; i < 7; i++) o.push(addDays(st2, i));
-      return o;
-    }
-    if (mode === "month") {
-      var m = +a.slice(5, 7) - 1;
-      for (var j = 1; j <= daysIn(y, m); j++) o.push(y + "-" + p2(m + 1) + "-" + p2(j));
-      return o;
-    }
-    for (var mm = 0; mm < 12; mm++) for (var dd = 1; dd <= daysIn(y, mm); dd++) o.push(y + "-" + p2(mm + 1) + "-" + p2(dd));
-    return o;
+    return mPeriodKeys(MET_DEPS, mode, a);
   }
   function gRes(mode, pk) {
-    var bag = mode === "week" ? goals.w : mode === "month" ? goals.m : goals.y, b = pick(bag, pk);
-    if (mode === "week") return { v: Object.assign(gBase(), b ? bag[b] : {}), explicit: !!b, own: b === pk, from: b };
-    var g = gw(mode === "month" ? pk + "-15" : pk + "-07-01"), n = mode === "month" ? daysIn(+pk.slice(0, 4), +pk.slice(5, 7) - 1) : 365;
-    var d = { pray: g.pray, taskRate: g.taskRate };
-    return { v: Object.assign(d, b ? bag[b] : {}), explicit: !!b, own: b === pk, from: b };
+    return mGRes(MET_DEPS, mode, pk);
+  }
+  function hrs(min) {
+    return mHrs(MET_DEPS, min);
+  }
+  function num(n) {
+    return mNum(MET_DEPS, n);
+  }
+  function dayM(k) {
+    return mDayM(MET_DEPS, k);
+  }
+  function prayProg(A, keys, g) {
+    return mPrayProg(MET_DEPS, A, keys, g);
+  }
+  function glowC(x) {
+    return mGlowC(MET_DEPS, x);
+  }
+  function glowIn(keys) {
+    return mGlowIn(MET_DEPS, keys);
+  }
+  function shortD(k) {
+    return mShortD(MET_DEPS, k);
+  }
+  function lvl(s) {
+    return mLvl(MET_DEPS, s);
+  }
+  function bikeStats(d) {
+    return mBikeStats(MET_DEPS, d);
+  }
+  function hm(t) {
+    return mHm(MET_DEPS, t);
+  }
+  function speed(km, mn) {
+    return mSpeed(MET_DEPS, km, mn);
   }
   function setGoal(f, v) {
     var mode = ui.gMode, pk = pKey(mode, ui.gAnchor), bag = mode === "week" ? "w" : mode === "month" ? "m" : "y";
@@ -2031,80 +2194,6 @@ function hl(D, h) {
     goals[bag][pk] = r;
     goals.u = Date.now();
     saveLocal2();
-  }
-  function hrs(min) {
-    if (!min) return "0 س";
-    if (min < 60) return Math.round(min) + " د";
-    var h = Math.round(min / 6) / 10;
-    return String(h).replace(/\.0$/, "") + " س";
-  }
-  function num(n) {
-    return String(Math.round(n * 10) / 10).replace(/\.0$/, "");
-  }
-  function dayM(k) {
-    var d = days[k];
-    if (!d) return { tracked: false };
-    var pn = prayN(d), hasTasks = d.tasks.length > 0;
-    if (!hasTasks && !pn) return { tracked: false };
-    var g = gw(k), done = d.tasks.filter(function(t) {
-      return t.d;
-    }).length;
-    var tasks = hasTasks ? Math.min(1, done / d.tasks.length / (g.taskRate / 100)) : null;
-    var pray = Math.min(1, pn / g.pray);
-    var parts = [pray];
-    if (tasks != null) parts.push(tasks);
-    var score = parts.reduce(function(a, b) {
-      return a + b;
-    }, 0) / parts.length * 100;
-    return { tracked: true, score, pray, tasks, done, total: d.tasks.length, prayN: pn };
-  }
-  function prayProg(A, keys, g) {
-    var el = elapsedN(keys), want = g * el;
-    return { txt: A.pray + " صلاة (هدفك " + num(g) + " في اليوم)", pct: want ? Math.min(100, A.pray / want * 100) : 0 };
-  }
-  function glowC(x) {
-    if (x.c !== void 0) return x.c;
-    var b = null;
-    Object.keys(days).forEach(function(k) {
-      var d = days[k];
-      if (d && d.glow && d.glow[x.id] && (b === null || k > b)) b = k;
-    });
-    return b;
-  }
-  function glowIn(keys) {
-    var set = {};
-    keys.forEach(function(k) {
-      set[k] = 1;
-    });
-    return (goals.g || []).filter(function(x) {
-      var c = glowC(x);
-      return c && set[c];
-    }).sort(function(a, b) {
-      return glowC(a) < glowC(b) ? -1 : 1;
-    });
-  }
-  function shortD(k) {
-    var d = parse(k);
-    return d.getDate() + " " + MONTHS[d.getMonth()];
-  }
-  function lvl(s) {
-    return s >= 90 ? "ممتاز" : s >= 70 ? "كويس" : s >= 50 ? "مقبول" : "محتاج شغل";
-  }
-  function bikeStats(d) {
-    var a = d && d.bike || [], km = 0, mn = 0, kt = 0;
-    a.forEach(function(b) {
-      km += +b.km || 0;
-      mn += +b.m || 0;
-      if (+b.m > 0) kt += +b.km || 0;
-    });
-    return { km: r2(km), m: mn, n: a.length, kt: r2(kt) };
-  }
-  function hm(t) {
-    var a = String(t).split(":"), h = +a[0];
-    return (h % 12 || 12) + ":" + a[1] + " " + (h >= 12 ? "م" : "ص");
-  }
-  function speed(km, mn) {
-    return mn > 0 ? num(km / (mn / 60)) : "—";
   }
   function funStrip(A, per) {
     return '<div class="funstrip">🚲 الرحلات ' + per + ": " + (A.rides ? '<b class="num">' + num(A.bikeKm) + ' كم</b> · <b class="num">' + hrs(A.bikeMin) + '</b> · <span class="num">' + A.rides + " " + rideW(A.rides) + "</span>" : "مفيش رحلات") + "</div>";
