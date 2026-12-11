@@ -82,6 +82,8 @@ import * as DAYX from './screens/actions-day';
 import * as CALPAGE_X from './screens/calendar';
 import * as CALACT from './screens/actions-calendar';
 import * as RIDEACT from './screens/actions-ride';
+import * as LISTACT from './screens/actions-list';
+import * as SPENDACT from './screens/actions-spend';
 import * as CAMPX from './screens/actions-camp';
 `;
 
