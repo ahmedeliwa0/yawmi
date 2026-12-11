@@ -1,5 +1,5 @@
 /* The exciting moments: a line, maybe a photo, filed under the day it happened. */
-import type { Moment } from '../data/types';
+
 
 export interface MomentDeps {
   uid(): string;

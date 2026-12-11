@@ -11,7 +11,7 @@ export interface GuardDeps {
 }
 
 export function guards(P: GuardDeps) {
-function cmdLatin(x){ return String(x || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d) }) }
+function cmdLatin(x){ return String(x || '').replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)) }) }
 function cmdDayNorm(x){ return cmdLatin(x).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/(^|\s)لل/g, '$1ال').replace(/(^|\s)لبكر/g, '$1بكر').replace(/(^|\s)لبعد(\s)/g, '$1بعد$2') }
 function cmdDayGuard(raw, j){
   if (!j || !(j.actions instanceof Array)) return j;
@@ -19,7 +19,7 @@ function cmdDayGuard(raw, j){
   if (/(^|\s)بعد\s*بكر[هة](\s|$)/.test(t)) hits.push(2);
   else if (/(^|\s)بكر[هة](\s|$)/.test(t)) hits.push(1);
   if (/(^|\s)(النهارد[هة]?|انهارد[هة]?|الليله)(\s|$)/.test(t)) hits.push(0);
-  var names = [['الاحد', 0], ['الاتنين', 1], ['الاثنين', 1], ['التلات', 2], ['الثلاثاء', 2], ['الاربع', 3], ['الاربعاء', 3], ['الخميس', 4], ['الجمعه', 5], ['السبت', 6]];
+  var names: any[] = [['الاحد', 0], ['الاتنين', 1], ['الاثنين', 1], ['التلات', 2], ['الثلاثاء', 2], ['الاربع', 3], ['الاربعاء', 3], ['الخميس', 4], ['الجمعه', 5], ['السبت', 6]];
   for (i = 0; i < names.length; i++) if (t.indexOf(' ' + names[i][0] + ' ') >= 0) hits.push(((names[i][1] - dow + 7) % 7) || 7);
   if (hits.length !== 1) return j;
   var tk = P.addDays(today, hits[0]);

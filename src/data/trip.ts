@@ -162,7 +162,7 @@ export function tWatch(D: TripDeps, fresh){
     try{
       window.YawmiTrip.start(fresh!==false).then(function(r){
         D.TRIP.on=true; tApply(D, r); tPull(D);
-        setTimeout(function(){ tStatus(function(s){
+        setTimeout(function(){ tStatus(D, function(s){
           if(D.TRIP.warn) D.toast(D.TRIP.warn);
           else if(D.TRIP.hint&&fresh!==false) D.toast(D.TRIP.hint);
           if(D.ui().tab==='fun') D.render();

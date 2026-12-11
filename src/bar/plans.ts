@@ -114,7 +114,7 @@ function cmdSan(j) {
   var acts = j.actions instanceof Array ? j.actions : null, plans = [], i, pl;
   var oos = false;
   if (acts) for (i = 0; i < acts.length && i < 12; i++) { pl = cmdActPlan(acts[i]); if (pl && pl.intent === 'oos') oos = true; else if (pl) plans.push(pl) }
-  if (oos) return { answer: P.CMD_OOS };
+  if (oos) return { answer: (P as any).CMD_OOS };
   if (plans.length) {
     var ans = '';
     return plans.length === 1 ? { plan: plans[0], answer: ans } : { plan: P.cmdMultiAsk(plans), answer: ans };
@@ -153,12 +153,12 @@ function cmdDataCtx(){
   }
   return out;
 }
-function cmdAiAsk(raw, retried, withIndex){
+function cmdAiAsk(raw, retried?, withIndex?){
   var url = P.cmdAiUrl();
   if (!url) return Promise.resolve(null);
   return cmdAiToken().then(function (tk) {
     var hd = { 'Content-Type': 'application/json' };
-    if (tk) hd.Authorization = 'Bearer ' + tk;
+    if (tk) (hd as any).Authorization = 'Bearer ' + tk;
     var lastA = P.CMDLAST ? { op: P.CMDLAST.op || '', kind: P.CMDLAST.kind || '', name: P.CMDLAST.name || '', k: P.CMDLAST.k || '', time: P.CMDLAST.time || null } : null;
     var dc = null;
     try { if (withIndex) dc = cmdDataCtx() } catch (e) { dc = null }

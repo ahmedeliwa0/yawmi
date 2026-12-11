@@ -38,11 +38,11 @@ export function calcFxm(D: CalcDeps, a,b){a=a-b*Math.floor(a/b); return a<0?a+b:
 var PT_C={};
 export function calcPtimes(D: CalcDeps, k){
   if(PT_C[k]) return PT_C[k];
-  var p=k.split('-'),Y=+p[0],M=+p[1],D=+p[2],la=28.4167,lo=30.7833,R=Math.PI/180;
-  var tz=-new Date(Y,M-1,D,12).getTimezoneOffset()/60, jd=Date.UTC(Y,M-1,D)/864e5+2440587.5-lo/360;
+  var p=k.split('-'),Y=+p[0],M=+p[1],DD=+p[2],la=28.4167,lo=30.7833,R=Math.PI/180;
+  var tz=-new Date(Y,M-1,DD,12).getTimezoneOffset()/60, jd=Date.UTC(Y,M-1,DD)/864e5+2440587.5-lo/360;
   function sp(t){var d=jd+t-2451545,g=calcFxm(D, 357.529+0.98560028*d,360),q=calcFxm(D, 280.459+0.98564736*d,360),L=calcFxm(D, q+1.915*Math.sin(g*R)+0.02*Math.sin(2*g*R),360),e=23.439-3.6e-7*d,ra=calcFxm(D, Math.atan2(Math.cos(e*R)*Math.sin(L*R),Math.cos(L*R))/R/15,24);return {dec:Math.asin(Math.sin(e*R)*Math.sin(L*R))/R,eq:q/15-ra}}
   function md(t){return calcFxm(D, 12-sp(t).eq,24)}
-  function sa(a,t,ccw){var dc=sp(t).dec,v=Math.acos((-Math.sin(a*R)-Math.sin(dc*R)*Math.sin(la*R))/(Math.cos(dc*R)*Math.cos(la*R)))/R/15;return md(t)+(ccw?-v:v)}
+  function sa(a,t,ccw?: any){var dc=sp(t).dec,v=Math.acos((-Math.sin(a*R)-Math.sin(dc*R)*Math.sin(la*R))/(Math.cos(dc*R)*Math.cos(la*R)))/R/15;return md(t)+(ccw?-v:v)}
   function as(t){var dc=sp(t).dec;return sa(-Math.atan(1/(1+Math.tan(Math.abs(la-dc)*R)))/R,t)}
   var o=tz-lo/15;
   return PT_C[k]={fajr:sa(19.5,5/24,true)+o,dhuhr:md(.5)+o,asr:as(13/24)+o,maghrib:sa(0.833,.75)+o,isha:sa(17.5,.75)+o};

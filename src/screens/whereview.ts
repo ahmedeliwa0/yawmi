@@ -9,7 +9,7 @@ export interface WhereDeps {
   campInfo(): any;
   goals: any;
   glowC(x: any): boolean;
-  parse(k: string): Date;
+  parse(k: string): any;
   elapsedN(keys: string[]): number;
   esc(s: any): string;
 }

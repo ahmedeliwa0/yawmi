@@ -3,7 +3,7 @@
 
 export interface StudyDeps {
   goals: any;
-  parse(k: string): Date;
+  parse(k: string): any;
   todayKey(): string;
 }
 

@@ -13,7 +13,7 @@ export const store: Store = {
 };
 
 /** Fills in every field a day should have. Anything the caller made up is dropped. */
-export function norm(d: any): Day {
+export function norm(d?: any): Day {
   try { d = JSON.parse(JSON.stringify(d || {})); } catch (e) { d = {}; }
   return {
     u: (typeof d.u === 'number') ? d.u : 0,

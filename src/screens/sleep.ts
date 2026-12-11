@@ -21,7 +21,7 @@ function sleepBox(){
   if(o) return '<div class="card slp"><div class="slr"><div><b>نهاية اليوم</b><small class="num">نايم · ضغطت '+P.clock(o.e.at)+' · الحساب من '+P.clock(o.e.at+36e5)+'</small></div><span class="num" id="slT">'+slTxt(o)+'</span></div><button class="btn sm primary" data-act="wakeup">صحيت</button></div>';
   return '<div class="card slp"><div class="slr"><div><b>نهاية اليوم</b></div></div><button class="btn sm primary" data-act="sleepgo">هنام</button></div>';
 }
-function sleepTot(keys){var tk=P.todayKey(), t=0, n=0; keys.forEach(function(k){if(k>tk) return; var d=P.days[k]; if(!d) return; (d.ev||[]).forEach(function(e){if(e.k==='wake'&&e.dur>0){t+=e.dur; n++}})}); return {t:t,n:n}}
+function sleepTot(keys): any {var tk=P.todayKey(), t=0, n=0; keys.forEach(function(k){if(k>tk) return; var d=P.days[k]; if(!d) return; (d.ev||[]).forEach(function(e){if(e.k==='wake'&&e.dur>0){t+=e.dur; n++}})}); return {t:t,n:n}}
 function sleepReview(keys,pkeys,mode){
   var S=sleepTot(keys), P=sleepTot(pkeys);
   if(!S.n) return '<div class="card"><h2>النوم</h2><div class="empty">مفيش نوم متسجل في الفترة دي.</div></div>';

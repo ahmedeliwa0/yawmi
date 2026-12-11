@@ -20,6 +20,7 @@ export interface CampActionDeps {
   ui: any;
   uid: any;
   val: any;
+  gs: any;
 }
 
 export function campActions(P: CampActionDeps): Record<string, (a?: any) => void> {
@@ -35,7 +36,7 @@ export function campActions(P: CampActionDeps): Record<string, (a?: any) => void
     var lv=null; if(f.lv){lv=(f.lvs||[]).filter(function(l){return String(l.n||'').trim()}).map(function(l){return {n:String(l.n).trim(),d:Math.max(1,Math.min(3650,+l.d||14))}}).slice(0,6); if(lv.length<2){P.toast('اكتب مستويين على الأقل'); return}}
         var n=Math.max(1,Math.min(3650,Math.round(+f.n)||30)); P.goals.habs=P.goals.habs||[];
     if(P.ui.hedit){P.goals.habs.forEach(function(x){if(x.id===P.ui.hedit){x.t=t; if(f.q) x.q=1; else delete x.q; x.perm=!!f.perm; if(f.r) x.r=f.r; else delete x.r; if(f.perm){delete x.n}else{x.n=n; x.s=x.s||P.todayKey()} if(lv) x.lv=lv; else delete x.lv}})}
-    else{var o={id:P.uid(),t:t,perm:!!f.perm,s:P.todayKey()}; if(f.q) o.q=1; if(f.r) o.r=f.r; if(!f.perm) o.n=n; if(lv) o.lv=lv; P.goals.habs.push(o)}
+    else{var o: any = {id:P.uid(),t:t,perm:!!f.perm,s:P.todayKey()}; if(f.q) o.q=1; if(f.r) o.r=f.r; if(!f.perm) o.n=n; if(lv) o.lv=lv; P.goals.habs.push(o)}
     P.ui.hedit=null; P.ui.hf=null; P.commit('goals'); P.toast('اتحفظت')
   },
   delhab:function(a){var sn=JSON.stringify(P.goals.habs||[]), sd={}; Object.keys(P.days).forEach(function(k){var d=P.days[k]; if(d&&d.hb&&d.hb[a]!==undefined){sd[k]=d.hb[a]; delete d.hb[a]; d.u=Date.now(); P.queue(k)}}); P.goals.habs=(P.goals.habs||[]).filter(function(x){return x.id!==a}); P.commit('goals'); P.toast('',function(){P.goals.habs=JSON.parse(sn); Object.keys(sd).forEach(function(k){if(P.days[k]){P.days[k].hb[a]=sd[k]; P.days[k].u=Date.now(); P.queue(k)}}); P.commit('goals')})},
