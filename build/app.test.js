@@ -1482,6 +1482,44 @@ function review(P) {
   return { heatReview, moodReview };
 }
 
+// src/screens/pray.ts
+var pray_exports = {};
+__export(pray_exports, {
+  pray: () => pray
+});
+function pray(P) {
+  function prayPage(k, d) {
+    return prayPage0(k, d) + (k === P.todayKey() ? P.sleepBox() : "");
+  }
+  function prayPage0(k, d) {
+    var n = P.prayN(d), PT = P.ptimes(k);
+    var h = '<div class="card"><h2>الصلوات <small class="num">' + n + " من 5</small></h2>" + P.nextP(k, PT) + '<div class="track" style="margin-bottom:4px"><span style="width:' + n / 5 * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + P.PR.map(function(p) {
+      var on = !!(d.pray && d.pray[p[0]]);
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglepray" data-arg="' + p[0] + '" aria-label="' + p[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + p[1] + '</span><span class="meta num">' + P.pf(PT[p[0]]) + (on ? " · تمت" : "") + "</span></li>";
+    }).join("") + "</ul></div>";
+    h += wirdCard(k, d);
+    var ws = P.weekStart(k), tot = 0, row = "", wk = [];
+    for (var i = 0; i < 7; i++) {
+      var dk = P.addDays(ws, i), c = P.prayN(P.getDay(dk));
+      tot += c;
+      wk.push(dk);
+      row += '<button class="dc' + (dk === P.todayKey() ? " today" : "") + '" data-act="openday" data-arg="' + dk + '" aria-pressed="' + (dk === k) + '" aria-label="' + P.longDate(dk) + '"><span class="w">' + P.WDS[i] + '</span><span class="d num">' + c + '</span><span class="bar"><i style="width:' + c / 5 * 100 + '%;background:var(--pc)"></i></span></button>';
+    }
+    h += '<div class="card"><h2>الأسبوع <small class="num">' + tot + " من " + (P.elapsedN(wk) || 7) * 5 + ' صلاة</small></h2><div class="daysrow">' + row + "</div></div>";
+    return h;
+  }
+  function wirdCard(k, d) {
+    var n = P.wdN(d), WRv = P.goals.wr && typeof P.goals.wr === "object" ? P.goals.wr : {}, anyT = false;
+    var rows = P.WRD.map(function(w) {
+      var on = !!(d.wd && d.wd[w[0]]), tv = WRv[w[0]] || "";
+      if (tv) anyT = true;
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglewd" data-arg="' + w[0] + '" aria-label="' + w[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + w[1] + '</span><input type="time" class="wrt' + (tv ? " has" : "") + '" id="wrt-' + w[0] + '" data-wr="' + w[0] + '" value="' + P.esc(tv) + '" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير ' + w[1] + '"><span class="meta">' + (on ? "تم" : "") + "</span></li>";
+    }).join("");
+    return '<div class="card"><h2>الورد والأذكار <small class="num">' + n + " من " + P.WRD.length + '</small></h2><div class="track" style="margin-bottom:4px"><span style="width:' + n / P.WRD.length * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
+  }
+  return { prayPage, prayPage0, wirdCard };
+}
+
 // src/data/calc.ts
 var calc_exports = {};
 __export(calc_exports, {
@@ -2483,7 +2521,7 @@ function calendarPage(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.66" };
+  var APP_VER = { name: "0.1.67" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -2877,5 +2915,5 @@ function calendarPage(P) {
   function cmdMultiAsk(...a) {
     return PLANW.cmdMultiAsk(...a);
   }
-  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, CHART: chart_exports, REVIEWX: review_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, CHART: chart_exports, REVIEWX: review_exports, PRAYX: pray_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();
