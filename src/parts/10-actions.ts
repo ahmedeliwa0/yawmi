@@ -10,167 +10,6 @@ var CAL_ACTIONS = CALACT.calActions({
 /* ---------- actions ---------- */
 function val(id){var el=gid(id) as HTMLInputElement; return el?el.value:''}
 var A_={
-  retrynow:function(){flushAll(); setStatus('wait','جاري المزامنة')},
-  alarmtest:function(){ if(!window.yawmiAlarmTest){ toast('التجربة في تطبيق الأندرويد بس'); return }
-    window.yawmiAlarmTest().then(function(st){ toast(st&&st.testAt? 'التنبيه جاي بعد ١٠ ثواني' : 'مش قادر أسلّح التجربة'); setTimeout(alarmPaint,500); }).catch(function(){ toast('مش قادر أسلّح التجربة') }) },
-  alarmset:function(){ if(window.yawmiAlarmSettings) window.yawmiAlarmSettings().then(function(){ setTimeout(alarmPaint,800) }); else toast('ده في تطبيق الأندرويد بس') },
-  addglow:function(){
-    var t=val('glTx').trim(); if(!t){var e0=gid('glTx'); if(e0) e0.focus(); return}
-    goals.g=goals.g||[]; goals.g.push({id:uid(),t:t,s:todayKey(),c:null,r:val('glRm')||null});
-    gid('glTx').value=''; var gre=gid('glRm'); if(gre) gre.value=''; commit('goals');  var el=gid('glTx'); if(el) el.focus();
-  },
-  logout:function(){
-    var n=pending();
-    var msg='تسجيل الخروج والرجوع لشاشة الدخول؟\n\n';
-    msg+=n?('فيه '+n+' تعديل لسه مترفعوش للسيرفر. هيفضلوا محفوظين على الجهاز، ومش هيوصلوا لحسابك غير لما تدخل تاني من نفس الجهاز.\n\n'):'كل حاجة متزامنة مع حسابك.\n\n';
-    msg+='بياناتك على الجهاز مش هتتمسح.';
-    if(!confirm(msg)) return;
-    var done=function(){ location.reload() };
-    try{ firebase.auth().signOut().then(done,done) }catch(e){ done() }
-  },
-  wipelocal:function(){
-    var n=pending();
-    if(n){ alert('فيه '+n+' تعديل لسه مترفعوش. استنى لحد ما المزامنة تخلص قبل ما تمسح بيانات الجهاز.'); return }
-    if(!confirm('مسح بيانات يومي من الجهاز؟\n\nهيتشال كل حاجة محفوظة على الموبايل: الأيام والأهداف والمصروفات والصور. اللي متزامن مع حسابك هيرجع لما تدخل تاني.')) return;
-    if(!confirm('متأكد؟ الحذف من الجهاز مش بيترجع.')) return;
-    try{ Object.keys(localStorage).forEach(function(k){ if(k===LS||k.indexOf(LS+'.')===0) localStorage.removeItem(k) }) }catch(e){}
-    location.reload();
-  },
-  notif:function(){ if(typeof window.yawmiPush==='function') window.yawmiPush(); else toast('الإشعارات بتتفعّل في تطبيق الأندرويد بس'); },
-  notifstatus:function(){
-    if(!(window.YawmiNative&&window.YawmiNative.status)){ toast('الإشعارات بتتفعّل في تطبيق الأندرويد بس'); return }
-    window.YawmiNative.status().then(function(s){ alert(s) }).catch(function(){ toast('مقدرتش أقرا حالة الإشعارات') });
-  },
-  exportdata:function(){
-    var c=window.claude; if(!c||!c.use){toast('\u0627\u0644\u062a\u0635\u062f\u064a\u0631 \u0645\u0634 \u0645\u062a\u0627\u062d \u0647\u0646\u0627'); return}
-    c.use('downloads').then(function(dl){
-      if(!dl){toast('\u0627\u0644\u062a\u0635\u062f\u064a\u0631 \u0645\u0634 \u0645\u062a\u0627\u062d \u0647\u0646\u0627'); return}
-      var bk: any = {app:'yawmi',exported:new Date().toISOString(),days:days,goals:goals,state:st,moments:moms}, bkBad=0; toast('جاري تجهيز النسخة مع الصور…');
-      return collectPhotos().then(function(r){bk.photos=(r as any).p; bkBad=(r as any).bad; return dl.save({filename:'yawmi-backup-'+todayKey()+'.json',data:JSON.stringify(bk)})}).then(function(){toast(bkBad?('اتحفظت النسخة، '+bkBad+' صورة مقدرتش أجيبها كاملة'):'اتحفظت النسخة مع الصور')});
-    }).catch(function(e){if(e&&e.code==='declined') return; toast('\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u062a\u0635\u062f\u064a\u0631')});
-  },
-  importdata:function(){var f=gid('impF'); if(f) f.click()},
-  editmom:function(a){var m=moms[a]; if(!m) return; ui.momEdit=a; ui.momForm=false; ui.momImg=m.img||null; var el=gid('momTx'); if(el) el.value=m.t; render(); window.scrollTo(0,0); el=gid('momTx'); if(el) el.focus()},
-  momnew:function(){ui.momEdit=null; ui.momImg=null; var el0=gid('momTx'); if(el0) el0.value=''; ui.momForm=true; render(); var el=gid('momTx'); if(el) el.focus()},
-  momcancel:function(){ui.momForm=false; ui.momEdit=null; ui.momImg=null; render()},
-  momrmimg:function(){ui.momImg=null; render()},
-  momsave:function(){
-    var t=val('momTx').trim();
-    if(!t&&!ui.momImg){toast('اكتب اللحظة أو أضف صورة'); var el=gid('momTx'); if(el) el.focus(); return}
-    if(ui.momEdit&&moms[ui.momEdit]){
-      var em=moms[ui.momEdit]; em.t=t; em.img=ui.momImg||null; em.u=Date.now();
-      var fl=(ui.momFull&&ui.momFullOf===ui.momImg)?ui.momFull:null, oa=em.aid;
-      if(fl){imgPut(ui.momEdit,fl); em.aid=null; if(oa) delAsset(oa); upQ.push(ui.momEdit); pumpUp()}
-      else if(!ui.momImg){imgDel(ui.momEdit); em.aid=null; if(oa) delAsset(oa)}
-      var eid=ui.momEdit; ui.momEdit=null; ui.momForm=false; ui.momImg=null; commitMom(eid);  return;
-    }
-    var n=new Date(), id=uid();
-    var fl=(ui.momFull&&ui.momFullOf===ui.momImg)?ui.momFull:null; if(fl){imgPut(id,fl); upQ.push(id); pumpUp()}
-    moms[id]={id:id,k:ui.dayKey,t:t,at:p2(n.getHours())+':'+p2(n.getMinutes()),img:ui.momImg||null,u:Date.now()};
-    ui.momForm=false; ui.momImg=null; commitMom(id); 
-  },
-  delmom:function(a){var m=moms[a]; if(!m) return; gone[a]=true; delete moms[a]; if(ui.momBig===a) ui.momBig=null; commitMom(a);
-    var dt=setTimeout(function(){if(m.aid) delAsset(m.aid); imgDel(a)},3000);
-    toast('اتحذفت اللحظة',function(){clearTimeout(dt); delete gone[a]; m.u=Date.now(); moms[a]=m; commitMom(a)})},
-  mombig:function(a){ui.momBig=a; ui.lbSeen=false; ui.momBigSrc=null; render(); imgGet(a).then(function(u){ var m=moms[a]; if(!u&&m&&m.aid) u='/_blob/'+m.aid; if(u&&ui.momBig===a){ui.momBigSrc=u; ui.momBigFor=a; render()} })},
-  momclose:function(){ui.momBig=null; ui.lbSeen=false; render()},
-  emoms:function(){ui.eMom=true; render(); window.scrollTo(0,0); swap()},
-  edit:function(a){var i=String(a).indexOf(':'); if(i>0) edOpen(a.slice(0,i),a.slice(i+1))},
-  eddel:function(){
-    if(!edUI||edUI.kind!=='task') return;
-    var dk=edUI.day, d=editDay(dk); if(!d) return;
-    if(!confirm('تحذف المهمة دي؟')) return;
-    var sn=JSON.stringify(d);
-    d.tasks=(d.tasks||[]).filter(function(x){return x.id!==edUI.id});
-    edClose(); commit(dk); undoDay(dk,sn);
-  },
-  sjump:function(a){ if(!a) return; ui.dayKey=a; setTab('day') },
-  sgstudy:function(){ setTab('study') },
-  sggoals:function(){ setTab('goals') },
-  edstop:function(){},
-  edcancel:function(){edClose()},
-  edsave:function(){
-    if(!edUI) return;
-    var dk=edUI.day, d=editDay(dk), k=edUI.kind, id=edUI.id;
-    function f(a){return (a||[]).filter(function(x){return x.id===id})[0]}
-    if(k==='task'||k==='note'||k==='glow'){
-      var it=f(k==='task'?d.tasks:k==='glow'?(goals.g||[]):d.notes), t=val('edTx').trim(); if(!t){toast('اكتب النص'); return}
-      if(it){it.t=t; if(k==='task'||k==='glow') it.r=val('edRm')||null; if(k==='glow'){var ls=val('edLs').trim(); if(ls!==(it.ls||'')) it.lt=todayKey(); it.ls=ls; it.nx=val('edNx').trim(); it.hz=val('edHz')||''; it.dl=val('edDl')||null; var old=it.st||[], ln=val('edSt').split('\n').map(function(z){return z.trim().slice(0,80)}).filter(Boolean).slice(0,12); it.st=ln.map(function(z){var o=old.filter(function(y){return y.t===z})[0]; return o?o:{id:uid(),t:z,d:false}})}}
-    }else if(k==='spend'){
-      var sp=f(d.expenses), v=numval('edAmt');
-      if(v>100000){toast('المبلغ كبير أوي، الحد الأقصى 100000 جنيه'); return}
-      if(!(v>0)){toast('اكتب المبلغ'); return}
-      if(sp){sp.c=val('edCat')||sp.c; sp.a=r2(v); sp.n=(sp.c==='other')?val('edNote').trim():''}
-    }else if(k==='bike'){
-      var b=f(d.bike), km=numval('edKm'), hh=numval('edH')||0, mn=numval('edM')||0, tot=Math.round(hh*60+mn);
-      var bad=rideCheck(km,tot); if(bad){toast(bad); return}
-      if(!(km>0)){toast('اكتب المسافة بالكيلو'); return}
-      if(b){b.km=r2(Math.min(km,1000)); if(tot!==(b.m||0)){b.s=null; b.e=null} b.m=Math.max(0,Math.min(tot,1440))}
-    }
-    edClose(); commit(k==='glow'?'goals':dk); 
-  },
-  emback:function(){ui.eMom=false; ui.momBig=null; render(); window.scrollTo(0,0); swap()},
-  openpage:function(a){ui.page=a; render(); window.scrollTo(0,0); swap()},
-  feedopen:function(){ui.page='feeds'; render(); window.scrollTo(0,0); swap()},
-  cmdopen:function(){cmdOpen()},
-  cmdclose:function(){cmdClose()},
-  cmdclear:function(){cmdClear()},
-  cmdstop:function(){},
-  cmdsend:function(){cmdSend()},
-  cmdchip:function(a){ if(typeof CMDHITS!=='undefined'&&CMDHITS[a]){var _cp=CMDHITS[a];delete CMDHITS[a];cmdRunPlan(_cp)}else cmdSend(a) },
-  cmdvoice:function(){cmdVoice()},
-  cmdgear:function(){cmdGearToggle()},
-  cmdhourdel:function(a){cmdHourDel(a);cmdDrawLearn();toast('مسحت الساعة دي')},
-  cmdhourclear:function(){cmdHourClear();cmdDrawLearn();toast('مسحت الساعات المحفوظة')},
-  cmdforget:function(a){cmdLearnDel(a);cmdDrawLearn();toast('مسحت الجملة دي')},
-  cmdforgetall:function(){CMDLEARN={};cmdLearnSave();cmdDrawLearn();toast('مسحت الجمل المتعلّمة')},
-  cmdundo:function(a){
-    var fn=CMDUNDO[a]; if(!fn) return;
-    delete CMDUNDO[a];
-    var say='تراجعت.';
-    try{fn()}catch(e){}
-    if(fn.say) say=fn.say;
-    cmdLogAdd({w:'a',t:say,sys:1}); cmdDrawLog();
-  },
-  cmdnoteonce:function(a){
-    var q=String(a||'').split('|');
-    cmdLogAdd({w:'a',t:cmdNoteOnce({kind:'once',h:q[0],prev:q[1]}),sys:1});
-    cmdDrawLog();
-  },
-  feedadd:function(){feedAddFromUrl(val('fUrl'))},
-  feedpaste:function(){feedAddFromText(val('fTxt'),'ملف مستورد')},
-  feedrefresh:function(a){feedRefresh(a,true)},
-  feeddel:function(a){
-    var f=feedById(a); if(!f) return;
-    if(!confirm('تحذف «'+(f.name||'التقويم')+'» وكل مواعيده؟')) return;
-    feedDrop(a); render(); toast('اتحذف التقويم ومواعيده');
-  },
-  pageback:function(){ui.page=null; render(); window.scrollTo(0,0); swap()},
-  togglestep:function(a){var p=a.split('|'), all=false; (goals.g||[]).forEach(function(x){if(x.id!==p[0]) return; (x.st||[]).forEach(function(y){if(y.id===p[1]) y.d=!y.d}); all=(x.st||[]).length>0&&x.st.every(function(y){return y.d})}); commit('goals'); if(all) toast('خلصت كل الخطوات. علّم الهدف إنه اتحقق.')},
-  wropen:function(){ui.wrOpen=true; ui.wrW=undefined; ui.wrN=undefined; render()},
-  wrcancel:function(){ui.wrOpen=false; ui.wrW=ui.wrN=undefined; render()},
-  wrsave:function(){var w=val('wrW').trim().slice(0,400), n=val('wrN').trim().slice(0,400); if(!w&&!n){toast('اكتب أي حاجة الأول'); return} goals.wr=goals.wr||{}; var ws=weekStart(todayKey()); goals.wr[ws]={w:w,n:n,t:Date.now()}; var ks=Object.keys(goals.wr).sort(); while(ks.length>60) delete goals.wr[ks.shift()]; ui.wrOpen=false; ui.wrW=ui.wrN=undefined; commit('goals'); toast('اتحفظت مراجعة الأسبوع')},
-  carrytog:function(){ui.carryOpen=!ui.carryOpen; render()},
-  mstats:function(){ui.eMode='month'; ui.eAnchor=ui.mY+'-'+p2(ui.mM+1)+'-01'; ui.cs={}; ui.eMom=false; setTab('review')},
-  dsub:function(a){ui.dsub=a; ui.page=null; render(); swapLite()},
-  mprev:function(){ui.mM--; if(ui.mM<0){ui.mM=11; ui.mY--} render()},
-  mnext:function(){ui.mM++; if(ui.mM>11){ui.mM=0; ui.mY++} render()},
-  mtoday:function(){var n=new Date(); ui.mY=n.getFullYear(); ui.mM=n.getMonth(); render()},
-  selday:function(a,el){ui.sel[el.getAttribute('data-wk')]=a; render()},
-  openday:function(a){
-    if(ui.tab==='day'||ui.tab==='spend'||ui.tab==='moments'||ui.tab==='fun'){
-      /* already in the day tab: just switch the day in place, keep page, sub-tab and scroll position */
-      ui.dayKey=a; render(); soft();
-    } else {ui.dayKey=a; setTab('day')}
-  },
-  emode:function(a){ui.eMode=a; ui.cs={}; render(); swapLite()},
-  eprev:function(){ui.eAnchor=shiftAnchor(ui.eAnchor,ui.eMode,-1); ui.cs={}; render()},
-  enext:function(){ui.eAnchor=shiftAnchor(ui.eAnchor,ui.eMode,1); ui.cs={}; render()},
-  enow:function(){ui.eAnchor=todayKey(); ui.cs={}; render()},
-  gmode:function(a){ui.gMode=a; render(); swapLite()},
-  gprev:function(){ui.gAnchor=gShift(ui.gAnchor,ui.gMode,-1); render()},
-  gnext:function(){ui.gAnchor=gShift(ui.gAnchor,ui.gMode,1); render()},
-  gnow:function(){ui.gAnchor=todayKey(); render()}
 };
 Object.assign(A_, CAL_ACTIONS);
 var RIDE_ACTIONS = RIDEACT.rideActions({
@@ -284,6 +123,117 @@ var CALEV_ACTIONS = CALEVACT.calEvActions({
   val:val
 });
 Object.assign(A_, CALEV_ACTIONS);
+var MOMENTS_ACTIONS = MOMACT.momentsActions({
+  commitMom:commitMom,
+  delAsset:delAsset,
+  gid:gid,
+  imgDel:imgDel,
+  imgGet:imgGet,
+  imgPut:imgPut,
+  p2:p2,
+  pumpUp:pumpUp,
+  render:render,
+  swap:swap,
+  toast:toast,
+  get ui(){ return ui },
+  uid:uid,
+  get upQ(){ return upQ },
+  val:val,
+  get moms(){ return moms },
+  get gone(){ return gone }
+});
+Object.assign(A_, MOMENTS_ACTIONS);
+var SETTINGS_ACTIONS = SETACT.settingsActions({
+  collectPhotos:collectPhotos,
+  commit:commit,
+  firebase:firebase,
+  flushAll:flushAll,
+  gid:gid,
+  get goals(){ return goals },
+  location:location,
+  pending:pending,
+  setStatus:setStatus,
+  get st(){ return st },
+  toast:toast,
+  todayKey:todayKey,
+  uid:uid,
+  val:val,
+  get moms(){ return moms },
+  get days(){ return days }
+});
+Object.assign(A_, SETTINGS_ACTIONS);
+var FEEDS_ACTIONS = FEEDACT.feedsActions({
+  feedById:feedById,
+  feedDrop:feedDrop,
+  feedRefresh:feedRefresh,
+  render:render,
+  toast:toast,
+  val:val
+});
+Object.assign(A_, FEEDS_ACTIONS);
+var WIRD_ACTIONS = WIRDACT.wirdActions({
+  commit:commit,
+  get goals(){ return goals },
+  render:render,
+  toast:toast,
+  todayKey:todayKey,
+  get ui(){ return ui },
+  val:val,
+  weekStart:weekStart
+});
+Object.assign(A_, WIRD_ACTIONS);
+var PERIOD_ACTIONS = PERACT.periodActions({
+  commit:commit,
+  get goals(){ return goals },
+  p2:p2,
+  render:render,
+  setTab:setTab,
+  swap:swap,
+  toast:toast,
+  todayKey:todayKey,
+  get ui(){ return ui }
+});
+Object.assign(A_, PERIOD_ACTIONS);
+var SHEET_ACTIONS = SHEETACT.sheetActions({
+  commit:commit,
+  edClose:edClose,
+  edOpen:edOpen,
+  edState:function(){ return edState() },
+  editDay:editDay,
+  get goals(){ return goals },
+  num:num,
+  numval:numval,
+  r2:r2,
+  render:render,
+  setTab:setTab,
+  swap:swap,
+  toast:toast,
+  todayKey:todayKey,
+  get ui(){ return ui },
+  uid:uid,
+  undoDay:undoDay,
+  val:val
+});
+Object.assign(A_, SHEET_ACTIONS);
+var CMD_ACTIONS = CMDACT.cmdActions({
+  cmdClear:cmdClear,
+  cmdClose:cmdClose,
+  cmdDrawLearn:cmdDrawLearn,
+  cmdGearToggle:cmdGearToggle,
+  cmdHourClear:cmdHourClear,
+  cmdHourDel:cmdHourDel,
+  cmdLearnDel:cmdLearnDel,
+  cmdLearnSave:cmdLearnSave,
+  cmdOpen:cmdOpen,
+  cmdRunPlan:cmdRunPlan,
+  cmdSend:cmdSend,
+  cmdVoice:cmdVoice,
+  render:render,
+  swap:swap,
+  toast:toast,
+  get ui(){ return ui }
+});
+Object.assign(A_, CMD_ACTIONS);
 
 
 Object.keys(DAY_ACTIONS).forEach(function(k){ A_[k]=DAY_ACTIONS[k] });
@@ -450,7 +400,7 @@ document.addEventListener('pointerdown',function(e){var b=tgt(e).closest&&tgt(e)
   },{passive:true});
   document.addEventListener('touchend',function(){
     if(y0==null) return; y0=null; var l=lbEls();
-    if(Math.abs(dy)>100){A_.momclose()}
+    if(Math.abs(dy)>100){(A_ as any).momclose()}
     else if(l){if(l[1]) l[1].style.transform=''; l[0].style.background=''}
     dy=0;
   });

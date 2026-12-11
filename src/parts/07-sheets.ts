@@ -5,3 +5,4 @@ var SHEET_DEPS:any = {
 };
 function edClose(){ return SH.edClose(SHEET_DEPS) }
 function edOpen(kind, id){ return SH.edOpen(SHEET_DEPS, kind, id) }
+function edState(){ return SH.edState() }

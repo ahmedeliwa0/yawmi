@@ -1,0 +1,50 @@
+/* The bar's buttons: opening and closing it, sending, the quick chips, voice, the gear panel, and forgetting a learned hour or sentence. Also the feeds page opener. */
+export interface CmdActionDeps {
+  cmdClear: any;
+  cmdClose: any;
+  cmdDrawLearn: any;
+  cmdGearToggle: any;
+  cmdHourClear: any;
+  cmdHourDel: any;
+  cmdLearnDel: any;
+  cmdLearnSave: any;
+  cmdOpen: any;
+  cmdRunPlan: any;
+  cmdSend: any;
+  cmdVoice: any;
+  render: any;
+  swap: any;
+  toast: any;
+  ui: any;
+}
+
+export function cmdActions(D: CmdActionDeps) {
+  return {
+  feedopen:function(){D.ui.page='feeds'; D.render(); window.scrollTo(0,0); D.swap()},
+  cmdopen:function(){D.cmdOpen()},
+  cmdclose:function(){D.cmdClose()},
+  cmdclear:function(){D.cmdClear()},
+  cmdstop:function(){},
+  cmdsend:function(){D.cmdSend()},
+  cmdchip:function(a){ if(typeof CMDHITS!=='undefined'&&CMDHITS[a]){var _cp=CMDHITS[a];delete CMDHITS[a];D.cmdRunPlan(_cp)}else D.cmdSend(a) },
+  cmdvoice:function(){D.cmdVoice()},
+  cmdgear:function(){D.cmdGearToggle()},
+  cmdhourdel:function(a){D.cmdHourDel(a);D.cmdDrawLearn();D.toast('مسحت الساعة دي')},
+  cmdhourclear:function(){D.cmdHourClear();D.cmdDrawLearn();D.toast('مسحت الساعات المحفوظة')},
+  cmdforget:function(a){D.cmdLearnDel(a);D.cmdDrawLearn();D.toast('مسحت الجملة دي')},
+  cmdforgetall:function(){CMDLEARN={};D.cmdLearnSave();D.cmdDrawLearn();D.toast('مسحت الجمل المتعلّمة')},
+  cmdundo:function(a){
+    var fn=CMDUNDO[a]; if(!fn) return;
+    delete CMDUNDO[a];
+    var say='تراجعت.';
+    try{fn()}catch(e){}
+    if(fn.say) say=fn.say;
+    cmdLogAdd({w:'a',t:say,sys:1}); cmdDrawLog();
+  },
+  cmdnoteonce:function(a){
+    var q=String(a||'').split('|');
+    cmdLogAdd({w:'a',t:cmdNoteOnce({kind:'once',h:q[0],prev:q[1]}),sys:1});
+    cmdDrawLog();
+  },
+  };
+}

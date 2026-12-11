@@ -48,6 +48,13 @@ declare var NAVACT: any;
 declare var STUDYACT: any;
 declare var SLEEPACT: any;
 declare var CALEVACT: any;
+declare var MOMACT: any;
+declare var SETACT: any;
+declare var FEEDACT: any;
+declare var WIRDACT: any;
+declare var PERACT: any;
+declare var SHEETACT: any;
+declare var CMDACT: any;
 declare var TRIPX: any;
 /* platform bridges the parts reach for */
 declare var YawmiNative: any;

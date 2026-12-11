@@ -1,5 +1,5 @@
 // src/data/store.ts
-var LS = "yawmi.v1";
+var LS2 = "yawmi.v1";
 var store = {
   days: {},
   goals: { pray: 5, taskRate: 80 },
@@ -39,26 +39,26 @@ function editDay(k) {
 }
 function saveLocal(onFull) {
   try {
-    localStorage.setItem(LS, JSON.stringify({ days: store.days, goals: store.goals, state: store.st }));
+    localStorage.setItem(LS2, JSON.stringify({ days: store.days, goals: store.goals, state: store.st }));
   } catch (e) {
     onFull();
   }
   try {
-    localStorage.setItem(LS + ".m", JSON.stringify(store.moms));
+    localStorage.setItem(LS2 + ".m", JSON.stringify(store.moms));
   } catch (e) {
     onFull();
   }
 }
 function loadLocal(normMom2) {
   try {
-    const mm = JSON.parse(localStorage.getItem(LS + ".m") || "{}");
+    const mm = JSON.parse(localStorage.getItem(LS2 + ".m") || "{}");
     Object.keys(mm).forEach((i) => {
       store.moms[i] = normMom2(mm[i], i);
     });
   } catch (e) {
   }
   try {
-    const raw = localStorage.getItem(LS);
+    const raw = localStorage.getItem(LS2);
     if (!raw) return;
     const o = JSON.parse(raw);
     if (o.days) Object.keys(o.days).forEach((k) => {
@@ -423,7 +423,7 @@ function hours(P) {
     if (!best) return { tm: { h: a, mi }, k };
     return { tm: { h: best.h, mi }, k: best.k };
   }
-  function cmdNoteOnce(act) {
+  function cmdNoteOnce2(act) {
     if (act && act.kind === "once") {
       var h = String(act.h), i;
       if (act.prev === "am" || act.prev === "pm") CMDHOUR[h] = act.prev;
@@ -436,7 +436,7 @@ function hours(P) {
     }
     return "تمام، مش هحفظها — الجملة دي بس كانت كده.";
   }
-  return { cmdHourSave, cmdHourList, cmdHourDel, cmdHourClear, cmdHourName, cmdPerWord, cmdHourLearn, cmdHourFix, cmdNoteOnce };
+  return { cmdHourSave, cmdHourList, cmdHourDel, cmdHourClear, cmdHourName, cmdPerWord, cmdHourLearn, cmdHourFix, cmdNoteOnce: cmdNoteOnce2 };
 }
 
 // src/bar/find.ts
@@ -1064,7 +1064,7 @@ function cmdSaveLog(D) {
   } catch (e) {
   }
 }
-function cmdLogAdd(D, m) {
+function cmdLogAdd2(D, m) {
   if (!m.id) {
     D.seq = D.seq + 1;
     m.id = "m" + D.seq + Date.now().toString(36);
@@ -1077,7 +1077,7 @@ function cmdLogAdd(D, m) {
 function cmdLogLast(D) {
   return D.log.length ? D.log[D.log.length - 1] : null;
 }
-function cmdDrawLog(D) {
+function cmdDrawLog2(D) {
   const t = D.gid("cmdThread");
   if (!t) return;
   let html = "";
@@ -1713,11 +1713,14 @@ function plans(P) {
 }
 
 // src/screens/sheet.ts
-var edUI2 = null;
+var edUI = null;
+function edState() {
+  return edUI;
+}
 function edClose(D) {
   const b = D.gid("edBox");
   if (b && b.parentNode) b.parentNode.removeChild(b);
-  edUI2 = null;
+  edUI = null;
 }
 function edOpen(D, kind, id) {
   const dayKey = D.dayKey();
@@ -1731,7 +1734,7 @@ function edOpen(D, kind, id) {
   else if (kind === "glow") it = (D.goals().g || []).filter((x) => x.id === id)[0];
   if (!it) return;
   edClose(D);
-  edUI2 = { kind, id, day: dayKey };
+  edUI = { kind, id, day: dayKey };
   if (kind === "task" || kind === "note" || kind === "glow") {
     ttl = kind === "task" ? "تعديل المهمة" : kind === "glow" ? "تعديل الهدف" : "تعديل الملاحظة";
     h = '<textarea id="edTx" rows="3">' + D.esc(it.t || "") + "</textarea>" + (kind === "task" || kind === "glow" ? '<label class="field-label" for="edRm" style="margin-top:10px">وقت التنبيه (اختياري)</label><input type="time" id="edRm" value="' + D.esc(it.r || "") + '">' : "") + (kind === "glow" ? '<label class="field-label" for="edLs" style="margin-top:10px">آخر خطوة وصلتلها</label><input type="text" id="edLs" value="' + D.esc(it.ls || "") + '"><label class="field-label" for="edNx" style="margin-top:10px">الخطوة الجاية</label><input type="text" id="edNx" value="' + D.esc(it.nx || "") + '"><label class="field-label" for="edHz" style="margin-top:10px">نوع الهدف</label><select id="edHz"><option value="">عادي</option><option value="m"' + (it.hz === "m" ? " selected" : "") + '>هدف الشهر</option><option value="y"' + (it.hz === "y" ? " selected" : "") + '>هدف السنة</option></select><label class="field-label" for="edDl" style="margin-top:10px">آخر ميعاد (اختياري)</label><input type="date" id="edDl" value="' + D.esc(it.dl || "") + '"><label class="field-label" for="edSt" style="margin-top:10px">الخطوات (سطر لكل خطوة)</label><textarea id="edSt" rows="4" placeholder="خطوة 1&#10;خطوة 2">' + D.esc((it.st || []).map((y) => y.t).join("\n")) + "</textarea>" : "");
@@ -2210,7 +2213,7 @@ function monthView(P) {
     }
     return out;
   }
-  function shiftAnchor(anchor, mode, dir) {
+  function shiftAnchor2(anchor, mode, dir) {
     if (mode === "day") return P.addDays(anchor, dir);
     if (mode === "week") return P.addDays(anchor, 7 * dir);
     if (mode === "year") return +anchor.slice(0, 4) + dir + "-01-01";
@@ -2219,7 +2222,7 @@ function monthView(P) {
     d.setMonth(d.getMonth() + dir);
     return P.key(d);
   }
-  return { monthView: monthView2, evalKeys, shiftAnchor };
+  return { monthView: monthView2, evalKeys, shiftAnchor: shiftAnchor2 };
 }
 
 // src/screens/carry.ts
@@ -3393,7 +3396,7 @@ function feedStore(P) {
       }
     });
   }
-  function feedAddFromUrl(url) {
+  function feedAddFromUrl2(url) {
     url = String(url || "").trim();
     if (!/^https?:\/\//i.test(url)) {
       P.toast("الصق رابط بيبدأ بـ http");
@@ -3403,7 +3406,7 @@ function feedStore(P) {
     P.render();
     feedRefresh(fid, false);
   }
-  function feedAddFromText(txt, name) {
+  function feedAddFromText2(txt, name) {
     var list = P.icsParse(txt);
     if (!list.length) {
       P.toast("مفيش مواعيد في المحتوى ده");
@@ -3422,7 +3425,7 @@ function feedStore(P) {
       feedRefresh(f.id, false);
     });
   }
-  return { feedApply, feedDrop, feedNew, feedRefresh, feedAddFromUrl, feedAddFromText, feedAuto };
+  return { feedApply, feedDrop, feedNew, feedRefresh, feedAddFromUrl: feedAddFromUrl2, feedAddFromText: feedAddFromText2, feedAuto };
 }
 
 // src/data/calgrid.ts
@@ -5190,6 +5193,629 @@ function calEvActions(D) {
   };
 }
 
+// src/screens/actions-moments.ts
+function momentsActions(D) {
+  return {
+    editmom: function(a) {
+      var m = D.moms[a];
+      if (!m) return;
+      D.ui.momEdit = a;
+      D.ui.momForm = false;
+      D.ui.momImg = m.img || null;
+      var el = D.gid("momTx");
+      if (el) el.value = m.t;
+      D.render();
+      window.scrollTo(0, 0);
+      el = D.gid("momTx");
+      if (el) el.focus();
+    },
+    momnew: function() {
+      D.ui.momEdit = null;
+      D.ui.momImg = null;
+      var el0 = D.gid("momTx");
+      if (el0) el0.value = "";
+      D.ui.momForm = true;
+      D.render();
+      var el = D.gid("momTx");
+      if (el) el.focus();
+    },
+    momcancel: function() {
+      D.ui.momForm = false;
+      D.ui.momEdit = null;
+      D.ui.momImg = null;
+      D.render();
+    },
+    momrmimg: function() {
+      D.ui.momImg = null;
+      D.render();
+    },
+    momsave: function() {
+      var t = D.val("momTx").trim();
+      if (!t && !D.ui.momImg) {
+        D.toast("اكتب اللحظة أو أضف صورة");
+        var el = D.gid("momTx");
+        if (el) el.focus();
+        return;
+      }
+      if (D.ui.momEdit && D.moms[D.ui.momEdit]) {
+        var em = D.moms[D.ui.momEdit];
+        em.t = t;
+        em.img = D.ui.momImg || null;
+        em.u = Date.now();
+        var fl = D.ui.momFull && D.ui.momFullOf === D.ui.momImg ? D.ui.momFull : null, oa = em.aid;
+        if (fl) {
+          D.imgPut(D.ui.momEdit, fl);
+          em.aid = null;
+          if (oa) D.delAsset(oa);
+          D.upQ.push(D.ui.momEdit);
+          D.pumpUp();
+        } else if (!D.ui.momImg) {
+          D.imgDel(D.ui.momEdit);
+          em.aid = null;
+          if (oa) D.delAsset(oa);
+        }
+        var eid = D.ui.momEdit;
+        D.ui.momEdit = null;
+        D.ui.momForm = false;
+        D.ui.momImg = null;
+        D.commitMom(eid);
+        return;
+      }
+      var n = /* @__PURE__ */ new Date(), id = D.uid();
+      var fl = D.ui.momFull && D.ui.momFullOf === D.ui.momImg ? D.ui.momFull : null;
+      if (fl) {
+        D.imgPut(id, fl);
+        D.upQ.push(id);
+        D.pumpUp();
+      }
+      D.moms[id] = { id, k: D.ui.dayKey, t, at: D.p2(n.getHours()) + ":" + D.p2(n.getMinutes()), img: D.ui.momImg || null, u: Date.now() };
+      D.ui.momForm = false;
+      D.ui.momImg = null;
+      D.commitMom(id);
+    },
+    delmom: function(a) {
+      var m = D.moms[a];
+      if (!m) return;
+      D.gone[a] = true;
+      delete D.moms[a];
+      if (D.ui.momBig === a) D.ui.momBig = null;
+      D.commitMom(a);
+      var dt = setTimeout(function() {
+        if (m.aid) D.delAsset(m.aid);
+        D.imgDel(a);
+      }, 3e3);
+      D.toast("اتحذفت اللحظة", function() {
+        clearTimeout(dt);
+        delete D.gone[a];
+        m.u = Date.now();
+        D.moms[a] = m;
+        D.commitMom(a);
+      });
+    },
+    mombig: function(a) {
+      D.ui.momBig = a;
+      D.ui.lbSeen = false;
+      D.ui.momBigSrc = null;
+      D.render();
+      D.imgGet(a).then(function(u) {
+        var m = D.moms[a];
+        if (!u && m && m.aid) u = "/_blob/" + m.aid;
+        if (u && D.ui.momBig === a) {
+          D.ui.momBigSrc = u;
+          D.ui.momBigFor = a;
+          D.render();
+        }
+      });
+    },
+    momclose: function() {
+      D.ui.momBig = null;
+      D.ui.lbSeen = false;
+      D.render();
+    },
+    emoms: function() {
+      D.ui.eMom = true;
+      D.render();
+      window.scrollTo(0, 0);
+      D.swap();
+    }
+  };
+}
+
+// src/screens/actions-settings.ts
+function settingsActions(D) {
+  return {
+    retrynow: function() {
+      D.flushAll();
+      D.setStatus("wait", "جاري المزامنة");
+    },
+    alarmtest: function() {
+      if (!window.yawmiAlarmTest) {
+        D.toast("التجربة في تطبيق الأندرويد بس");
+        return;
+      }
+      window.yawmiAlarmTest().then(function(st) {
+        D.toast(st && st.testAt ? "التنبيه جاي بعد ١٠ ثواني" : "مش قادر أسلّح التجربة");
+        setTimeout(alarmPaint, 500);
+      }).catch(function() {
+        D.toast("مش قادر أسلّح التجربة");
+      });
+    },
+    alarmset: function() {
+      if (window.yawmiAlarmSettings) window.yawmiAlarmSettings().then(function() {
+        setTimeout(alarmPaint, 800);
+      });
+      else D.toast("ده في تطبيق الأندرويد بس");
+    },
+    addglow: function() {
+      var t = D.val("glTx").trim();
+      if (!t) {
+        var e0 = D.gid("glTx");
+        if (e0) e0.focus();
+        return;
+      }
+      D.goals.g = D.goals.g || [];
+      D.goals.g.push({ id: D.uid(), t, s: D.todayKey(), c: null, r: D.val("glRm") || null });
+      D.gid("glTx").value = "";
+      var gre = D.gid("glRm");
+      if (gre) gre.value = "";
+      D.commit("goals");
+      var el = D.gid("glTx");
+      if (el) el.focus();
+    },
+    logout: function() {
+      var n = D.pending();
+      var msg = "تسجيل الخروج والرجوع لشاشة الدخول؟\n\n";
+      msg += n ? "فيه " + n + " تعديل لسه مترفعوش للسيرفر. هيفضلوا محفوظين على الجهاز، ومش هيوصلوا لحسابك غير لما تدخل تاني من نفس الجهاز.\n\n" : "كل حاجة متزامنة مع حسابك.\n\n";
+      msg += "بياناتك على الجهاز مش هتتمسح.";
+      if (!confirm(msg)) return;
+      var done = function() {
+        D.location.reload();
+      };
+      try {
+        D.firebase.auth().signOut().then(done, done);
+      } catch (e) {
+        done();
+      }
+    },
+    wipelocal: function() {
+      var n = D.pending();
+      if (n) {
+        alert("فيه " + n + " تعديل لسه مترفعوش. استنى لحد ما المزامنة تخلص قبل ما تمسح بيانات الجهاز.");
+        return;
+      }
+      if (!confirm("مسح بيانات يومي من الجهاز؟\n\nهيتشال كل حاجة محفوظة على الموبايل: الأيام والأهداف والمصروفات والصور. اللي متزامن مع حسابك هيرجع لما تدخل تاني.")) return;
+      if (!confirm("متأكد؟ الحذف من الجهاز مش بيترجع.")) return;
+      try {
+        Object.keys(localStorage).forEach(function(k) {
+          if (k === LS || k.indexOf(LS + ".") === 0) localStorage.removeItem(k);
+        });
+      } catch (e) {
+      }
+      D.location.reload();
+    },
+    notif: function() {
+      if (typeof window.yawmiPush === "function") window.yawmiPush();
+      else D.toast("الإشعارات بتتفعّل في تطبيق الأندرويد بس");
+    },
+    notifstatus: function() {
+      if (!(window.YawmiNative && window.YawmiNative.status)) {
+        D.toast("الإشعارات بتتفعّل في تطبيق الأندرويد بس");
+        return;
+      }
+      window.YawmiNative.status().then(function(s) {
+        alert(s);
+      }).catch(function() {
+        D.toast("مقدرتش أقرا حالة الإشعارات");
+      });
+    },
+    exportdata: function() {
+      var c = window.claude;
+      if (!c || !c.use) {
+        D.toast("التصدير مش متاح هنا");
+        return;
+      }
+      c.use("downloads").then(function(dl) {
+        if (!dl) {
+          D.toast("التصدير مش متاح هنا");
+          return;
+        }
+        var bk = { app: "yawmi", exported: (/* @__PURE__ */ new Date()).toISOString(), days: D.days, goals: D.goals, state: D.st, moments: D.moms }, bkBad = 0;
+        D.toast("جاري تجهيز النسخة مع الصور…");
+        return D.collectPhotos().then(function(r) {
+          bk.photos = r.p;
+          bkBad = r.bad;
+          return dl.save({ filename: "yawmi-backup-" + D.todayKey() + ".json", data: JSON.stringify(bk) });
+        }).then(function() {
+          D.toast(bkBad ? "اتحفظت النسخة، " + bkBad + " صورة مقدرتش أجيبها كاملة" : "اتحفظت النسخة مع الصور");
+        });
+      }).catch(function(e) {
+        if (e && e.code === "declined") return;
+        D.toast("تعذّر التصدير");
+      });
+    },
+    importdata: function() {
+      var f = D.gid("impF");
+      if (f) f.click();
+    }
+  };
+}
+
+// src/screens/actions-feeds.ts
+function feedsActions(D) {
+  return {
+    feedadd: function() {
+      feedAddFromUrl(D.val("fUrl"));
+    },
+    feedpaste: function() {
+      feedAddFromText(D.val("fTxt"), "ملف مستورد");
+    },
+    feedrefresh: function(a) {
+      D.feedRefresh(a, true);
+    },
+    feeddel: function(a) {
+      var f = D.feedById(a);
+      if (!f) return;
+      if (!confirm("تحذف «" + (f.name || "التقويم") + "» وكل مواعيده؟")) return;
+      D.feedDrop(a);
+      D.render();
+      D.toast("اتحذف التقويم ومواعيده");
+    }
+  };
+}
+
+// src/screens/actions-wird.ts
+function wirdActions(D) {
+  return {
+    wropen: function() {
+      D.ui.wrOpen = true;
+      D.ui.wrW = void 0;
+      D.ui.wrN = void 0;
+      D.render();
+    },
+    wrcancel: function() {
+      D.ui.wrOpen = false;
+      D.ui.wrW = D.ui.wrN = void 0;
+      D.render();
+    },
+    wrsave: function() {
+      var w = D.val("wrW").trim().slice(0, 400), n = D.val("wrN").trim().slice(0, 400);
+      if (!w && !n) {
+        D.toast("اكتب أي حاجة الأول");
+        return;
+      }
+      D.goals.wr = D.goals.wr || {};
+      var ws = D.weekStart(D.todayKey());
+      D.goals.wr[ws] = { w, n, t: Date.now() };
+      var ks = Object.keys(D.goals.wr).sort();
+      while (ks.length > 60) delete D.goals.wr[ks.shift()];
+      D.ui.wrOpen = false;
+      D.ui.wrW = D.ui.wrN = void 0;
+      D.commit("goals");
+      D.toast("اتحفظت مراجعة الأسبوع");
+    }
+  };
+}
+
+// src/screens/actions-periods.ts
+function periodActions(D) {
+  return {
+    pageback: function() {
+      D.ui.page = null;
+      D.render();
+      window.scrollTo(0, 0);
+      D.swap();
+    },
+    togglestep: function(a) {
+      var p = a.split("|"), all = false;
+      (D.goals.g || []).forEach(function(x) {
+        if (x.id !== p[0]) return;
+        (x.st || []).forEach(function(y) {
+          if (y.id === p[1]) y.d = !y.d;
+        });
+        all = (x.st || []).length > 0 && x.st.every(function(y) {
+          return y.d;
+        });
+      });
+      D.commit("goals");
+      if (all) D.toast("خلصت كل الخطوات. علّم الهدف إنه اتحقق.");
+    },
+    carrytog: function() {
+      D.ui.carryOpen = !D.ui.carryOpen;
+      D.render();
+    },
+    mstats: function() {
+      D.ui.eMode = "month";
+      D.ui.eAnchor = D.ui.mY + "-" + D.p2(D.ui.mM + 1) + "-01";
+      D.ui.cs = {};
+      D.ui.eMom = false;
+      D.setTab("review");
+    },
+    dsub: function(a) {
+      D.ui.dsub = a;
+      D.ui.page = null;
+      D.render();
+      swapLite();
+    },
+    mprev: function() {
+      D.ui.mM--;
+      if (D.ui.mM < 0) {
+        D.ui.mM = 11;
+        D.ui.mY--;
+      }
+      D.render();
+    },
+    mnext: function() {
+      D.ui.mM++;
+      if (D.ui.mM > 11) {
+        D.ui.mM = 0;
+        D.ui.mY++;
+      }
+      D.render();
+    },
+    mtoday: function() {
+      var n = /* @__PURE__ */ new Date();
+      D.ui.mY = n.getFullYear();
+      D.ui.mM = n.getMonth();
+      D.render();
+    },
+    selday: function(a, el) {
+      D.ui.sel[el.getAttribute("data-wk")] = a;
+      D.render();
+    },
+    openday: function(a) {
+      if (D.ui.tab === "day" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun") {
+        D.ui.dayKey = a;
+        D.render();
+        soft();
+      } else {
+        D.ui.dayKey = a;
+        D.setTab("day");
+      }
+    },
+    emode: function(a) {
+      D.ui.eMode = a;
+      D.ui.cs = {};
+      D.render();
+      swapLite();
+    },
+    eprev: function() {
+      D.ui.eAnchor = shiftAnchor(D.ui.eAnchor, D.ui.eMode, -1);
+      D.ui.cs = {};
+      D.render();
+    },
+    enext: function() {
+      D.ui.eAnchor = shiftAnchor(D.ui.eAnchor, D.ui.eMode, 1);
+      D.ui.cs = {};
+      D.render();
+    },
+    enow: function() {
+      D.ui.eAnchor = D.todayKey();
+      D.ui.cs = {};
+      D.render();
+    },
+    gmode: function(a) {
+      D.ui.gMode = a;
+      D.render();
+      swapLite();
+    },
+    gprev: function() {
+      D.ui.gAnchor = gShift(D.ui.gAnchor, D.ui.gMode, -1);
+      D.render();
+    },
+    gnext: function() {
+      D.ui.gAnchor = gShift(D.ui.gAnchor, D.ui.gMode, 1);
+      D.render();
+    },
+    gnow: function() {
+      D.ui.gAnchor = D.todayKey();
+      D.render();
+    }
+  };
+}
+
+// src/screens/actions-sheet.ts
+function sheetActions(D) {
+  return {
+    edit: function(a) {
+      var i = String(a).indexOf(":");
+      if (i > 0) D.edOpen(a.slice(0, i), a.slice(i + 1));
+    },
+    eddel: function() {
+      if (!D.edState() || D.edState().kind !== "task") return;
+      var dk = D.edState().day, d = D.editDay(dk);
+      if (!d) return;
+      if (!confirm("تحذف المهمة دي؟")) return;
+      var sn = JSON.stringify(d);
+      d.tasks = (d.tasks || []).filter(function(x) {
+        return x.id !== D.edState().id;
+      });
+      D.edClose();
+      D.commit(dk);
+      D.undoDay(dk, sn);
+    },
+    sjump: function(a) {
+      if (!a) return;
+      D.ui.dayKey = a;
+      D.setTab("day");
+    },
+    sgstudy: function() {
+      D.setTab("study");
+    },
+    sggoals: function() {
+      D.setTab("goals");
+    },
+    edstop: function() {
+    },
+    edcancel: function() {
+      D.edClose();
+    },
+    edsave: function() {
+      if (!D.edState()) return;
+      var dk = D.edState().day, d = D.editDay(dk), k = D.edState().kind, id = D.edState().id;
+      function f(a) {
+        return (a || []).filter(function(x) {
+          return x.id === id;
+        })[0];
+      }
+      if (k === "task" || k === "note" || k === "glow") {
+        var it = f(k === "task" ? d.tasks : k === "glow" ? D.goals.g || [] : d.notes), t = D.val("edTx").trim();
+        if (!t) {
+          D.toast("اكتب النص");
+          return;
+        }
+        if (it) {
+          it.t = t;
+          if (k === "task" || k === "glow") it.r = D.val("edRm") || null;
+          if (k === "glow") {
+            var ls = D.val("edLs").trim();
+            if (ls !== (it.ls || "")) it.lt = D.todayKey();
+            it.ls = ls;
+            it.nx = D.val("edNx").trim();
+            it.hz = D.val("edHz") || "";
+            it.dl = D.val("edDl") || null;
+            var old = it.st || [], ln = D.val("edSt").split("\n").map(function(z) {
+              return z.trim().slice(0, 80);
+            }).filter(Boolean).slice(0, 12);
+            it.st = ln.map(function(z) {
+              var o = old.filter(function(y) {
+                return y.t === z;
+              })[0];
+              return o ? o : { id: D.uid(), t: z, d: false };
+            });
+          }
+        }
+      } else if (k === "spend") {
+        var sp = f(d.expenses), v = D.numval("edAmt");
+        if (v > 1e5) {
+          D.toast("المبلغ كبير أوي، الحد الأقصى 100000 جنيه");
+          return;
+        }
+        if (!(v > 0)) {
+          D.toast("اكتب المبلغ");
+          return;
+        }
+        if (sp) {
+          sp.c = D.val("edCat") || sp.c;
+          sp.a = D.r2(v);
+          sp.n = sp.c === "other" ? D.val("edNote").trim() : "";
+        }
+      } else if (k === "bike") {
+        var b = f(d.bike), km = D.numval("edKm"), hh = D.numval("edH") || 0, mn = D.numval("edM") || 0, tot = Math.round(hh * 60 + mn);
+        var bad = rideCheck(km, tot);
+        if (bad) {
+          D.toast(bad);
+          return;
+        }
+        if (!(km > 0)) {
+          D.toast("اكتب المسافة بالكيلو");
+          return;
+        }
+        if (b) {
+          b.km = D.r2(Math.min(km, 1e3));
+          if (tot !== (b.m || 0)) {
+            b.s = null;
+            b.e = null;
+          }
+          b.m = Math.max(0, Math.min(tot, 1440));
+        }
+      }
+      D.edClose();
+      D.commit(k === "glow" ? "goals" : dk);
+    },
+    emback: function() {
+      D.ui.eMom = false;
+      D.ui.momBig = null;
+      D.render();
+      window.scrollTo(0, 0);
+      D.swap();
+    },
+    openpage: function(a) {
+      D.ui.page = a;
+      D.render();
+      window.scrollTo(0, 0);
+      D.swap();
+    }
+  };
+}
+
+// src/screens/actions-cmd.ts
+function cmdActions(D) {
+  return {
+    feedopen: function() {
+      D.ui.page = "feeds";
+      D.render();
+      window.scrollTo(0, 0);
+      D.swap();
+    },
+    cmdopen: function() {
+      D.cmdOpen();
+    },
+    cmdclose: function() {
+      D.cmdClose();
+    },
+    cmdclear: function() {
+      D.cmdClear();
+    },
+    cmdstop: function() {
+    },
+    cmdsend: function() {
+      D.cmdSend();
+    },
+    cmdchip: function(a) {
+      if (typeof CMDHITS !== "undefined" && CMDHITS[a]) {
+        var _cp = CMDHITS[a];
+        delete CMDHITS[a];
+        D.cmdRunPlan(_cp);
+      } else D.cmdSend(a);
+    },
+    cmdvoice: function() {
+      D.cmdVoice();
+    },
+    cmdgear: function() {
+      D.cmdGearToggle();
+    },
+    cmdhourdel: function(a) {
+      D.cmdHourDel(a);
+      D.cmdDrawLearn();
+      D.toast("مسحت الساعة دي");
+    },
+    cmdhourclear: function() {
+      D.cmdHourClear();
+      D.cmdDrawLearn();
+      D.toast("مسحت الساعات المحفوظة");
+    },
+    cmdforget: function(a) {
+      D.cmdLearnDel(a);
+      D.cmdDrawLearn();
+      D.toast("مسحت الجملة دي");
+    },
+    cmdforgetall: function() {
+      CMDLEARN = {};
+      D.cmdLearnSave();
+      D.cmdDrawLearn();
+      D.toast("مسحت الجمل المتعلّمة");
+    },
+    cmdundo: function(a) {
+      var fn = CMDUNDO[a];
+      if (!fn) return;
+      delete CMDUNDO[a];
+      var say = "تراجعت.";
+      try {
+        fn();
+      } catch (e) {
+      }
+      if (fn.say) say = fn.say;
+      cmdLogAdd({ w: "a", t: say, sys: 1 });
+      cmdDrawLog();
+    },
+    cmdnoteonce: function(a) {
+      var q = String(a || "").split("|");
+      cmdLogAdd({ w: "a", t: cmdNoteOnce({ kind: "once", h: q[0], prev: q[1] }), sys: 1 });
+      cmdDrawLog();
+    }
+  };
+}
+
 // src/screens/actions-camp.ts
 function campActions(P) {
   return {
@@ -5412,8 +6038,8 @@ function campActions(P) {
   function tgt(e) {
     return e && e.target;
   }
-  var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.90" };
+  var LS3 = "yawmi.v1";
+  var APP_VER = { name: "0.1.91" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -5623,7 +6249,7 @@ function campActions(P) {
     else if (C.db === "ok" && conn.s === "err") showStatus();
     else paintConn();
   });
-  var QK = LS2 + ".q", retry = { n: 0 };
+  var QK = LS3 + ".q", retry = { n: 0 };
   function loadOutbox() {
     try {
       var q = JSON.parse(localStorage.getItem(QK) || "{}");
@@ -6018,7 +6644,7 @@ function campActions(P) {
     esc,
     key: key2,
     rideCheck: function(km, mins) {
-      return rideCheck(km, mins);
+      return rideCheck2(km, mins);
     },
     editDay: function(k) {
       return editDay(k);
@@ -6971,7 +7597,7 @@ function campActions(P) {
   function evalKeys(...a) {
     return MONTHVIEW.evalKeys(...a);
   }
-  function shiftAnchor(...a) {
+  function shiftAnchor2(...a) {
     return MONTHVIEW.shiftAnchor(...a);
   }
   function chartW() {
@@ -6987,7 +7613,7 @@ function campActions(P) {
   function reviewView() {
     CH = {};
     var mode = ui.eMode, keys = evalKeys(ui.eAnchor, mode), A = agg(keys), W = PW(mode);
-    var pk0 = evalKeys(shiftAnchor(ui.eAnchor, mode, -1), mode), tk0 = todayKey3(), el0 = keys.filter(function(k) {
+    var pk0 = evalKeys(shiftAnchor2(ui.eAnchor, mode, -1), mode), tk0 = todayKey3(), el0 = keys.filter(function(k) {
       return k <= tk0;
     }).length;
     PARTIAL = mode !== "day" && el0 > 0 && el0 < keys.length && keys[0] <= tk0;
@@ -7003,7 +7629,7 @@ function campActions(P) {
     }).join("") + "</div>" + (cur ? "" : '<button class="btn sm" data-act="enow">' + W.now + "</button>") + '</div><div class="datenav"><button class="icon-btn" data-act="eprev" aria-label="الفترة اللي قبلها">›</button><div class="t"><b class="num">' + title + "</b><span>" + sub + '</span></div><button class="icon-btn" data-act="enext" aria-label="الفترة اللي بعدها">‹</button></div></div>';
     if (mode === "week") h += wrCard(keys[0]);
     h += carryReview(keys, mode);
-    h += sleepReview(keys, evalKeys(shiftAnchor(ui.eAnchor, mode, -1), mode), mode);
+    h += sleepReview(keys, evalKeys(shiftAnchor2(ui.eAnchor, mode, -1), mode), mode);
     var delta = "";
     if (A.avg != null && P.avg != null) {
       var dd = Math.round(A.avg - P.avg);
@@ -7039,9 +7665,9 @@ function campActions(P) {
     h += moodReview() + heatReview();
     return h;
   }
-  function gShift(a, mode, dir) {
+  function gShift2(a, mode, dir) {
     if (mode === "week") return addDays2(a, 7 * dir);
-    if (mode === "month") return shiftAnchor(a, "month", dir);
+    if (mode === "month") return shiftAnchor2(a, "month", dir);
     return +a.slice(0, 4) + dir + "-01-01";
   }
   function gLbl(m, k) {
@@ -7527,6 +8153,9 @@ function campActions(P) {
   function edOpen2(kind, id) {
     return edOpen(SHEET_DEPS, kind, id);
   }
+  function edState2() {
+    return edState();
+  }
   var CAL_KEY = "yawmi.cal";
   var CAL = { granted: null, canWrite: false, cals: [], primary: "", ev: [], err: "", busy: false, loadedFor: "", asked: false, add: false, saving: false, dur: 60, pick: "", wEv: null, wState: "", wAt: 0 };
   try {
@@ -7663,10 +8292,10 @@ function campActions(P) {
   function feedRefresh(fid, manual) {
     return FEED_STORE.feedRefresh(fid, manual);
   }
-  function feedAddFromUrl(url) {
+  function feedAddFromUrl2(url) {
     return FEED_STORE.feedAddFromUrl(url);
   }
-  function feedAddFromText(txt, name) {
+  function feedAddFromText2(txt, name) {
     return FEED_STORE.feedAddFromText(txt, name);
   }
   function feedAuto() {
@@ -7757,7 +8386,7 @@ function campActions(P) {
     return CALPAGE.calEvOpen(a, dur2);
   }
   var calEvUI = null;
-  var STUDY_SEED = LS2 + ".study.seed";
+  var STUDY_SEED = LS3 + ".study.seed";
   var STUDY = study({ get goals() {
     return goals;
   }, parse: parse3, todayKey: todayKey3 });
@@ -8133,7 +8762,7 @@ function campActions(P) {
     }
     if (ui.tab === "settings") setTimeout(function() {
       try {
-        alarmPaint();
+        alarmPaint2();
       } catch (e) {
       }
     }, 60);
@@ -8156,11 +8785,11 @@ function campActions(P) {
   function swapBack() {
     fadeIn(220, -1);
   }
-  function swapLite() {
+  function swapLite2() {
     fadeIn(200, 1);
   }
   var softT = null;
-  function soft() {
+  function soft2() {
     view.classList.add("soft");
     clearTimeout(softT);
     softT = setTimeout(function() {
@@ -8274,7 +8903,7 @@ function campActions(P) {
     if (d.toDateString() === y.toDateString()) return "امبارح " + tm;
     return d.getDate() + "/" + (d.getMonth() + 1) + " " + tm;
   }
-  function alarmPaint() {
+  function alarmPaint2() {
     var b = gid("alarmBody");
     if (!b) return;
     if (!window.yawmiAlarmState) {
@@ -8297,7 +8926,7 @@ function campActions(P) {
     }).catch(function() {
     });
   }
-  window.yawmiAlarmPaint = alarmPaint;
+  window.yawmiAlarmPaint = alarmPaint2;
   var CAMP_ACTIONS = campActions({ campInfo: campInfo2, campProg: campProg2, campSum: campSum2, cmSave, commit, get days() {
     return days;
   }, dr, gid, get goals() {
@@ -8337,589 +8966,7 @@ function campActions(P) {
     var el = gid(id);
     return el ? el.value : "";
   }
-  var A_ = {
-    retrynow: function() {
-      flushAll();
-      setStatus("wait", "جاري المزامنة");
-    },
-    alarmtest: function() {
-      if (!window.yawmiAlarmTest) {
-        toast("التجربة في تطبيق الأندرويد بس");
-        return;
-      }
-      window.yawmiAlarmTest().then(function(st2) {
-        toast(st2 && st2.testAt ? "التنبيه جاي بعد ١٠ ثواني" : "مش قادر أسلّح التجربة");
-        setTimeout(alarmPaint, 500);
-      }).catch(function() {
-        toast("مش قادر أسلّح التجربة");
-      });
-    },
-    alarmset: function() {
-      if (window.yawmiAlarmSettings) window.yawmiAlarmSettings().then(function() {
-        setTimeout(alarmPaint, 800);
-      });
-      else toast("ده في تطبيق الأندرويد بس");
-    },
-    addglow: function() {
-      var t = val("glTx").trim();
-      if (!t) {
-        var e0 = gid("glTx");
-        if (e0) e0.focus();
-        return;
-      }
-      goals.g = goals.g || [];
-      goals.g.push({ id: uid(), t, s: todayKey3(), c: null, r: val("glRm") || null });
-      gid("glTx").value = "";
-      var gre = gid("glRm");
-      if (gre) gre.value = "";
-      commit("goals");
-      var el = gid("glTx");
-      if (el) el.focus();
-    },
-    logout: function() {
-      var n = pending();
-      var msg = "تسجيل الخروج والرجوع لشاشة الدخول؟\n\n";
-      msg += n ? "فيه " + n + " تعديل لسه مترفعوش للسيرفر. هيفضلوا محفوظين على الجهاز، ومش هيوصلوا لحسابك غير لما تدخل تاني من نفس الجهاز.\n\n" : "كل حاجة متزامنة مع حسابك.\n\n";
-      msg += "بياناتك على الجهاز مش هتتمسح.";
-      if (!confirm(msg)) return;
-      var done = function() {
-        location.reload();
-      };
-      try {
-        firebase.auth().signOut().then(done, done);
-      } catch (e) {
-        done();
-      }
-    },
-    wipelocal: function() {
-      var n = pending();
-      if (n) {
-        alert("فيه " + n + " تعديل لسه مترفعوش. استنى لحد ما المزامنة تخلص قبل ما تمسح بيانات الجهاز.");
-        return;
-      }
-      if (!confirm("مسح بيانات يومي من الجهاز؟\n\nهيتشال كل حاجة محفوظة على الموبايل: الأيام والأهداف والمصروفات والصور. اللي متزامن مع حسابك هيرجع لما تدخل تاني.")) return;
-      if (!confirm("متأكد؟ الحذف من الجهاز مش بيترجع.")) return;
-      try {
-        Object.keys(localStorage).forEach(function(k) {
-          if (k === LS2 || k.indexOf(LS2 + ".") === 0) localStorage.removeItem(k);
-        });
-      } catch (e) {
-      }
-      location.reload();
-    },
-    notif: function() {
-      if (typeof window.yawmiPush === "function") window.yawmiPush();
-      else toast("الإشعارات بتتفعّل في تطبيق الأندرويد بس");
-    },
-    notifstatus: function() {
-      if (!(window.YawmiNative && window.YawmiNative.status)) {
-        toast("الإشعارات بتتفعّل في تطبيق الأندرويد بس");
-        return;
-      }
-      window.YawmiNative.status().then(function(s) {
-        alert(s);
-      }).catch(function() {
-        toast("مقدرتش أقرا حالة الإشعارات");
-      });
-    },
-    exportdata: function() {
-      var c = window.claude;
-      if (!c || !c.use) {
-        toast("التصدير مش متاح هنا");
-        return;
-      }
-      c.use("downloads").then(function(dl) {
-        if (!dl) {
-          toast("التصدير مش متاح هنا");
-          return;
-        }
-        var bk = { app: "yawmi", exported: (/* @__PURE__ */ new Date()).toISOString(), days, goals, state: st, moments: moms }, bkBad = 0;
-        toast("جاري تجهيز النسخة مع الصور…");
-        return collectPhotos().then(function(r) {
-          bk.photos = r.p;
-          bkBad = r.bad;
-          return dl.save({ filename: "yawmi-backup-" + todayKey3() + ".json", data: JSON.stringify(bk) });
-        }).then(function() {
-          toast(bkBad ? "اتحفظت النسخة، " + bkBad + " صورة مقدرتش أجيبها كاملة" : "اتحفظت النسخة مع الصور");
-        });
-      }).catch(function(e) {
-        if (e && e.code === "declined") return;
-        toast("تعذّر التصدير");
-      });
-    },
-    importdata: function() {
-      var f = gid("impF");
-      if (f) f.click();
-    },
-    editmom: function(a) {
-      var m = moms[a];
-      if (!m) return;
-      ui.momEdit = a;
-      ui.momForm = false;
-      ui.momImg = m.img || null;
-      var el = gid("momTx");
-      if (el) el.value = m.t;
-      render();
-      window.scrollTo(0, 0);
-      el = gid("momTx");
-      if (el) el.focus();
-    },
-    momnew: function() {
-      ui.momEdit = null;
-      ui.momImg = null;
-      var el0 = gid("momTx");
-      if (el0) el0.value = "";
-      ui.momForm = true;
-      render();
-      var el = gid("momTx");
-      if (el) el.focus();
-    },
-    momcancel: function() {
-      ui.momForm = false;
-      ui.momEdit = null;
-      ui.momImg = null;
-      render();
-    },
-    momrmimg: function() {
-      ui.momImg = null;
-      render();
-    },
-    momsave: function() {
-      var t = val("momTx").trim();
-      if (!t && !ui.momImg) {
-        toast("اكتب اللحظة أو أضف صورة");
-        var el = gid("momTx");
-        if (el) el.focus();
-        return;
-      }
-      if (ui.momEdit && moms[ui.momEdit]) {
-        var em = moms[ui.momEdit];
-        em.t = t;
-        em.img = ui.momImg || null;
-        em.u = Date.now();
-        var fl = ui.momFull && ui.momFullOf === ui.momImg ? ui.momFull : null, oa = em.aid;
-        if (fl) {
-          imgPut(ui.momEdit, fl);
-          em.aid = null;
-          if (oa) delAsset(oa);
-          upQ.push(ui.momEdit);
-          pumpUp();
-        } else if (!ui.momImg) {
-          imgDel(ui.momEdit);
-          em.aid = null;
-          if (oa) delAsset(oa);
-        }
-        var eid = ui.momEdit;
-        ui.momEdit = null;
-        ui.momForm = false;
-        ui.momImg = null;
-        commitMom(eid);
-        return;
-      }
-      var n = /* @__PURE__ */ new Date(), id = uid();
-      var fl = ui.momFull && ui.momFullOf === ui.momImg ? ui.momFull : null;
-      if (fl) {
-        imgPut(id, fl);
-        upQ.push(id);
-        pumpUp();
-      }
-      moms[id] = { id, k: ui.dayKey, t, at: p23(n.getHours()) + ":" + p23(n.getMinutes()), img: ui.momImg || null, u: Date.now() };
-      ui.momForm = false;
-      ui.momImg = null;
-      commitMom(id);
-    },
-    delmom: function(a) {
-      var m = moms[a];
-      if (!m) return;
-      gone[a] = true;
-      delete moms[a];
-      if (ui.momBig === a) ui.momBig = null;
-      commitMom(a);
-      var dt = setTimeout(function() {
-        if (m.aid) delAsset(m.aid);
-        imgDel(a);
-      }, 3e3);
-      toast("اتحذفت اللحظة", function() {
-        clearTimeout(dt);
-        delete gone[a];
-        m.u = Date.now();
-        moms[a] = m;
-        commitMom(a);
-      });
-    },
-    mombig: function(a) {
-      ui.momBig = a;
-      ui.lbSeen = false;
-      ui.momBigSrc = null;
-      render();
-      imgGet(a).then(function(u) {
-        var m = moms[a];
-        if (!u && m && m.aid) u = "/_blob/" + m.aid;
-        if (u && ui.momBig === a) {
-          ui.momBigSrc = u;
-          ui.momBigFor = a;
-          render();
-        }
-      });
-    },
-    momclose: function() {
-      ui.momBig = null;
-      ui.lbSeen = false;
-      render();
-    },
-    emoms: function() {
-      ui.eMom = true;
-      render();
-      window.scrollTo(0, 0);
-      swap();
-    },
-    edit: function(a) {
-      var i = String(a).indexOf(":");
-      if (i > 0) edOpen2(a.slice(0, i), a.slice(i + 1));
-    },
-    eddel: function() {
-      if (!edUI || edUI.kind !== "task") return;
-      var dk = edUI.day, d = editDay2(dk);
-      if (!d) return;
-      if (!confirm("تحذف المهمة دي؟")) return;
-      var sn = JSON.stringify(d);
-      d.tasks = (d.tasks || []).filter(function(x) {
-        return x.id !== edUI.id;
-      });
-      edClose2();
-      commit(dk);
-      undoDay(dk, sn);
-    },
-    sjump: function(a) {
-      if (!a) return;
-      ui.dayKey = a;
-      setTab("day");
-    },
-    sgstudy: function() {
-      setTab("study");
-    },
-    sggoals: function() {
-      setTab("goals");
-    },
-    edstop: function() {
-    },
-    edcancel: function() {
-      edClose2();
-    },
-    edsave: function() {
-      if (!edUI) return;
-      var dk = edUI.day, d = editDay2(dk), k = edUI.kind, id = edUI.id;
-      function f(a) {
-        return (a || []).filter(function(x) {
-          return x.id === id;
-        })[0];
-      }
-      if (k === "task" || k === "note" || k === "glow") {
-        var it = f(k === "task" ? d.tasks : k === "glow" ? goals.g || [] : d.notes), t = val("edTx").trim();
-        if (!t) {
-          toast("اكتب النص");
-          return;
-        }
-        if (it) {
-          it.t = t;
-          if (k === "task" || k === "glow") it.r = val("edRm") || null;
-          if (k === "glow") {
-            var ls = val("edLs").trim();
-            if (ls !== (it.ls || "")) it.lt = todayKey3();
-            it.ls = ls;
-            it.nx = val("edNx").trim();
-            it.hz = val("edHz") || "";
-            it.dl = val("edDl") || null;
-            var old = it.st || [], ln = val("edSt").split("\n").map(function(z) {
-              return z.trim().slice(0, 80);
-            }).filter(Boolean).slice(0, 12);
-            it.st = ln.map(function(z) {
-              var o = old.filter(function(y) {
-                return y.t === z;
-              })[0];
-              return o ? o : { id: uid(), t: z, d: false };
-            });
-          }
-        }
-      } else if (k === "spend") {
-        var sp = f(d.expenses), v = numval("edAmt");
-        if (v > 1e5) {
-          toast("المبلغ كبير أوي، الحد الأقصى 100000 جنيه");
-          return;
-        }
-        if (!(v > 0)) {
-          toast("اكتب المبلغ");
-          return;
-        }
-        if (sp) {
-          sp.c = val("edCat") || sp.c;
-          sp.a = r2(v);
-          sp.n = sp.c === "other" ? val("edNote").trim() : "";
-        }
-      } else if (k === "bike") {
-        var b = f(d.bike), km = numval("edKm"), hh = numval("edH") || 0, mn = numval("edM") || 0, tot = Math.round(hh * 60 + mn);
-        var bad = rideCheck(km, tot);
-        if (bad) {
-          toast(bad);
-          return;
-        }
-        if (!(km > 0)) {
-          toast("اكتب المسافة بالكيلو");
-          return;
-        }
-        if (b) {
-          b.km = r2(Math.min(km, 1e3));
-          if (tot !== (b.m || 0)) {
-            b.s = null;
-            b.e = null;
-          }
-          b.m = Math.max(0, Math.min(tot, 1440));
-        }
-      }
-      edClose2();
-      commit(k === "glow" ? "goals" : dk);
-    },
-    emback: function() {
-      ui.eMom = false;
-      ui.momBig = null;
-      render();
-      window.scrollTo(0, 0);
-      swap();
-    },
-    openpage: function(a) {
-      ui.page = a;
-      render();
-      window.scrollTo(0, 0);
-      swap();
-    },
-    feedopen: function() {
-      ui.page = "feeds";
-      render();
-      window.scrollTo(0, 0);
-      swap();
-    },
-    cmdopen: function() {
-      cmdOpen();
-    },
-    cmdclose: function() {
-      cmdClose();
-    },
-    cmdclear: function() {
-      cmdClear();
-    },
-    cmdstop: function() {
-    },
-    cmdsend: function() {
-      cmdSend();
-    },
-    cmdchip: function(a) {
-      if (typeof CMDHITS !== "undefined" && CMDHITS[a]) {
-        var _cp = CMDHITS[a];
-        delete CMDHITS[a];
-        cmdRunPlan(_cp);
-      } else cmdSend(a);
-    },
-    cmdvoice: function() {
-      cmdVoice2();
-    },
-    cmdgear: function() {
-      cmdGearToggle2();
-    },
-    cmdhourdel: function(a) {
-      cmdHourDel(a);
-      cmdDrawLearn2();
-      toast("مسحت الساعة دي");
-    },
-    cmdhourclear: function() {
-      cmdHourClear();
-      cmdDrawLearn2();
-      toast("مسحت الساعات المحفوظة");
-    },
-    cmdforget: function(a) {
-      cmdLearnDel(a);
-      cmdDrawLearn2();
-      toast("مسحت الجملة دي");
-    },
-    cmdforgetall: function() {
-      CMDLEARN = {};
-      cmdLearnSave();
-      cmdDrawLearn2();
-      toast("مسحت الجمل المتعلّمة");
-    },
-    cmdundo: function(a) {
-      var fn = CMDUNDO[a];
-      if (!fn) return;
-      delete CMDUNDO[a];
-      var say = "تراجعت.";
-      try {
-        fn();
-      } catch (e) {
-      }
-      if (fn.say) say = fn.say;
-      cmdLogAdd2({ w: "a", t: say, sys: 1 });
-      cmdDrawLog2();
-    },
-    cmdnoteonce: function(a) {
-      var q = String(a || "").split("|");
-      cmdLogAdd2({ w: "a", t: cmdNoteOnce({ kind: "once", h: q[0], prev: q[1] }), sys: 1 });
-      cmdDrawLog2();
-    },
-    feedadd: function() {
-      feedAddFromUrl(val("fUrl"));
-    },
-    feedpaste: function() {
-      feedAddFromText(val("fTxt"), "ملف مستورد");
-    },
-    feedrefresh: function(a) {
-      feedRefresh(a, true);
-    },
-    feeddel: function(a) {
-      var f = feedById(a);
-      if (!f) return;
-      if (!confirm("تحذف «" + (f.name || "التقويم") + "» وكل مواعيده؟")) return;
-      feedDrop(a);
-      render();
-      toast("اتحذف التقويم ومواعيده");
-    },
-    pageback: function() {
-      ui.page = null;
-      render();
-      window.scrollTo(0, 0);
-      swap();
-    },
-    togglestep: function(a) {
-      var p = a.split("|"), all = false;
-      (goals.g || []).forEach(function(x) {
-        if (x.id !== p[0]) return;
-        (x.st || []).forEach(function(y) {
-          if (y.id === p[1]) y.d = !y.d;
-        });
-        all = (x.st || []).length > 0 && x.st.every(function(y) {
-          return y.d;
-        });
-      });
-      commit("goals");
-      if (all) toast("خلصت كل الخطوات. علّم الهدف إنه اتحقق.");
-    },
-    wropen: function() {
-      ui.wrOpen = true;
-      ui.wrW = void 0;
-      ui.wrN = void 0;
-      render();
-    },
-    wrcancel: function() {
-      ui.wrOpen = false;
-      ui.wrW = ui.wrN = void 0;
-      render();
-    },
-    wrsave: function() {
-      var w = val("wrW").trim().slice(0, 400), n = val("wrN").trim().slice(0, 400);
-      if (!w && !n) {
-        toast("اكتب أي حاجة الأول");
-        return;
-      }
-      goals.wr = goals.wr || {};
-      var ws = weekStart2(todayKey3());
-      goals.wr[ws] = { w, n, t: Date.now() };
-      var ks = Object.keys(goals.wr).sort();
-      while (ks.length > 60) delete goals.wr[ks.shift()];
-      ui.wrOpen = false;
-      ui.wrW = ui.wrN = void 0;
-      commit("goals");
-      toast("اتحفظت مراجعة الأسبوع");
-    },
-    carrytog: function() {
-      ui.carryOpen = !ui.carryOpen;
-      render();
-    },
-    mstats: function() {
-      ui.eMode = "month";
-      ui.eAnchor = ui.mY + "-" + p23(ui.mM + 1) + "-01";
-      ui.cs = {};
-      ui.eMom = false;
-      setTab("review");
-    },
-    dsub: function(a) {
-      ui.dsub = a;
-      ui.page = null;
-      render();
-      swapLite();
-    },
-    mprev: function() {
-      ui.mM--;
-      if (ui.mM < 0) {
-        ui.mM = 11;
-        ui.mY--;
-      }
-      render();
-    },
-    mnext: function() {
-      ui.mM++;
-      if (ui.mM > 11) {
-        ui.mM = 0;
-        ui.mY++;
-      }
-      render();
-    },
-    mtoday: function() {
-      var n = /* @__PURE__ */ new Date();
-      ui.mY = n.getFullYear();
-      ui.mM = n.getMonth();
-      render();
-    },
-    selday: function(a, el) {
-      ui.sel[el.getAttribute("data-wk")] = a;
-      render();
-    },
-    openday: function(a) {
-      if (ui.tab === "day" || ui.tab === "spend" || ui.tab === "moments" || ui.tab === "fun") {
-        ui.dayKey = a;
-        render();
-        soft();
-      } else {
-        ui.dayKey = a;
-        setTab("day");
-      }
-    },
-    emode: function(a) {
-      ui.eMode = a;
-      ui.cs = {};
-      render();
-      swapLite();
-    },
-    eprev: function() {
-      ui.eAnchor = shiftAnchor(ui.eAnchor, ui.eMode, -1);
-      ui.cs = {};
-      render();
-    },
-    enext: function() {
-      ui.eAnchor = shiftAnchor(ui.eAnchor, ui.eMode, 1);
-      ui.cs = {};
-      render();
-    },
-    enow: function() {
-      ui.eAnchor = todayKey3();
-      ui.cs = {};
-      render();
-    },
-    gmode: function(a) {
-      ui.gMode = a;
-      render();
-      swapLite();
-    },
-    gprev: function() {
-      ui.gAnchor = gShift(ui.gAnchor, ui.gMode, -1);
-      render();
-    },
-    gnext: function() {
-      ui.gAnchor = gShift(ui.gAnchor, ui.gMode, 1);
-      render();
-    },
-    gnow: function() {
-      ui.gAnchor = todayKey3();
-      render();
-    }
-  };
+  var A_ = {};
   Object.assign(A_, CAL_ACTIONS);
   var RIDE_ACTIONS = rideActions({
     st,
@@ -8942,7 +8989,7 @@ function campActions(P) {
     gid,
     val,
     rideCheck: function(km, mins) {
-      return rideCheck(km, mins);
+      return rideCheck2(km, mins);
     },
     editDay: function(k) {
       return editDay(k);
@@ -9086,6 +9133,149 @@ function campActions(P) {
     val
   });
   Object.assign(A_, CALEV_ACTIONS);
+  var MOMENTS_ACTIONS = momentsActions({
+    commitMom,
+    delAsset,
+    gid,
+    imgDel,
+    imgGet,
+    imgPut,
+    p2: p23,
+    pumpUp,
+    render,
+    swap,
+    toast,
+    get ui() {
+      return ui;
+    },
+    uid,
+    get upQ() {
+      return upQ;
+    },
+    val,
+    get moms() {
+      return moms;
+    },
+    get gone() {
+      return gone;
+    }
+  });
+  Object.assign(A_, MOMENTS_ACTIONS);
+  var SETTINGS_ACTIONS = settingsActions({
+    collectPhotos,
+    commit,
+    firebase,
+    flushAll,
+    gid,
+    get goals() {
+      return goals;
+    },
+    location,
+    pending,
+    setStatus,
+    get st() {
+      return st;
+    },
+    toast,
+    todayKey: todayKey3,
+    uid,
+    val,
+    get moms() {
+      return moms;
+    },
+    get days() {
+      return days;
+    }
+  });
+  Object.assign(A_, SETTINGS_ACTIONS);
+  var FEEDS_ACTIONS = feedsActions({
+    feedById,
+    feedDrop,
+    feedRefresh,
+    render,
+    toast,
+    val
+  });
+  Object.assign(A_, FEEDS_ACTIONS);
+  var WIRD_ACTIONS = wirdActions({
+    commit,
+    get goals() {
+      return goals;
+    },
+    render,
+    toast,
+    todayKey: todayKey3,
+    get ui() {
+      return ui;
+    },
+    val,
+    weekStart: weekStart2
+  });
+  Object.assign(A_, WIRD_ACTIONS);
+  var PERIOD_ACTIONS = periodActions({
+    commit,
+    get goals() {
+      return goals;
+    },
+    p2: p23,
+    render,
+    setTab,
+    swap,
+    toast,
+    todayKey: todayKey3,
+    get ui() {
+      return ui;
+    }
+  });
+  Object.assign(A_, PERIOD_ACTIONS);
+  var SHEET_ACTIONS = sheetActions({
+    commit,
+    edClose: edClose2,
+    edOpen: edOpen2,
+    edState: function() {
+      return edState2();
+    },
+    editDay: editDay2,
+    get goals() {
+      return goals;
+    },
+    num,
+    numval,
+    r2,
+    render,
+    setTab,
+    swap,
+    toast,
+    todayKey: todayKey3,
+    get ui() {
+      return ui;
+    },
+    uid,
+    undoDay,
+    val
+  });
+  Object.assign(A_, SHEET_ACTIONS);
+  var CMD_ACTIONS = cmdActions({
+    cmdClear,
+    cmdClose,
+    cmdDrawLearn: cmdDrawLearn2,
+    cmdGearToggle: cmdGearToggle2,
+    cmdHourClear,
+    cmdHourDel,
+    cmdLearnDel,
+    cmdLearnSave,
+    cmdOpen,
+    cmdRunPlan,
+    cmdSend,
+    cmdVoice: cmdVoice2,
+    render,
+    swap,
+    toast,
+    get ui() {
+      return ui;
+    }
+  });
+  Object.assign(A_, CMD_ACTIONS);
   Object.keys(DAY_ACTIONS).forEach(function(k) {
     A_[k] = DAY_ACTIONS[k];
   });
@@ -9530,7 +9720,7 @@ function campActions(P) {
       if (h) e.outerHTML = h;
     }
   }, 2e4);
-  function rideCheck(km, mins) {
+  function rideCheck2(km, mins) {
     if (km > 500) return "المسافة كبيرة أوي (أكتر من 500 كم)، راجعها";
     if (mins > 1440) return "الوقت أكتر من 24 ساعة، راجعه";
     if (mins > 0 && km / (mins / 60) > 80) return "السرعة مش منطقية (" + num(km / (mins / 60)) + " كم/س)، راجع المسافة أو الوقت";
@@ -9583,7 +9773,7 @@ function campActions(P) {
     if (!el || el.id !== "fFile" || !el.files || !el.files.length) return;
     var file = el.files[0], fr = new FileReader();
     fr.onload = function() {
-      feedAddFromText(String(fr.result || ""), (file.name || "").replace(/\.ics$/i, "") || "ملف مستورد");
+      feedAddFromText2(String(fr.result || ""), (file.name || "").replace(/\.ics$/i, "") || "ملف مستورد");
     };
     fr.onerror = function() {
       toast("مقدرتش أقرا الملف");
@@ -9591,19 +9781,19 @@ function campActions(P) {
     fr.readAsText(file);
   });
   var CMDPEND = null, CMDLAST = null, CMDSLEARN = null, CMDNOTE = null, CMDSENT = "", CMDASK = null;
-  var CMDLEARN = {};
+  var CMDLEARN2 = {};
   try {
-    CMDLEARN = JSON.parse(localStorage.getItem("yawmi.cmdlearn") || "{}") || {};
+    CMDLEARN2 = JSON.parse(localStorage.getItem("yawmi.cmdlearn") || "{}") || {};
   } catch (e) {
-    CMDLEARN = {};
+    CMDLEARN2 = {};
   }
   var CMDLEARN_ON = false;
   var LEARN_DEPS = {
     get learn() {
-      return CMDLEARN;
+      return CMDLEARN2;
     },
     set learn(v) {
-      CMDLEARN = v;
+      CMDLEARN2 = v;
     },
     get on() {
       return CMDLEARN_ON;
@@ -9620,7 +9810,7 @@ function campActions(P) {
   }
   function cmdLearnSave() {
     try {
-      localStorage.setItem("yawmi.cmdlearn", JSON.stringify(CMDLEARN));
+      localStorage.setItem("yawmi.cmdlearn", JSON.stringify(CMDLEARN2));
     } catch (e) {
     }
   }
@@ -9628,19 +9818,19 @@ function campActions(P) {
     if (!CMDLEARN_ON) return;
     var key3 = cmdNorm2(s);
     if (!key3 || !kind || value == null || value === "") return;
-    CMDLEARN[key3] = { kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
-    var keys = Object.keys(CMDLEARN);
+    CMDLEARN2[key3] = { kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
+    var keys = Object.keys(CMDLEARN2);
     if (keys.length > 120) {
       keys.sort(function(a, b) {
-        return (CMDLEARN[a].t || 0) - (CMDLEARN[b].t || 0);
+        return (CMDLEARN2[a].t || 0) - (CMDLEARN2[b].t || 0);
       });
-      delete CMDLEARN[keys[0]];
+      delete CMDLEARN2[keys[0]];
     }
     cmdLearnSave();
   }
   function cmdLearnDel(key3) {
-    if (CMDLEARN[key3]) {
-      delete CMDLEARN[key3];
+    if (CMDLEARN2[key3]) {
+      delete CMDLEARN2[key3];
       cmdLearnSave();
     }
   }
@@ -9678,7 +9868,7 @@ function campActions(P) {
   function cmdHourFix(...a) {
     return HOURS.cmdHourFix(...a);
   }
-  function cmdNoteOnce(...a) {
+  function cmdNoteOnce2(...a) {
     return HOURS.cmdNoteOnce(...a);
   }
   function cmdDays(...a) {
@@ -9936,7 +10126,7 @@ function campActions(P) {
       } : null
     };
   }
-  var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEAR = false, CMDBATCH = null;
+  var CMDLOG = [], CMDUNDO2 = {}, CMDSEQ = 0, CMDGEAR = false, CMDBATCH = null;
   try {
     CMDLOG = JSON.parse(localStorage.getItem("yawmi.cmd") || "[]") || [];
   } catch (e) {
@@ -9969,7 +10159,7 @@ function campActions(P) {
       CMDCTX = v;
     },
     get undo() {
-      return CMDUNDO;
+      return CMDUNDO2;
     },
     get seq() {
       return CMDSEQ;
@@ -9998,14 +10188,14 @@ function campActions(P) {
   function cmdSaveLog2() {
     return cmdSaveLog(THREAD_DEPS);
   }
-  function cmdLogAdd2(m) {
-    return cmdLogAdd(THREAD_DEPS, m);
+  function cmdLogAdd3(m) {
+    return cmdLogAdd2(THREAD_DEPS, m);
   }
   function cmdLogLast2() {
     return cmdLogLast(THREAD_DEPS);
   }
-  function cmdDrawLog2() {
-    return cmdDrawLog(THREAD_DEPS);
+  function cmdDrawLog3() {
+    return cmdDrawLog2(THREAD_DEPS);
   }
   function cmdOptsFor2() {
     return cmdOptsFor(CMDPEND);
@@ -10016,10 +10206,10 @@ function campActions(P) {
   function cmdChipBtn2(c) {
     return cmdChipBtn(c, esc, cmdChipAdd);
   }
-  var CMDHITS = {}, CMDHITN = 0;
+  var CMDHITS2 = {}, CMDHITN = 0;
   function cmdChipAdd(p) {
     CMDHITN++;
-    CMDHITS["h" + CMDHITN] = p;
+    CMDHITS2["h" + CMDHITN] = p;
     return "h" + CMDHITN;
   }
   function cmdRunPlan(p, lbl) {
@@ -10029,7 +10219,7 @@ function campActions(P) {
     }
     CMDPEND = null;
     var label = lbl || p && p.label || "تمام";
-    cmdLogAdd2({ w: "u", t: label });
+    cmdLogAdd3({ w: "u", t: label });
     var res;
     try {
       res = cmdDo(p);
@@ -10051,14 +10241,14 @@ function campActions(P) {
     CMDPEND = null;
     CMDLAST = null;
     CMDCTX = [];
-    CMDUNDO = {};
+    CMDUNDO2 = {};
     CMDSEQ = 0;
     CMDSLEARN = null;
     CMDNOTE = null;
     CMDAMB = null;
     CMDSENT = "";
     CMDASK = null;
-    CMDHITS = {};
+    CMDHITS2 = {};
     CMDHITN = 0;
     try {
       localStorage.removeItem("yawmi.cmd");
@@ -10066,7 +10256,7 @@ function campActions(P) {
       localStorage.removeItem("yawmi.last");
     } catch (e) {
     }
-    cmdDrawLog2();
+    cmdDrawLog3();
     toast("مسحت المحادثة.");
   }
   function cmdClose() {
@@ -10125,7 +10315,7 @@ function campActions(P) {
     box.setAttribute("dir", "rtl");
     box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div><div class="thread" id="cmdThread"></div><div class="lpanel" id="cmdLearn" hidden></div><div class="chatbar"><div class="qr" id="cmdChips"></div><div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off"><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
     document.body.appendChild(box);
-    cmdDrawLog2();
+    cmdDrawLog3();
     cmdDrawLearn2();
     setTimeout(function() {
       var i = gid("cmdIn");
@@ -10160,21 +10350,21 @@ function campActions(P) {
     }
     var opts = cmdOptsFor2();
     if (opts) m.opts = opts;
-    cmdLogAdd2(m);
-    if (res.undo) CMDUNDO[m.id] = res.undo;
+    cmdLogAdd3(m);
+    if (res.undo) CMDUNDO2[m.id] = res.undo;
     if (CMDSLEARN) {
-      cmdLogAdd2({ w: "a", t: "حفظت الجملة دي — المرة الجاية هنفذها على طول.", sys: 1 });
+      cmdLogAdd3({ w: "a", t: "حفظت الجملة دي — المرة الجاية هنفذها على طول.", sys: 1 });
       CMDSLEARN = null;
     }
     if (CMDNOTE) {
-      cmdLogAdd2({ w: "a", t: CMDNOTE.t, sys: 1, act: CMDNOTE.act });
+      cmdLogAdd3({ w: "a", t: CMDNOTE.t, sys: 1, act: CMDNOTE.act });
       CMDNOTE = null;
     }
     try {
       localStorage.setItem("yawmi.last", JSON.stringify(CMDLAST));
     } catch (e) {
     }
-    cmdDrawLog2();
+    cmdDrawLog3();
     if (CMDGEAR) cmdDrawLearn2();
     if (res.close) {
       cmdClose();
@@ -10237,7 +10427,7 @@ function campActions(P) {
   function cmdTitleOk(t, sent) {
     return TITLES.cmdTitleOk(t, sent);
   }
-  var PLANS = plans({ cmdAiUrl, cmdDayGuard, cmdDayPhrase, cmdDigits: cmdDigits2, cmdDo, cmdDone, cmdDrawLog: cmdDrawLog2, cmdFind, cmdHourHit, cmdItemWords, cmdLogAdd: cmdLogAdd2, cmdMultiAsk, cmdNorm: cmdNorm2, cmdPeriodGuard, cmdPick, cmdPlanWords, cmdSanDay: cmdSanDay2, cmdSanOld: cmdSanOld2, cmdSanTime: cmdSanTime2, cmdSharedDay, cmdStripRaw: cmdStripRaw2, cmdTimeFromMs: cmdTimeFromMs2, cmdTimeFromR: cmdTimeFromR2, cmdTitleFix, cmdTitleOk, cmdWaitClear, cmdYesNo, gid, p2: p23, todayKey: todayKey3, val, addDays: addDays2, get CMDPEND() {
+  var PLANS = plans({ cmdAiUrl, cmdDayGuard, cmdDayPhrase, cmdDigits: cmdDigits2, cmdDo, cmdDone, cmdDrawLog: cmdDrawLog3, cmdFind, cmdHourHit, cmdItemWords, cmdLogAdd: cmdLogAdd3, cmdMultiAsk, cmdNorm: cmdNorm2, cmdPeriodGuard, cmdPick, cmdPlanWords, cmdSanDay: cmdSanDay2, cmdSanOld: cmdSanOld2, cmdSanTime: cmdSanTime2, cmdSharedDay, cmdStripRaw: cmdStripRaw2, cmdTimeFromMs: cmdTimeFromMs2, cmdTimeFromR: cmdTimeFromR2, cmdTitleFix, cmdTitleOk, cmdWaitClear, cmdYesNo, gid, p2: p23, todayKey: todayKey3, val, addDays: addDays2, get CMDPEND() {
     return CMDPEND;
   }, set CMDPEND(v) {
     CMDPEND = v;

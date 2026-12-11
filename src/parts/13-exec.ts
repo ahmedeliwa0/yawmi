@@ -7,14 +7,14 @@ var cmdClockWords = W.cmdClockWords, cmdTimeFromR = W.cmdTimeFromR, cmdTimeFromM
 function cmdWhenTxt(p){ return W.cmdWhenTxt(p, todayKey()) }
 
 var CMDNAV = {
-  tasks: function () { ui.dayKey = todayKey(); setTab('day'); A_.openpage('tasks') },
-  notes: function () { ui.dayKey = todayKey(); setTab('day'); A_.openpage('notes') },
+  tasks: function () { ui.dayKey = todayKey(); setTab('day'); (A_ as any).openpage('tasks') },
+  notes: function () { ui.dayKey = todayKey(); setTab('day'); (A_ as any).openpage('notes') },
   spend: function () { (A_ as any).gospend() },
   fun: function () { (A_ as any).gofun() },
   cal: function () { setTab('cal') },
   study: function () { setTab('study') },
-  habits: function () { ui.dayKey = todayKey(); setTab('day'); A_.dsub('habits') },
-  pray: function () { ui.dayKey = todayKey(); setTab('day'); A_.dsub('pray') },
+  habits: function () { ui.dayKey = todayKey(); setTab('day'); (A_ as any).dsub('habits') },
+  pray: function () { ui.dayKey = todayKey(); setTab('day'); (A_ as any).dsub('pray') },
   week: function () { (A_ as any).wgo('week') },
   moments: function () { ui.dayKey = todayKey(); setTab('moments') },
   goals: function () { setTab('goals') }
