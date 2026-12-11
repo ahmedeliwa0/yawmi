@@ -46,7 +46,8 @@ test('a learned hour that has already passed rolls to tomorrow, and noRoll keeps
   H.cmdHourClear();
   H.cmdHourLearn(8, 'pm');                        // 20:00
   const today = Y.key(new Date());
-  const passed = new Date().getHours() >= 20;
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const passed = nowMin > 20 * 60 + 1;   // the same minute rule the code uses
   const rolled = H.cmdHourFix({ h: 8, mi: 0, amb: true }, today, false);
   assert.equal(rolled.tm.h, 20);
   assert.equal(rolled.k, passed ? Y.addDays(today, 1) : today);

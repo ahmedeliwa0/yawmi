@@ -1413,6 +1413,26 @@ function shareGo(D) {
   dl();
 }
 
+// src/screens/chart.ts
+var chart_exports = {};
+__export(chart_exports, {
+  frame: () => frame,
+  topRound: () => topRound
+});
+function topRound(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  if (h <= 0) return "";
+  return "M" + x + " " + (y + h) + "V" + (y + r) + "Q" + x + " " + y + " " + (x + r) + " " + y + "H" + (x + w - r) + "Q" + (x + w) + " " + y + " " + (x + w) + " " + (y + r) + "V" + (y + h) + "Z";
+}
+function frame(W, H, pt, pb, pr, pl, max, ticks, fmt) {
+  var ih = H - pt - pb, s = "";
+  ticks.forEach(function(t) {
+    var y = pt + ih - t / max * ih;
+    s += '<line class="' + (t === 0 ? "base" : "gl") + '" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="' + (W - pr + 6) + '" y="' + (y + 4) + '" text-anchor="start">' + fmt(t) + "</text>";
+  });
+  return s;
+}
+
 // src/data/calc.ts
 var calc_exports = {};
 __export(calc_exports, {
@@ -2414,7 +2434,7 @@ function calendarPage(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.64" };
+  var APP_VER = { name: "0.1.65" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -2808,5 +2828,5 @@ function calendarPage(P) {
   function cmdMultiAsk(...a) {
     return PLANW.cmdMultiAsk(...a);
   }
-  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, CHART: chart_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();

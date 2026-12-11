@@ -51,3 +51,4 @@ declare var TIME: any;
 declare var HOURX: any;
 declare var FINDX: any;
 declare var PLANWORDS: any;
+declare var CHART: any;
