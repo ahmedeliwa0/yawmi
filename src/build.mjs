@@ -81,6 +81,7 @@ import * as LRN from './data/learn';
 import * as DAYX from './screens/actions-day';
 import * as CALPAGE_X from './screens/calendar';
 import * as CALACT from './screens/actions-calendar';
+import * as RIDEACT from './screens/actions-ride';
 import * as CAMPX from './screens/actions-camp';
 `;
 
