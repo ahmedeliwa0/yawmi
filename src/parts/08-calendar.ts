@@ -131,83 +131,20 @@ function calAll(k){
 }
 /* the one calendar new events go into: his pick if it still exists, else his own writable
    primary calendar, else the first writable one. Chosen once, not every time. */
-function calTarget(){
-  var pick=CAL.pick||'';
-  var c=(CAL.cals||[]).filter(function(x){return String(x.id)===String(pick)})[0];
-  if(!c||!c.writable) c=(CAL.cals||[]).filter(function(x){return x.writable&&x.primary})[0]||(CAL.cals||[]).filter(function(x){return x.writable})[0];
-  return c||null;
-}
-function calEnsure(){
-  if(!calNative()){CAL.granted=false; return}
-  var tag=ui.cY+'-'+ui.cM;
-  if(CAL.busy||CAL.loadedFor===tag) return;
-  CAL.busy=true; CAL.loadedFor=tag; CAL.err='';
-  window.YawmiCal.status().then(function(s){
-    CAL.granted=!!(s&&s.granted); CAL.canWrite=!!(s&&s.write);
-    if(!CAL.granted) return null;
-    return window.YawmiCal.calendars().then(function(r){
-      CAL.cals=(r&&r.calendars)||[]; CAL.primary=(r&&r.primary)||'';
-      var ks=calCells();
-      return window.YawmiCal.events(calMs(ks[0]),calMs(ks[ks.length-1])+86400000).then(function(ev){
-        CAL.ev=(ev&&ev.events)||[]; CAL.err=(ev&&ev.err)||'';
-        try{evReconcile()}catch(e){}
-      });
-    });
-  }).catch(function(e){CAL.err=String((e&&(e.message||e))||'')}).then(function(){
-    CAL.busy=false;
-    if(ui.tab==='cal') render();
-    calUpStart();
-  });
-}
-function calAsk(){
-  if(!calNative()) return;
-  CAL.asked=true; CAL.busy=true;
-  window.YawmiCal.request().then(function(s){
-    CAL.granted=!!(s&&s.granted); CAL.canWrite=!!(s&&s.write);
-  }).catch(function(){}).then(function(){
-    CAL.busy=false; CAL.loadedFor='';
-    if(ui.tab==='cal') render();
-  });
-}
+/* the phone-calendar reads live in src/data/phonecal.ts */
+var PHONECAL = PHONECALX.phoneCal({ get CAL(){ return CAL }, calNative:calNative, get ui(){ return ui }, calCells:calCells, calMs:calMs, evReconcile:evReconcile, render:render, get goals(){ return goals }, ptimes:ptimes, PR:PR, WRD:WRD });
+function calTarget(){ return PHONECAL.calTarget() }
+function calEnsure(){ return PHONECAL.calEnsure() }
+function calAsk(){ return PHONECAL.calAsk() }
+function calUpStart(){ return PHONECAL.calUpStart() }
+function calUpPush(){ return PHONECAL.calUpPush() }
+function calOwnTimes(k){ return PHONECAL.calOwnTimes(k) }
 /* ---------- what the home-screen calendar card reads ----------
    The card has to read what the calendar page reads, and it must never say "no appointments"
    just because the app has not looked at the phone's calendar yet. So the app reads the next
    two weeks when it starts, not only when the calendar tab is opened, and records why the list
    could be empty: no permission, still reading, or a read that failed. */
-function calUpStart(){
-  if(!calNative()){CAL.wState='off'; calUpPush(); return}
-  var now=Date.now();
-  window.YawmiCal.status().then(function(s){
-    CAL.granted=!!(s&&s.granted); CAL.canWrite=!!(s&&s.write);
-    if(!CAL.granted){CAL.wState='perm'; return null}
-    return window.YawmiCal.events(now,now+14*86400000).then(function(ev){
-      CAL.wEv=(ev&&ev.events)||[]; CAL.err=(ev&&ev.err)||'';
-      CAL.wState=CAL.err?'err':'ok';
-    });
-  }).catch(function(e){
-    CAL.err=String((e&&(e.message||e))||''); CAL.wState='err';
-  }).then(function(){
-    CAL.wAt=Date.now();
-    calUpPush();
-  });
-}
 /* one push once the answer is in, so the card stops saying "reading" as soon as it can */
-function calUpPush(){
-  if(!CAL.wState||CAL.wState==='wait') return;
-  try{ if(window.yawmiWidgetPush) window.yawmiWidgetPush(true) }catch(e){}
-}
-function calOwnTimes(k){
-  var PT=ptimes(k), wr=(goals.wr&&typeof goals.wr==='object')?goals.wr:{}, out=[];
-  PR.forEach(function(p){out.push({t:PT[p[0]],n:p[1]})});
-  WRD.forEach(function(w){
-    var v=wr[w[0]];
-    if(!v||!/^\d{1,2}:\d{2}$/.test(v)) return;
-    var a=String(v).split(':');
-    out.push({t:(+a[0])+(+a[1])/60,n:w[1]});
-  });
-  out.sort(function(a,b){return a.t-b.t});
-  return out;
-}
 function calView(){
   calEnsure();
   var y=ui.cY, m=ui.cM, tk=todayKey(), ks=calCells(), sel=ui.cSel||tk;
