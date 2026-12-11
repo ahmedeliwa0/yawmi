@@ -1,11 +1,27 @@
+/* ---------- camp + where ---------- */
+/* the camp and the carried tasks live in src/data/camp.ts */
+var CAMP_DEPS:any = {
+  todayKey:todayKey, addDays:addDays, parse:parse,
+  get days(){ return days }, get goals(){ return goals }
+};
+var EVT = CMP.EVT;
+function evName(c){ return CMP.evName(CAMP_DEPS,c) }
+function hl(h){ return CMP.hl(CAMP_DEPS,h) }
+function carryList(){ return CMP.carryList(CAMP_DEPS) }
+function campEnd(c){ return CMP.campEnd(CAMP_DEPS,c) }
+function cgIn(k){ return CMP.cgIn(CAMP_DEPS,k) }
+function campGStat(c,g){ return CMP.campGStat(CAMP_DEPS,c,g) }
+function campProg(c){ return CMP.campProg(CAMP_DEPS,c) }
+function campKeysFor(s,len){ return CMP.campKeysFor(CAMP_DEPS,s,len) }
+function campSum(c,len){ return CMP.campSum(CAMP_DEPS,c,len) }
+function campSumLine(z,len){ return CMP.campSumLine(CAMP_DEPS,z,len) }
+function campInfo(){ return CMP.campInfo(CAMP_DEPS) }
 /* ---------- camp ---------- */
-var EVT=[['sleep','نوم'],['wake','صحيت'],['eat','أكل'],['water','مية'],['work','شغل'],['study','مذاكرة'],['gym','رياضة'],['read','قراءة'],['rest','راحة'],['out','خروج']];
-function evName(c){for(var i=0;i<EVT.length;i++) if(EVT[i][0]===c) return EVT[i][1]; return c}
-function hl(h){return (h%12||12)+' '+(h>=12?'م':'ص')}
 
-/* ---------- accumulated tasks / where am I ---------- */
+
+
 function carryLink(){var n=carryList().length; return n?'<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><span>فيه <b class="num">'+n+'</b> مهمة متراكمة من أيام فاتت</span><button class="btn sm primary" data-act="gocarry">افتحها</button></div></div>':''}
-function carryList(){var tk=todayKey(),out=[]; Object.keys(days).sort().forEach(function(k){ if(k>=tk) return; ((days[k]&&days[k].tasks)||[]).forEach(function(t){ if(!t.d&&!t.mv) out.push({k:k,t:t}) }) }); return out}
+
 function carryMove(k,id,to){
   var d=editDay(k), td=editDay(to||todayKey()), n=0;
   d.tasks.forEach(function(t){
@@ -73,28 +89,19 @@ function whereView(){
 function dr(){return ui.cmDraft||(ui.cmDraft={n:'',d:'',t:'',r:'',gs:[]})}
 function cmSave(){var D=dr(); D.n=val('cmN'); D.d=val('cmD'); D.t=val('cmT'); D.r=val('cmR')}
 function cmDraftGoals(){var g=dr().gs; return '<div class="field-label" style="margin-top:10px;display:block">أهداف المعسكر</div>'+(g.length?'<ul class="list tk">'+g.map(function(x,i){return '<li><span class="tx">'+esc(x)+'</span><button class="x" data-act="cmgdel" data-arg="'+i+'" aria-label="احذف">×</button></li>'}).join('')+'</ul>':'')+'<div class="addmini"><input type="text" id="cmGn0" placeholder="اكتب هدف واضغط أضف" aria-label="هدف المعسكر" data-enter="cmgadd" autocomplete="off"><button class="btn primary" data-act="cmgadd">أضف</button></div>'}
-function campEnd(c){return addDays(c.s,(+c.d||1)-1)}
-function cgIn(k){var ci=campInfo(); return !!(ci&&k>=ci.c.s&&k<=campEnd(ci.c))}
-function campGStat(c,g){var st=(g.s&&g.s>c.s)?g.s:c.s, en=campEnd(c), tk=todayKey(), n=0, t=0; if(en>tk) en=tk; for(var k=st;k<=en;k=addDays(k,1)){n++; if(days[k]&&days[k].cg&&days[k].cg[g.id]) t++} return {n:n,t:t}}
-function campProg(c){var g=(c&&c.gs)||[]; if(g.length){var n=0,t=0; g.forEach(function(x){var q=campGStat(c,x); n+=q.n; t+=q.t}); return n?Math.round(t/n*100):0} return Math.max(0,Math.min(100,+(c&&c.p)||0))}
+
+
+
+
 function cgPage(k,d){
   var c=goals.camp, g=((c&&c.gs)||[]).filter(function(x){return !x.s||x.s<=k}), n=Math.round((parse(k)-parse(c.s))/864e5)+1, done=g.filter(function(x){return d.cg&&d.cg[x.id]}).length;
   var h='<div class="card"><h2>أهداف المعسكر <small class="num">يوم '+n+' من '+c.d+(g.length?' · '+done+' من '+g.length:'')+'</small></h2>';
   if(!g.length) return h+'<div class="empty">مفيش أهداف لسه. ضيفها من تاب المعسكر (☰).</div></div>';
   return h+'<ul class="list tk">'+g.map(function(x){var on=!!(d.cg&&d.cg[x.id]); return '<li><button class="check" role="checkbox" aria-checked="'+on+'" data-act="cgt" data-arg="'+x.id+'" aria-label="تم">'+(on?'✓':'')+'</button><span class="tx">'+esc(x.t)+'</span></li>'}).join('')+'</ul></div>';
 }
-function campKeysFor(s,len){var a=[]; for(var i=0;i<len;i++) a.push(addDays(s,i)); return a}
-function campSum(c,len){
-  var ks=campKeysFor(c.s,len), S=campStats(ks), A=agg(ks), tr=0, best=null, worst=null;
-  A.per.forEach(function(p){ if(p.m.tracked){tr++; if(!best||p.m.score>best.sc) best={k:p.k,sc:p.m.score}; if(!worst||p.m.score<worst.sc) worst={k:p.k,sc:p.m.score}} });
-  var g=(c.gs||[]).map(function(x){var q=campGStat(c,x); return {t:x.t,x:q.t,n:q.n}});
-  return {tr:tr,avg:A.avg==null?null:Math.round(A.avg),done:A.done,total:A.total,pray:A.pray,spend:A.spend,bikeKm:A.bikeKm,e:avgA(S.e),m:avgA(S.m),f:avgA(S.f),hp:S.hp,ev:S.ev,gp:campProg(c),g:g,best:best&&best.k,worst:worst&&worst.k};
-}
-function campSumLine(z,len){
-  if(!z) return '';
-  var a=['مسجّل '+z.tr+' من '+len+' يوم']; if(z.avg!=null) a.push('درجة اليوم '+z.avg+'%'); if(z.g&&z.g.length) a.push('أهداف '+z.gp+'%'); if(z.total) a.push('مهام '+z.done+'/'+z.total); a.push('صلوات '+(z.pray||0)); if(z.e!=null) a.push('طاقة '+z.e); if(z.m!=null) a.push('مزاج '+z.m); if(z.f!=null) a.push('تركيز '+z.f); if(z.hp!=null) a.push('عادات '+z.hp+'%');
-  return a.join(' · ');
-}
+
+
+
 function campStatsCard(Z,len){
   var row=function(l,v){return v==null?'':'<li><span class="tx">'+l+'</span><span class="meta num" style="font-size:16px;color:var(--ink)">'+v+'</span></li>'};
   var evs='';
@@ -118,7 +125,7 @@ function campView(){
     return '<li style="display:block"><div class="row" style="justify-content:space-between"><b>'+esc(x.n||'معسكر')+'</b><button class="x" data-act="delcamp" data-arg="'+o.i+'" aria-label="احذف">×</button></div><div class="muted num" style="font-size:13px">'+shortD(x.s)+' ← '+shortD(x.e)+' · '+x.len+' من '+x.d+' يوم · تقدّم الهدف '+(x.p||0)+'%</div>'+(x.t?'<div style="font-size:14px">'+esc(x.t)+'</div>':'')+((x.z&&x.z.g&&x.z.g.length)?'<div class="muted" style="font-size:13px;margin-top:4px">'+x.z.g.map(function(g){return esc(g.t)+' '+g.x+'/'+g.n}).join(' · ')+'</div>':'')+'<div class="muted num" style="font-size:13px;margin-top:4px">'+campSumLine(x.z,x.len)+'</div></li>'}).join('')+'</ul>';
   return h+'</div></div>';
 }
-function campInfo(){var c=goals.camp; if(!c||!c.s||!(+c.d>0)) return null; var n=Math.round((parse(todayKey())-parse(c.s))/864e5)+1; n=Math.max(1,n); return {c:c,n:n,left:Math.max(0,+c.d-n)}}
+
 function openSleep(){
   var tk=todayKey(), last=null;
   [addDays(tk,-2),addDays(tk,-1),tk].forEach(function(k){var d=days[k]; if(!d) return; (d.ev||[]).forEach(function(e){if((e.k==='sleep'||e.k==='wake')&&(!last||e.at>last.at)) last=e})});

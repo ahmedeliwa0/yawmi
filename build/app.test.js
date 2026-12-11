@@ -744,6 +744,110 @@ function calcPrayN(D, d) {
   return n;
 }
 
+// src/data/camp.ts
+var camp_exports = {};
+__export(camp_exports, {
+  EVT: () => EVT,
+  campEnd: () => campEnd,
+  campGStat: () => campGStat,
+  campInfo: () => campInfo,
+  campKeysFor: () => campKeysFor,
+  campProg: () => campProg,
+  campSum: () => campSum,
+  campSumLine: () => campSumLine,
+  carryList: () => carryList,
+  cgIn: () => cgIn,
+  evName: () => evName,
+  hl: () => hl
+});
+var EVT = [["sleep", "نوم"], ["wake", "صحيت"], ["eat", "أكل"], ["water", "مية"], ["work", "شغل"], ["study", "مذاكرة"], ["gym", "رياضة"], ["read", "قراءة"], ["rest", "راحة"], ["out", "خروج"]];
+function campEnd(D, c) {
+  return D.addDays(c.s, (+c.d || 1) - 1);
+}
+function cgIn(D, k) {
+  var ci = campInfo(D);
+  return !!(ci && k >= ci.c.s && k <= campEnd(D, ci.c));
+}
+function campGStat(D, c, g) {
+  var st = g.s && g.s > c.s ? g.s : c.s, en = campEnd(D, c), tk = D.todayKey(), n = 0, t = 0;
+  if (en > tk) en = tk;
+  for (var k = st; k <= en; k = D.addDays(k, 1)) {
+    n++;
+    if (D.days[k] && D.days[k].cg && D.days[k].cg[g.id]) t++;
+  }
+  return { n, t };
+}
+function campProg(D, c) {
+  var g = c && c.gs || [];
+  if (g.length) {
+    var n = 0, t = 0;
+    g.forEach(function(x) {
+      var q = campGStat(D, c, x);
+      n += q.n;
+      t += q.t;
+    });
+    return n ? Math.round(t / n * 100) : 0;
+  }
+  return Math.max(0, Math.min(100, +(c && c.p) || 0));
+}
+function campKeysFor(D, s, len) {
+  var a = [];
+  for (var i = 0; i < len; i++) a.push(D.addDays(s, i));
+  return a;
+}
+function campSum(D, c, len) {
+  var ks = campKeysFor(D, c.s, len), S = campStats(ks), A = agg(ks), tr = 0, best = null, worst = null;
+  A.per.forEach(function(p) {
+    if (p.m.tracked) {
+      tr++;
+      if (!best || p.m.score > best.sc) best = { k: p.k, sc: p.m.score };
+      if (!worst || p.m.score < worst.sc) worst = { k: p.k, sc: p.m.score };
+    }
+  });
+  var g = (c.gs || []).map(function(x) {
+    var q = campGStat(D, c, x);
+    return { t: x.t, x: q.t, n: q.n };
+  });
+  return { tr, avg: A.avg == null ? null : Math.round(A.avg), done: A.done, total: A.total, pray: A.pray, spend: A.spend, bikeKm: A.bikeKm, e: avgA(S.e), m: avgA(S.m), f: avgA(S.f), hp: S.hp, ev: S.ev, gp: campProg(D, c), g, best: best && best.k, worst: worst && worst.k };
+}
+function campSumLine(D, z, len) {
+  if (!z) return "";
+  var a = ["مسجّل " + z.tr + " من " + len + " يوم"];
+  if (z.avg != null) a.push("درجة اليوم " + z.avg + "%");
+  if (z.g && z.g.length) a.push("أهداف " + z.gp + "%");
+  if (z.total) a.push("مهام " + z.done + "/" + z.total);
+  a.push("صلوات " + (z.pray || 0));
+  if (z.e != null) a.push("طاقة " + z.e);
+  if (z.m != null) a.push("مزاج " + z.m);
+  if (z.f != null) a.push("تركيز " + z.f);
+  if (z.hp != null) a.push("عادات " + z.hp + "%");
+  return a.join(" · ");
+}
+function campInfo(D) {
+  var c = D.goals.camp;
+  if (!c || !c.s || !(+c.d > 0)) return null;
+  var n = Math.round((D.parse(D.todayKey()) - D.parse(c.s)) / 864e5) + 1;
+  n = Math.max(1, n);
+  return { c, n, left: Math.max(0, +c.d - n) };
+}
+function carryList(D) {
+  var tk = D.todayKey(), out = [];
+  Object.keys(D.days).sort().forEach(function(k) {
+    if (k >= tk) return;
+    (D.days[k] && D.days[k].tasks || []).forEach(function(t) {
+      if (!t.d && !t.mv) out.push({ k, t });
+    });
+  });
+  return out;
+}
+function evName(D, c) {
+  for (var i = 0; i < EVT.length; i++) if (EVT[i][0] === c) return EVT[i][1];
+  return c;
+}
+function hl(D, h) {
+  return (h % 12 || 12) + " " + (h >= 12 ? "م" : "ص");
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -1298,5 +1402,5 @@ function calcPrayN(D, d) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();

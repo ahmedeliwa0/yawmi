@@ -1369,6 +1369,95 @@ function calcPrayN(D, d) {
   return n;
 }
 
+// src/data/camp.ts
+var EVT = [["sleep", "نوم"], ["wake", "صحيت"], ["eat", "أكل"], ["water", "مية"], ["work", "شغل"], ["study", "مذاكرة"], ["gym", "رياضة"], ["read", "قراءة"], ["rest", "راحة"], ["out", "خروج"]];
+function campEnd(D, c) {
+  return D.addDays(c.s, (+c.d || 1) - 1);
+}
+function cgIn(D, k) {
+  var ci = campInfo(D);
+  return !!(ci && k >= ci.c.s && k <= campEnd(D, ci.c));
+}
+function campGStat(D, c, g) {
+  var st = g.s && g.s > c.s ? g.s : c.s, en = campEnd(D, c), tk = D.todayKey(), n = 0, t = 0;
+  if (en > tk) en = tk;
+  for (var k = st; k <= en; k = D.addDays(k, 1)) {
+    n++;
+    if (D.days[k] && D.days[k].cg && D.days[k].cg[g.id]) t++;
+  }
+  return { n, t };
+}
+function campProg(D, c) {
+  var g = c && c.gs || [];
+  if (g.length) {
+    var n = 0, t = 0;
+    g.forEach(function(x) {
+      var q = campGStat(D, c, x);
+      n += q.n;
+      t += q.t;
+    });
+    return n ? Math.round(t / n * 100) : 0;
+  }
+  return Math.max(0, Math.min(100, +(c && c.p) || 0));
+}
+function campKeysFor(D, s, len) {
+  var a = [];
+  for (var i = 0; i < len; i++) a.push(D.addDays(s, i));
+  return a;
+}
+function campSum(D, c, len) {
+  var ks = campKeysFor(D, c.s, len), S = campStats(ks), A = agg(ks), tr = 0, best = null, worst = null;
+  A.per.forEach(function(p) {
+    if (p.m.tracked) {
+      tr++;
+      if (!best || p.m.score > best.sc) best = { k: p.k, sc: p.m.score };
+      if (!worst || p.m.score < worst.sc) worst = { k: p.k, sc: p.m.score };
+    }
+  });
+  var g = (c.gs || []).map(function(x) {
+    var q = campGStat(D, c, x);
+    return { t: x.t, x: q.t, n: q.n };
+  });
+  return { tr, avg: A.avg == null ? null : Math.round(A.avg), done: A.done, total: A.total, pray: A.pray, spend: A.spend, bikeKm: A.bikeKm, e: avgA(S.e), m: avgA(S.m), f: avgA(S.f), hp: S.hp, ev: S.ev, gp: campProg(D, c), g, best: best && best.k, worst: worst && worst.k };
+}
+function campSumLine(D, z, len) {
+  if (!z) return "";
+  var a = ["مسجّل " + z.tr + " من " + len + " يوم"];
+  if (z.avg != null) a.push("درجة اليوم " + z.avg + "%");
+  if (z.g && z.g.length) a.push("أهداف " + z.gp + "%");
+  if (z.total) a.push("مهام " + z.done + "/" + z.total);
+  a.push("صلوات " + (z.pray || 0));
+  if (z.e != null) a.push("طاقة " + z.e);
+  if (z.m != null) a.push("مزاج " + z.m);
+  if (z.f != null) a.push("تركيز " + z.f);
+  if (z.hp != null) a.push("عادات " + z.hp + "%");
+  return a.join(" · ");
+}
+function campInfo(D) {
+  var c = D.goals.camp;
+  if (!c || !c.s || !(+c.d > 0)) return null;
+  var n = Math.round((D.parse(D.todayKey()) - D.parse(c.s)) / 864e5) + 1;
+  n = Math.max(1, n);
+  return { c, n, left: Math.max(0, +c.d - n) };
+}
+function carryList(D) {
+  var tk = D.todayKey(), out = [];
+  Object.keys(D.days).sort().forEach(function(k) {
+    if (k >= tk) return;
+    (D.days[k] && D.days[k].tasks || []).forEach(function(t) {
+      if (!t.d && !t.mv) out.push({ k, t });
+    });
+  });
+  return out;
+}
+function evName(D, c) {
+  for (var i = 0; i < EVT.length; i++) if (EVT[i][0] === c) return EVT[i][1];
+  return c;
+}
+function hl(D, h) {
+  return (h % 12 || 12) + " " + (h >= 12 ? "م" : "ص");
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -2508,7 +2597,7 @@ function calcPrayN(D, d) {
   }
   function scoreItems(gs) {
     return gs.map(function(g) {
-      var a = agg(g.keys), single = g.keys.length === 1, v = a.avg, det;
+      var a = agg2(g.keys), single = g.keys.length === 1, v = a.avg, det;
       if (a.tracked) det = rr("الصلاة", single ? a.pray + " من 5" : a.pray + " صلاة") + rr("المهام", a.total ? a.done + " من " + a.total : "مفيش مهام") + (single ? "" : rr("أيام مسجلة", a.tracked + " من " + g.keys.length));
       else det = '<div class="rd-empty">مفيش تسجيل في ' + (single ? "اليوم ده" : "الفترة دي") + ".</div>";
       return { label: g.label, v, n: v == null ? null : Math.round(v), dec: false, big: v == null ? "—" : String(Math.round(v)), unit: v == null ? "" : "%", title: g.title, det };
@@ -2516,7 +2605,7 @@ function calcPrayN(D, d) {
   }
   function prayItems(gs) {
     return gs.map(function(g) {
-      var a = agg(g.keys), single = g.keys.length === 1, len = single ? 1 : Math.max(1, elapsedN(g.keys)), av = single ? a.pray : r2(a.pray / len), det;
+      var a = agg2(g.keys), single = g.keys.length === 1, len = single ? 1 : Math.max(1, elapsedN(g.keys)), av = single ? a.pray : r2(a.pray / len), det;
       if (single) {
         var d = days[g.k];
         det = PR2.map(function(x) {
@@ -2543,7 +2632,7 @@ function calcPrayN(D, d) {
   }
   function spendItems(gs) {
     return gs.map(function(g) {
-      var a = agg(g.keys), single = g.keys.length === 1, v = a.spend, det;
+      var a = agg2(g.keys), single = g.keys.length === 1, v = a.spend, det;
       if (single) {
         var d = days[g.k], ex = d && d.expenses || [];
         det = ex.length ? ex.map(function(x) {
@@ -2570,7 +2659,7 @@ function calcPrayN(D, d) {
   }
   function funItems(gs) {
     return gs.map(function(g) {
-      var a = agg(g.keys), single = g.keys.length === 1, v = a.bikeKm, det;
+      var a = agg2(g.keys), single = g.keys.length === 1, v = a.bikeKm, det;
       if (single) {
         var d = days[g.k], B = bikeStats(d);
         det = B.n ? d.bike.map(function(b) {
@@ -2689,7 +2778,7 @@ function calcPrayN(D, d) {
       return num(t);
     }, color: "--spend", aria: "المصروفات", h: 190, sel: defSel(gs, items, mode, ui.eAnchor), legend: '<span><i class="dot" style="background:var(--spend)"></i>' + (mode === "year" ? "مصروفات كل شهر (جنيه)" : "مصروفات كل يوم (جنيه)") + "</span>" }) + (rows ? '<div class="meters" style="margin-top:14px">' + rows + "</div>" : "") + "</div>";
   }
-  function agg(keys) {
+  function agg2(keys) {
     var r = { n: keys.length, tracked: 0, scoreSum: 0, pray: 0, done: 0, total: 0, per: [], bikeKm: 0, bikeKmT: 0, bikeMin: 0, rides: 0, bikeDays: 0, spend: 0, spendBy: {} };
     keys.forEach(function(k) {
       var m = dayM(k), d = days[k];
@@ -3149,7 +3238,7 @@ function calcPrayN(D, d) {
     if (ui.page === "notes") return notesPage;
     var pTasks = h, pFun = funCard(k, d), pg = ui.dsub || "pray", own = ui.tab === "spend" || ui.tab === "moments" || ui.tab === "fun";
     if (own) pg = ui.tab;
-    var PG = [["pray", "الصلاة", "--pc-pray"], ["tasks", "المهام والملاحظات", "--task"], ["habits", cgIn(k) ? "العادات والأهداف" : "العادات", "--camp"], ["rv", "مراجعة اليوم", "--camp"], ["wr", "مراجعة الأسبوع", "--camp"]];
+    var PG = [["pray", "الصلاة", "--pc-pray"], ["tasks", "المهام والملاحظات", "--task"], ["habits", cgIn2(k) ? "العادات والأهداف" : "العادات", "--camp"], ["rv", "مراجعة اليوم", "--camp"], ["wr", "مراجعة الأسبوع", "--camp"]];
     var HID = { fun: ["الرحلات", "--fun"], carry: ["متراكمة", "--task"], moments: ["لحظات مثيرة", "--log"], spend: ["المصروفات", "--spend"] };
     if (pg === "cgoals") pg = "habits";
     if (pg === "quick") pg = "pray";
@@ -3274,7 +3363,7 @@ function calcPrayN(D, d) {
     weeks.forEach(function(ws, wi) {
       var keys = [];
       for (var j = 0; j < 7; j++) keys.push(addDays(ws, j));
-      var W = agg(keys), selK = ui.sel[ws];
+      var W = agg2(keys), selK = ui.sel[ws];
       if (!selK && keys.indexOf(tk) >= 0) selK = tk;
       h += '<section class="week" aria-label="الأسبوع ' + (wi + 1) + '"><div class="week-h"><b>الأسبوع ' + (wi + 1) + ' <span class="num">· ' + rangeLabel(keys[0], keys[6]) + '</span></b><span class="num">' + (W.avg == null ? "لسه" : Math.round(W.avg) + "%") + (W.bikeKm ? " · 🚲 " + num(W.bikeKm) + " كم" : "") + '</span></div><div class="daysrow">';
       keys.forEach(function(dk, di) {
@@ -3329,12 +3418,12 @@ function calcPrayN(D, d) {
   }
   function reviewView() {
     CH = {};
-    var mode = ui.eMode, keys = evalKeys(ui.eAnchor, mode), A = agg(keys), W = PW(mode);
+    var mode = ui.eMode, keys = evalKeys(ui.eAnchor, mode), A = agg2(keys), W = PW(mode);
     var pk0 = evalKeys(shiftAnchor(ui.eAnchor, mode, -1), mode), tk0 = todayKey(), el0 = keys.filter(function(k) {
       return k <= tk0;
     }).length;
     PARTIAL = mode !== "day" && el0 > 0 && el0 < keys.length && keys[0] <= tk0;
-    var P = agg(PARTIAL ? pk0.slice(0, el0) : pk0);
+    var P = agg2(PARTIAL ? pk0.slice(0, el0) : pk0);
     var ed = parse(ui.eAnchor), tk = todayKey();
     var title = mode === "day" ? longDate(ui.eAnchor) : mode === "week" ? rangeLabel(keys[0], keys[keys.length - 1]) : mode === "month" ? MONTHS[ed.getMonth()] + " " + ed.getFullYear() : String(ed.getFullYear());
     var cur = mode === "day" ? ui.eAnchor === tk : mode === "week" ? weekStart(tk) === weekStart(ui.eAnchor) : mode === "month" ? tk.slice(0, 7) === ui.eAnchor.slice(0, 7) : tk.slice(0, 4) === ui.eAnchor.slice(0, 4);
@@ -3390,27 +3479,54 @@ function calcPrayN(D, d) {
   function gLbl(m, k) {
     return m === "week" ? rangeLabel(k, addDays(k, 6)) : m === "month" ? MONTHS[+k.slice(5, 7) - 1] + " " + k.slice(0, 4) : k;
   }
-  var EVT = [["sleep", "نوم"], ["wake", "صحيت"], ["eat", "أكل"], ["water", "مية"], ["work", "شغل"], ["study", "مذاكرة"], ["gym", "رياضة"], ["read", "قراءة"], ["rest", "راحة"], ["out", "خروج"]];
-  function evName(c) {
-    for (var i = 0; i < EVT.length; i++) if (EVT[i][0] === c) return EVT[i][1];
-    return c;
+  var CAMP_DEPS = {
+    todayKey,
+    addDays,
+    parse,
+    get days() {
+      return days;
+    },
+    get goals() {
+      return goals;
+    }
+  };
+  var EVT2 = EVT;
+  function evName2(c) {
+    return evName(CAMP_DEPS, c);
   }
-  function hl(h) {
-    return (h % 12 || 12) + " " + (h >= 12 ? "م" : "ص");
+  function hl2(h) {
+    return hl(CAMP_DEPS, h);
+  }
+  function carryList2() {
+    return carryList(CAMP_DEPS);
+  }
+  function campEnd2(c) {
+    return campEnd(CAMP_DEPS, c);
+  }
+  function cgIn2(k) {
+    return cgIn(CAMP_DEPS, k);
+  }
+  function campGStat2(c, g) {
+    return campGStat(CAMP_DEPS, c, g);
+  }
+  function campProg2(c) {
+    return campProg(CAMP_DEPS, c);
+  }
+  function campKeysFor2(s, len) {
+    return campKeysFor(CAMP_DEPS, s, len);
+  }
+  function campSum2(c, len) {
+    return campSum(CAMP_DEPS, c, len);
+  }
+  function campSumLine2(z, len) {
+    return campSumLine(CAMP_DEPS, z, len);
+  }
+  function campInfo2() {
+    return campInfo(CAMP_DEPS);
   }
   function carryLink() {
-    var n = carryList().length;
+    var n = carryList2().length;
     return n ? '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><span>فيه <b class="num">' + n + '</b> مهمة متراكمة من أيام فاتت</span><button class="btn sm primary" data-act="gocarry">افتحها</button></div></div>' : "";
-  }
-  function carryList() {
-    var tk = todayKey(), out = [];
-    Object.keys(days).sort().forEach(function(k) {
-      if (k >= tk) return;
-      (days[k] && days[k].tasks || []).forEach(function(t) {
-        if (!t.d && !t.mv) out.push({ k, t });
-      });
-    });
-    return out;
   }
   function carryMove(k, id, to) {
     var d = editDay2(k), td = editDay2(to || todayKey()), n = 0;
@@ -3425,7 +3541,7 @@ function calcPrayN(D, d) {
     return n;
   }
   function carryPage() {
-    var L = carryList(), h = '<div class="card"><h2>مهام متراكمة' + (L.length ? ' <small class="num">' + L.length + "</small>" : "") + "</h2>";
+    var L = carryList2(), h = '<div class="card"><h2>مهام متراكمة' + (L.length ? ' <small class="num">' + L.length + "</small>" : "") + "</h2>";
     if (!L.length) return h + '<div class="empty">مفيش مهام متراكمة. كله اتنفذ أو اترحّل ✓</div></div>';
     h += '<div class="row" style="gap:8px;margin:6px 0 4px"><button class="btn sm primary" data-act="cmvall">رحّل الكل لليوم</button></div>';
     var by = {};
@@ -3498,12 +3614,12 @@ function calcPrayN(D, d) {
       for (var i = 0; i < n; i++) a.push(addDays(tk, -(i + off)));
       return a;
     };
-    var a7 = agg(K(7, 0)), p7 = agg(K(7, 7)), a30 = agg(K(30, 0));
+    var a7 = agg2(K(7, 0)), p7 = agg2(K(7, 7)), a30 = agg2(K(30, 0));
     var dd = a7.avg != null && p7.avg != null ? Math.round(a7.avg - p7.avg) : null;
     var row = function(l, v, act) {
       return (act ? '<button class="row" data-act="' + act + '" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:inherit;justify-content:space-between;padding:9px 0;cursor:pointer">' : '<div class="row" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)">') + '<span class="muted">' + l + '</span><b class="num">' + v + (act ? " ‹" : "") + "</b>" + (act ? "</button>" : "</div>");
     };
-    var cl = carryList().length, ci = campInfo(), st2 = null, sa = 0;
+    var cl = carryList2().length, ci = campInfo2(), st2 = null, sa = 0;
     (goals.g || []).forEach(function(x) {
       if (glowC(x)) return;
       var a = Math.round((parse(tk) - parse(x.lt || x.s || tk)) / 864e5);
@@ -3533,35 +3649,6 @@ function calcPrayN(D, d) {
       return '<li><span class="tx">' + esc(x) + '</span><button class="x" data-act="cmgdel" data-arg="' + i + '" aria-label="احذف">×</button></li>';
     }).join("") + "</ul>" : "") + '<div class="addmini"><input type="text" id="cmGn0" placeholder="اكتب هدف واضغط أضف" aria-label="هدف المعسكر" data-enter="cmgadd" autocomplete="off"><button class="btn primary" data-act="cmgadd">أضف</button></div>';
   }
-  function campEnd(c) {
-    return addDays(c.s, (+c.d || 1) - 1);
-  }
-  function cgIn(k) {
-    var ci = campInfo();
-    return !!(ci && k >= ci.c.s && k <= campEnd(ci.c));
-  }
-  function campGStat(c, g) {
-    var st2 = g.s && g.s > c.s ? g.s : c.s, en = campEnd(c), tk = todayKey(), n = 0, t = 0;
-    if (en > tk) en = tk;
-    for (var k = st2; k <= en; k = addDays(k, 1)) {
-      n++;
-      if (days[k] && days[k].cg && days[k].cg[g.id]) t++;
-    }
-    return { n, t };
-  }
-  function campProg(c) {
-    var g = c && c.gs || [];
-    if (g.length) {
-      var n = 0, t = 0;
-      g.forEach(function(x) {
-        var q = campGStat(c, x);
-        n += q.n;
-        t += q.t;
-      });
-      return n ? Math.round(t / n * 100) : 0;
-    }
-    return Math.max(0, Math.min(100, +(c && c.p) || 0));
-  }
   function cgPage(k, d) {
     var c = goals.camp, g = (c && c.gs || []).filter(function(x) {
       return !x.s || x.s <= k;
@@ -3575,39 +3662,6 @@ function calcPrayN(D, d) {
       return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="cgt" data-arg="' + x.id + '" aria-label="تم">' + (on ? "✓" : "") + '</button><span class="tx">' + esc(x.t) + "</span></li>";
     }).join("") + "</ul></div>";
   }
-  function campKeysFor(s, len) {
-    var a = [];
-    for (var i = 0; i < len; i++) a.push(addDays(s, i));
-    return a;
-  }
-  function campSum(c, len) {
-    var ks = campKeysFor(c.s, len), S = campStats(ks), A = agg(ks), tr = 0, best = null, worst = null;
-    A.per.forEach(function(p) {
-      if (p.m.tracked) {
-        tr++;
-        if (!best || p.m.score > best.sc) best = { k: p.k, sc: p.m.score };
-        if (!worst || p.m.score < worst.sc) worst = { k: p.k, sc: p.m.score };
-      }
-    });
-    var g = (c.gs || []).map(function(x) {
-      var q = campGStat(c, x);
-      return { t: x.t, x: q.t, n: q.n };
-    });
-    return { tr, avg: A.avg == null ? null : Math.round(A.avg), done: A.done, total: A.total, pray: A.pray, spend: A.spend, bikeKm: A.bikeKm, e: avgA(S.e), m: avgA(S.m), f: avgA(S.f), hp: S.hp, ev: S.ev, gp: campProg(c), g, best: best && best.k, worst: worst && worst.k };
-  }
-  function campSumLine(z, len) {
-    if (!z) return "";
-    var a = ["مسجّل " + z.tr + " من " + len + " يوم"];
-    if (z.avg != null) a.push("درجة اليوم " + z.avg + "%");
-    if (z.g && z.g.length) a.push("أهداف " + z.gp + "%");
-    if (z.total) a.push("مهام " + z.done + "/" + z.total);
-    a.push("صلوات " + (z.pray || 0));
-    if (z.e != null) a.push("طاقة " + z.e);
-    if (z.m != null) a.push("مزاج " + z.m);
-    if (z.f != null) a.push("تركيز " + z.f);
-    if (z.hp != null) a.push("عادات " + z.hp + "%");
-    return a.join(" · ");
-  }
   function campStatsCard(Z, len) {
     var row = function(l, v) {
       return v == null ? "" : '<li><span class="tx">' + l + '</span><span class="meta num" style="font-size:16px;color:var(--ink)">' + v + "</span></li>";
@@ -3620,10 +3674,10 @@ function calcPrayN(D, d) {
     return '<div class="card"><h2>إحصائيات المعسكر</h2><div class="muted" style="font-size:13px;margin-bottom:6px">كل اللي حصل في أيام المعسكر: المهام والصلاة والعادات والمراجعة والصرف وغيرهم.</div><ul class="list">' + rows + "</ul>" + (evs ? '<div class="subj-sum" style="margin-top:12px">' + evs + "</div>" : "") + "</div>";
   }
   function campView() {
-    var ci = campInfo(), c = goals.camp, h = '<div class="pg" style="--pc:var(--camp)">' + campCard();
+    var ci = campInfo2(), c = goals.camp, h = '<div class="pg" style="--pc:var(--camp)">' + campCard();
     if (ci) {
       var len = Math.min(ci.n, +c.d);
-      h += campStatsCard(campSum(c, len), len);
+      h += campStatsCard(campSum2(c, len), len);
       if (ci.n > c.d) h += '<div class="card"><div class="muted">مدة المعسكر خلّصت. اضغط "إنهاء المعسكر" عشان نتيجته تتحفظ في السجل.</div></div>';
     }
     var hist = goals.camps || [];
@@ -3635,16 +3689,9 @@ function calcPrayN(D, d) {
       var x = o.x;
       return '<li style="display:block"><div class="row" style="justify-content:space-between"><b>' + esc(x.n || "معسكر") + '</b><button class="x" data-act="delcamp" data-arg="' + o.i + '" aria-label="احذف">×</button></div><div class="muted num" style="font-size:13px">' + shortD(x.s) + " ← " + shortD(x.e) + " · " + x.len + " من " + x.d + " يوم · تقدّم الهدف " + (x.p || 0) + "%</div>" + (x.t ? '<div style="font-size:14px">' + esc(x.t) + "</div>" : "") + (x.z && x.z.g && x.z.g.length ? '<div class="muted" style="font-size:13px;margin-top:4px">' + x.z.g.map(function(g) {
         return esc(g.t) + " " + g.x + "/" + g.n;
-      }).join(" · ") + "</div>" : "") + '<div class="muted num" style="font-size:13px;margin-top:4px">' + campSumLine(x.z, x.len) + "</div></li>";
+      }).join(" · ") + "</div>" : "") + '<div class="muted num" style="font-size:13px;margin-top:4px">' + campSumLine2(x.z, x.len) + "</div></li>";
     }).join("") + "</ul>";
     return h + "</div></div>";
-  }
-  function campInfo() {
-    var c = goals.camp;
-    if (!c || !c.s || !(+c.d > 0)) return null;
-    var n = Math.round((parse(todayKey()) - parse(c.s)) / 864e5) + 1;
-    n = Math.max(1, n);
-    return { c, n, left: Math.max(0, +c.d - n) };
   }
   function openSleep() {
     var tk = todayKey(), last = null;
@@ -3815,7 +3862,7 @@ function calcPrayN(D, d) {
     return habsPage(k, d);
   }
   function habitsPage(k, d) {
-    return (cgIn(k) ? cgPage(k, d) : "") + habitsPage0(k, d);
+    return (cgIn2(k) ? cgPage(k, d) : "") + habitsPage0(k, d);
   }
   function habsxView() {
     var f = ui.hf = ui.hf || { perm: true, n: 30, lv: false, t: "", lvs: [], q: false }, ed = ui.hedit, tk = todayKey();
@@ -3872,21 +3919,21 @@ function calcPrayN(D, d) {
     return h + '<label class="field-label" for="' + rid + '" style="margin-top:14px;display:block">أهم درس النهارده</label><textarea id="' + rid + '" rows="3" style="width:100%" placeholder="اكتب أهم حاجة اتعلمتها" aria-label="الدرس">' + esc(r.l || "") + '</textarea><div style="margin-top:12px"><button class="btn primary" data-act="rvsave">احفظ</button></div></div>';
   }
   function campCard() {
-    var ci = campInfo(), c = goals.camp || {};
+    var ci = campInfo2(), c = goals.camp || {};
     if (!ci) return '<div class="card"><h2>معسكر مغلق</h2><label class="field-label" for="cmN">اسم المعسكر</label><input type="text" id="cmN" value="' + esc(dr().n) + '" placeholder="اسم المعسكر" autocomplete="off"><label class="field-label" for="cmD" style="margin-top:10px;display:block">عدد الأيام</label><input type="text" id="cmD" inputmode="numeric" value="' + esc(dr().d) + '" placeholder="90" autocomplete="off"><label class="field-label" for="cmT" style="margin-top:10px;display:block">الهدف الكبير</label><input type="text" id="cmT" value="' + esc(dr().t) + '" placeholder="الهدف اللي داخل عشانه" autocomplete="off">' + cmDraftGoals() + '<label class="field-label" for="cmR" style="margin-top:10px;display:block">تذكير يومي (اختياري)</label><input type="time" id="cmR" value="' + esc(dr().r) + '"><div style="margin-top:12px"><button class="btn primary" data-act="campstart">ابدأ المعسكر</button></div></div>';
-    var pct = Math.min(100, Math.round(ci.n / c.d * 100)), pr = campProg(c);
+    var pct = Math.min(100, Math.round(ci.n / c.d * 100)), pr = campProg2(c);
     function bar(v, col2) {
       return '<span class="track" style="display:block;margin:6px 0 14px"><span style="width:' + v + "%;background:" + col2 + '"></span></span>';
     }
     return '<div class="card"><h2>' + esc(c.n || "المعسكر") + ' <small class="num">يوم ' + Math.min(ci.n, c.d) + " من " + c.d + "</small></h2>" + (c.t ? '<div style="font-size:16px;margin-bottom:12px">' + esc(c.t) + "</div>" : "") + '<div class="muted num" style="font-size:13px">الوقت ' + pct + "% · فاضل " + ci.left + " يوم</div>" + bar(pct, "var(--camp)") + '<div class="muted num" style="font-size:13px">تقدم الهدف ' + pr + "%</div>" + bar(pr, "var(--pc-pray)") + '<div class="row" style="gap:8px;align-items:center;margin-bottom:12px"><label class="field-label" for="cmRt" style="margin:0">⏰ تذكير يومي</label><input type="time" id="cmRt" value="' + esc(c.r || "") + '" style="flex:0 0 110px"></div>' + (function() {
       var g = c.gs || [], td = days[todayKey()] || {};
       return '<div class="field-label" style="margin:4px 0 6px">أهداف المعسكر (لكل يوم)' + (g.length ? ' <small class="num">' + pr + "%</small>" : "") + "</div>" + (g.length ? '<ul class="list tk">' + g.map(function(x) {
-        var q = campGStat(c, x), on = !!(td.cg && td.cg[x.id]);
+        var q = campGStat2(c, x), on = !!(td.cg && td.cg[x.id]);
         return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="campgt" data-arg="' + x.id + '" aria-label="تم النهارده">' + (on ? "✓" : "") + '</button><span class="tx">' + esc(x.t) + '<small class="num muted"> ' + q.t + " من " + q.n + ' يوم</small></span><button class="x" data-act="campgx" data-arg="' + x.id + '" aria-label="احذف">×</button></li>';
       }).join("") + '</ul><div class="muted" style="font-size:12px;margin-bottom:6px">العلامة بتعلّم النهارده بس. باقي الأيام من تاب اليوم ← أهداف المعسكر.</div>' : '<div class="muted" style="font-size:13px;margin-bottom:6px">ضيف أهداف، وكل يوم من أيام المعسكر هتعلّمها من تاب اليوم.</div>') + '<div class="addmini" style="margin-bottom:12px"><input type="text" id="cmGn" placeholder="هدف جديد في المعسكر" aria-label="هدف المعسكر" data-enter="campgadd" autocomplete="off"><button class="btn primary" data-act="campgadd">أضف</button></div>';
     })() + '<div class="row" style="gap:8px">' + (c.gs && c.gs.length ? "" : '<button class="btn sm" data-act="campp" data-arg="-10">−10%</button><button class="btn sm" data-act="campp" data-arg="10">+10%</button>') + '<button class="btn sm" data-act="campend">إنهاء المعسكر</button></div></div>';
   }
-  function campStats(keys) {
+  function campStats2(keys) {
     var tk = todayKey(), ks = keys.filter(function(x) {
       return x <= tk;
     }), hb = goals.habs || [];
@@ -3919,21 +3966,21 @@ function calcPrayN(D, d) {
     s.hp = ha ? Math.round(s.hd / ha * 100) : null;
     return s;
   }
-  function avgA(a) {
+  function avgA2(a) {
     return a.length ? Math.round(a.reduce(function(x, y) {
       return x + y;
     }, 0) / a.length * 10) / 10 : null;
   }
   function campReview(keys, pkeys, mode) {
     if (mode !== "week" && mode !== "month") return "";
-    var S = campStats(keys), Pv = campStats(pkeys);
+    var S = campStats2(keys), Pv = campStats2(pkeys);
     function row(l, a, b, suf) {
       if (a === null) return "";
       var dl = b === null ? 0 : a - b, ds = Math.abs(dl) < 0.05 ? "" : '<small class="num" style="color:var(' + (dl > 0 ? "--pc-pray" : "--danger") + ')">' + (dl > 0 ? "+" : "−") + Math.abs(Math.round(dl * 10) / 10) + "</small>";
       return '<li><span class="tx">' + l + "</span>" + ds + '<span class="meta num" style="font-size:16px;color:var(--ink)">' + a + (suf || "") + "</span></li>";
     }
-    var rows = row("متوسط الطاقة", avgA(S.e), avgA(Pv.e), " / 5") + row("متوسط المزاج", avgA(S.m), avgA(Pv.m), " / 5") + row("متوسط التركيز", avgA(S.f), avgA(Pv.f), " / 5") + row("التزام العادات", S.hp, Pv.hp, "%");
-    var evs = EVT.filter(function(x) {
+    var rows = row("متوسط الطاقة", avgA2(S.e), avgA2(Pv.e), " / 5") + row("متوسط المزاج", avgA2(S.m), avgA2(Pv.m), " / 5") + row("متوسط التركيز", avgA2(S.f), avgA2(Pv.f), " / 5") + row("التزام العادات", S.hp, Pv.hp, "%");
+    var evs = EVT2.filter(function(x) {
       return S.ev[x[0]];
     }).map(function(x) {
       return '<span class="tag num">' + x[1] + " " + S.ev[x[0]] + "</span>";
@@ -3942,7 +3989,7 @@ function calcPrayN(D, d) {
     var notes = [];
     if (S.best) notes.push("أحسن يوم: " + longDate(S.best.k));
     if (S.worst && S.best && S.worst.k !== S.best.k) notes.push("أضعف يوم: " + longDate(S.worst.k));
-    var ca = avgA(S.e.concat(S.m, S.f)), cp = avgA(Pv.e.concat(Pv.m, Pv.f)), vd = "";
+    var ca = avgA2(S.e.concat(S.m, S.f)), cp = avgA2(Pv.e.concat(Pv.m, Pv.f)), vd = "";
     if (ca !== null && cp !== null) vd = ca > cp + 0.1 ? "أداؤك أحسن من الفترة اللي فاتت." : ca < cp - 0.1 ? "أداؤك أقل من الفترة اللي فاتت." : "أداؤك ثابت مقارنة بالفترة اللي فاتت.";
     if (S.hp !== null && S.hp < 50) vd += (vd ? " " : "") + "التزام العادات أقل من 50%، قلّل العادات أو ركّز على اتنين.";
     return '<div class="card"><h2>مراجعة المعسكر</h2><ul class="list">' + rows + "</ul>" + (evs ? '<div class="subj-sum" style="margin-top:12px">' + evs + "</div>" : "") + (notes.length ? '<p class="muted" style="font-size:13px;margin:12px 0 0">' + notes.join(" · ") + "</p>" : "") + (vd ? '<p style="font-size:14px;margin:10px 0 0">' + vd + "</p>" : "") + "</div>";
@@ -3996,7 +4043,7 @@ function calcPrayN(D, d) {
       return x <= tk;
     }), pws = addDays(ws, -7), pel = [];
     for (i = 0; i < el.length; i++) pel.push(addDays(pws, i));
-    var A = agg(el), P = agg(pel), tr = [];
+    var A = agg2(el), P = agg2(pel), tr = [];
     el.forEach(function(x) {
       var m = dayM(x);
       if (m.tracked) tr.push({ k: x, s: m.score });
@@ -4021,7 +4068,7 @@ function calcPrayN(D, d) {
       }
       h += '<div class="rw"><span>الصلاة</span><b class="num">' + A.pray + " من " + (elapsedN(el) || 1) * 5 + '</b></div><div class="rw"><span>المهام</span><b class="num">' + A.done + " من " + A.total + "</b></div>";
     }
-    var cn = carryList().length;
+    var cn = carryList2().length;
     if (cn) h += '<div class="rw"><span>مهام متراكمة</span><b class="num">' + cn + "</b></div>";
     var gs = (goals.g || []).filter(function(x) {
       return !glowC(x) && (x.hz || x.dl || x.st && x.st.length);
@@ -5799,13 +5846,13 @@ function calcPrayN(D, d) {
     campend: function() {
       var c = goals.camp;
       if (!c) return;
-      var ci = campInfo(), len = ci ? Math.min(ci.n, +c.d) : 0, sn = JSON.stringify(c), hl2 = (goals.camps || []).length;
-      goals.camps = (goals.camps || []).concat([{ n: c.n, s: c.s, e: todayKey(), d: c.d, len, t: c.t, p: campProg(c), z: campSum(c, len) }]);
+      var ci = campInfo2(), len = ci ? Math.min(ci.n, +c.d) : 0, sn = JSON.stringify(c), hl3 = (goals.camps || []).length;
+      goals.camps = (goals.camps || []).concat([{ n: c.n, s: c.s, e: todayKey(), d: c.d, len, t: c.t, p: campProg2(c), z: campSum2(c, len) }]);
       goals.camp = null;
       commit("goals");
       toast("", function() {
         goals.camp = JSON.parse(sn);
-        goals.camps = (goals.camps || []).slice(0, hl2);
+        goals.camps = (goals.camps || []).slice(0, hl3);
         commit("goals");
       });
     },
@@ -7602,7 +7649,7 @@ function calcPrayN(D, d) {
     return st;
   }, cal: function() {
     return CAL;
-  }, bikeStats, agg, weekStart, prayN, rideW, startRide: function() {
+  }, bikeStats, agg: agg2, weekStart, prayN, rideW, startRide: function() {
     A_.startride();
   }, wgo: function(a) {
     return A_.wgo(a);
