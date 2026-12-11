@@ -783,6 +783,28 @@ function cmdDrawLog(D) {
   D.cmdDrawChips();
 }
 
+// src/bar/gear.ts
+function cmdGearToggle(D) {
+  D.gear = !D.gear;
+  cmdDrawLearn(D);
+}
+function cmdDrawLearn(D) {
+  const el = D.gid("cmdLearn");
+  if (!el) return;
+  if (!D.gear) {
+    el.hidden = true;
+    el.innerHTML = "";
+    return;
+  }
+  const list = D.cmdLearnList(), hrs = D.cmdHourList();
+  el.hidden = false;
+  el.innerHTML = '<div class="lsheet"><div class="chathead"><button class="ic" data-act="cmdgear" aria-label="اقفل">✕</button><div class="tt">اللي اتعلمته منك</div></div><div class="lbody"><div class="lsec">الساعات' + (hrs.length ? '<button class="lnk" data-act="cmdhourclear">امسح الساعات</button>' : "") + "</div>" + (hrs.length ? hrs.map((x) => {
+    return '<div class="l"><span>الساعة ' + D.esc(D.cmdHourName(x.h)) + " " + D.esc(D.cmdPerWord(x.per)) + '</span><button class="x" data-act="cmdhourdel" data-arg="' + D.esc(String(x.h)) + '" aria-label="امسح الساعة">×</button></div>';
+  }).join("") : '<div class="muted" style="padding:6px 0">لسه مفيش ساعة محفوظة. لما تقول «بالليل» أو «الصبح» مع ساعة، هحفظها وأبطل أسأل.</div>') + '<div class="lsec">جمل اتعلمتها (' + list.length + ")</div>" + (list.length ? list.map((x) => {
+    return '<div class="l"><span>' + D.esc(x.raw) + '</span><button class="x" data-act="cmdforget" data-arg="' + D.esc(x.k) + '" aria-label="امسح الجملة">×</button></div>';
+  }).join("") : '<div class="muted" style="padding:6px 0">لسه مفيش حاجة. أول مرة أسألك وتجاوب، أحفظ الجملة هنا.</div>') + "</div>" + (list.length ? '<div class="lfoot"><button class="btn" data-act="cmdforgetall">امسح الجمل</button></div>' : "") + "</div>";
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -6468,27 +6490,27 @@ function cmdDrawLog(D) {
       cmdVoice();
     },
     cmdgear: function() {
-      cmdGearToggle();
+      cmdGearToggle2();
     },
     cmdhourdel: function(a) {
       cmdHourDel(a);
-      cmdDrawLearn();
+      cmdDrawLearn2();
       toast("مسحت الساعة دي");
     },
     cmdhourclear: function() {
       cmdHourClear();
-      cmdDrawLearn();
+      cmdDrawLearn2();
       toast("مسحت الساعات المحفوظة");
     },
     cmdforget: function(a) {
       cmdLearnDel(a);
-      cmdDrawLearn();
+      cmdDrawLearn2();
       toast("مسحت الجملة دي");
     },
     cmdforgetall: function() {
       CMDLEARN = {};
       cmdLearnSave();
-      cmdDrawLearn();
+      cmdDrawLearn2();
       toast("مسحت الجمل المتعلّمة");
     },
     cmdundo: function(a) {
@@ -7581,7 +7603,7 @@ function cmdDrawLog(D) {
     cmdTimeFromR: cmdTimeFromR2,
     cmdWhenTxt: cmdWhenTxt2,
     cmdOpen,
-    cmdDrawLearn,
+    cmdDrawLearn: cmdDrawLearn2,
     cmdDays,
     cmdDoneWords,
     cmdSharedDay,
@@ -7788,25 +7810,25 @@ function cmdDrawLog(D) {
     if (b && b.parentNode) b.parentNode.removeChild(b);
     CMDGEAR = false;
   }
-  function cmdGearToggle() {
-    CMDGEAR = !CMDGEAR;
-    cmdDrawLearn();
-  }
-  function cmdDrawLearn() {
-    var el = gid("cmdLearn");
-    if (!el) return;
-    if (!CMDGEAR) {
-      el.hidden = true;
-      el.innerHTML = "";
-      return;
+  var GEAR_DEPS = {
+    gid,
+    esc,
+    cmdLearnList,
+    cmdHourList,
+    cmdHourName,
+    cmdPerWord,
+    get gear() {
+      return CMDGEAR;
+    },
+    set gear(v) {
+      CMDGEAR = v;
     }
-    var list = cmdLearnList(), hrs2 = cmdHourList();
-    el.hidden = false;
-    el.innerHTML = '<div class="lsheet"><div class="chathead"><button class="ic" data-act="cmdgear" aria-label="اقفل">✕</button><div class="tt">اللي اتعلمته منك</div></div><div class="lbody"><div class="lsec">الساعات' + (hrs2.length ? '<button class="lnk" data-act="cmdhourclear">امسح الساعات</button>' : "") + "</div>" + (hrs2.length ? hrs2.map(function(x) {
-      return '<div class="l"><span>الساعة ' + esc(cmdHourName(x.h)) + " " + esc(cmdPerWord(x.per)) + '</span><button class="x" data-act="cmdhourdel" data-arg="' + esc(String(x.h)) + '" aria-label="امسح الساعة">×</button></div>';
-    }).join("") : '<div class="muted" style="padding:6px 0">لسه مفيش ساعة محفوظة. لما تقول «بالليل» أو «الصبح» مع ساعة، هحفظها وأبطل أسأل.</div>') + '<div class="lsec">جمل اتعلمتها (' + list.length + ")</div>" + (list.length ? list.map(function(x) {
-      return '<div class="l"><span>' + esc(x.raw) + '</span><button class="x" data-act="cmdforget" data-arg="' + esc(x.k) + '" aria-label="امسح الجملة">×</button></div>';
-    }).join("") : '<div class="muted" style="padding:6px 0">لسه مفيش حاجة. أول مرة أسألك وتجاوب، أحفظ الجملة هنا.</div>') + "</div>" + (list.length ? '<div class="lfoot"><button class="btn" data-act="cmdforgetall">امسح الجمل</button></div>' : "") + "</div>";
+  };
+  function cmdGearToggle2() {
+    return cmdGearToggle(GEAR_DEPS);
+  }
+  function cmdDrawLearn2() {
+    return cmdDrawLearn(GEAR_DEPS);
   }
   function cmdWebSpeech() {
     try {
@@ -7829,7 +7851,7 @@ function cmdDrawLog(D) {
     box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div><div class="thread" id="cmdThread"></div><div class="lpanel" id="cmdLearn" hidden></div><div class="chatbar"><div class="qr" id="cmdChips"></div><div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off"><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
     document.body.appendChild(box);
     cmdDrawLog2();
-    cmdDrawLearn();
+    cmdDrawLearn2();
     setTimeout(function() {
       var i = gid("cmdIn");
       if (i) {
@@ -7948,7 +7970,7 @@ function cmdDrawLog(D) {
     } catch (e) {
     }
     cmdDrawLog2();
-    if (CMDGEAR) cmdDrawLearn();
+    if (CMDGEAR) cmdDrawLearn2();
     if (res.close) {
       cmdClose();
       toast(say || "تمام");
