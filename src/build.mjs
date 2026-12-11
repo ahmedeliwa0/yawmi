@@ -86,6 +86,8 @@ import * as LISTACT from './screens/actions-list';
 import * as SPENDACT from './screens/actions-spend';
 import * as NAVACT from './screens/actions-nav';
 import * as STUDYACT from './screens/actions-study';
+import * as SLEEPACT from './screens/actions-sleep';
+import * as CALEVACT from './screens/actions-calev';
 import * as CAMPX from './screens/actions-camp';
 `;
 

@@ -14,11 +14,6 @@ var A_={
   alarmtest:function(){ if(!window.yawmiAlarmTest){ toast('التجربة في تطبيق الأندرويد بس'); return }
     window.yawmiAlarmTest().then(function(st){ toast(st&&st.testAt? 'التنبيه جاي بعد ١٠ ثواني' : 'مش قادر أسلّح التجربة'); setTimeout(alarmPaint,500); }).catch(function(){ toast('مش قادر أسلّح التجربة') }) },
   alarmset:function(){ if(window.yawmiAlarmSettings) window.yawmiAlarmSettings().then(function(){ setTimeout(alarmPaint,800) }); else toast('ده في تطبيق الأندرويد بس') },
-  sleepgo:function(){if(openSleep()){toast('انت نايم بالفعل'); return} var k=todayKey(), d=editDay(k), sn=JSON.stringify(d); if(!d.ev) d.ev=[]; d.ev.push({id:uid(),k:'sleep',at:Date.now()}); commit(k); undoDay(k,sn)},
-  wakeup:function(){var o=openSleep(); if(!o){toast('مفيش نوم متسجل'); return} var k=todayKey(), d=editDay(k), sn=JSON.stringify(d), n=Date.now(); if(!d.ev) d.ev=[]; d.ev.push({id:uid(),k:'wake',at:n,dur:Math.max(0,n-o.e.at-36e5)}); commit(k); undoDay(k,sn)},
-  evlog:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); if(!d.ev) d.ev=[]; var t=parse(k), n=new Date(); t.setHours(n.getHours(),n.getMinutes(),0,0); d.ev.push({id:uid(),k:a,at:t.getTime()}); commit(k); undoDay(k,sn)},
-  evdel:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.ev=(d.ev||[]).filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
-  rvsave:function(){var k=ui.dayKey, d=editDay(k); if(!d.rv) d.rv={}; d.rv.l=val('rvL'+k.replace(/-/g,'')).trim(); commit(k); toast('اتحفظت المراجعة')},
   addglow:function(){
     var t=val('glTx').trim(); if(!t){var e0=gid('glTx'); if(e0) e0.focus(); return}
     goals.g=goals.g||[]; goals.g.push({id:uid(),t:t,s:todayKey(),c:null,r:val('glRm')||null});
@@ -89,58 +84,9 @@ var A_={
     d.tasks=(d.tasks||[]).filter(function(x){return x.id!==edUI.id});
     edClose(); commit(dk); undoDay(dk,sn);
   },
-  calpick:function(a){ui.calPick=(String(a)!=='0'); render()},
-  calev:function(a){calEvOpen(a)},
-  /* ---- الدراسة ---- */
   sjump:function(a){ if(!a) return; ui.dayKey=a; setTab('day') },
   sgstudy:function(){ setTab('study') },
   sggoals:function(){ setTab('goals') },
-  calstop:function(){},
-  calevcancel:function(){calEvClose()},
-  calevdur:function(a){if(!calEvUI) return; calEvOpen(String(calEvUI.eventId)+'|'+(+calEvUI.begin),+a||60)},
-  calevsave:function(){
-    if(!calEvUI) return;
-    var t=(val('ceT')||'').trim(); if(!t){toast('اكتب اسم الموعد'); return}
-    var cur=calEvUI, recId=cur.recId, eventId=cur.eventId;
-    var beg=+cur.begin, dk=cur.day||key(new Date(beg)), end=beg+(+cur.dur||60)*60000;
-    if(!cur.allDay){
-      var dkv=val('ceD')||key(new Date(beg)), tm=val('ceS')||'09:00';
-      if(!/^\d{1,2}:\d{2}$/.test(tm)){toast('اختار وقت صحيح'); return}
-      var a=String(tm).split(':'), d=parse(dkv);
-      d.setHours(+a[0],+a[1],0,0);
-      beg=d.getTime(); end=beg+(+cur.dur||60)*60000; dk=dkv;
-    }
-    if(recId){
-      var old=null;
-      Object.keys(days).forEach(function(k){ ((days[k]&&days[k].evs)||[]).forEach(function(x){ if(x.id===recId) old=k }) });
-      if(old&&old!==dk) evDrop(old,recId);
-      evSave(dk,{id:recId,t:t,s:beg,e:end,cal:cur.cal||'',pid:eventId||'',loc:cur.loc||'',w:eventId?'app':'web'});
-      apptNotify();
-    }
-    var done=function(msg){ calEvClose(); CAL.loadedFor=''; toast(msg); if(ui.tab==='cal') render() };
-    if(eventId){
-      window.YawmiCal.update({eventId:eventId,title:t,begin:cur.allDay?null:beg,end:cur.allDay?null:end})
-        .then(function(){ done('اتعدل الموعد') })
-        .catch(function(){ if(recId) done('اتحفظ في يومي، وتقويم الفون رفض التعديل'); else toast('التقويم رفض التعديل') });
-    }else done('اتعدل الموعد');
-  },
-  calevdel:function(){
-    if(!calEvUI) return;
-    if(!confirm('تحذف الموعد ده؟')) return;
-    var cur=calEvUI, recId=cur.recId, eventId=cur.eventId, dk=cur.day;
-    var done=function(msg){ calEvClose(); CAL.loadedFor=''; toast(msg); if(ui.tab==='cal') render() };
-    if(eventId){
-      window.YawmiCal.del({eventId:eventId})
-        .then(function(){ if(recId) evDrop(dk,recId); done('اتحذف الموعد') })
-        .catch(function(){
-          if(recId){ evMarkDel(dk,recId); done('اتشال من يومي، وتقويم الفون رفض الحذف') }
-          else toast('التقويم رفض الحذف');
-        });
-    }else{
-      if(recId) evMarkDel(dk,recId);
-      done('اتحذف الموعد');
-    }
-  },
   edstop:function(){},
   edcancel:function(){edClose()},
   edsave:function(){
@@ -238,6 +184,7 @@ var RIDE_ACTIONS = RIDEACT.rideActions({
 });
 Object.assign(A_, RIDE_ACTIONS);
 var LIST_ACTIONS = LISTACT.listActions({
+  get days(){ return days },
   addDays:addDays,
   carryMove:carryMove,
   commit:commit,
@@ -308,6 +255,35 @@ var STUDY_ACTIONS = STUDYACT.studyActions({
   uid:uid
 });
 Object.assign(A_, STUDY_ACTIONS);
+var SLEEP_ACTIONS = SLEEPACT.sleepActions({
+  commit:commit,
+  editDay:editDay,
+  openSleep:openSleep,
+  parse:parse,
+  toast:toast,
+  todayKey:todayKey,
+  get ui(){ return ui },
+  uid:uid,
+  undoDay:undoDay,
+  val:val
+});
+Object.assign(A_, SLEEP_ACTIONS);
+var CALEV_ACTIONS = CALEVACT.calEvActions({
+  CAL:CAL, get days(){ return days },
+  apptNotify:apptNotify,
+  calEvClose:calEvClose,
+  calEvOpen:calEvOpen,
+  calEvUI:calEvUI,
+  evDrop:evDrop,
+  evSave:evSave,
+  key:key,
+  parse:parse,
+  render:render,
+  toast:toast,
+  get ui(){ return ui },
+  val:val
+});
+Object.assign(A_, CALEV_ACTIONS);
 
 
 Object.keys(DAY_ACTIONS).forEach(function(k){ A_[k]=DAY_ACTIONS[k] });

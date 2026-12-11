@@ -14,6 +14,7 @@ export interface ListActionDeps {
   uid: any;
   undoDay: any;
   val: any;
+  days: any;
 }
 
 export function listActions(D: ListActionDeps) {
