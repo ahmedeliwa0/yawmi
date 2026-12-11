@@ -79,13 +79,10 @@ function sleepBox(){ return SLEEP.sleepBox() }
 function sleepTot(...a:any[]){ return (SLEEP.sleepTot as any)(...a) }
 function sleepReview(...a:any[]){ return (SLEEP.sleepReview as any)(...a) }
 setInterval(function(){var e=gid('slT'), o=openSleep(); if(e&&o) e.textContent=slTxt(o)},30000);
-function habLv(x){return (x.lv||[]).map(function(l){return (typeof l==='string')?{n:l,d:14}:{n:l.n,d:Math.max(1,+l.d||14)}})}
-function habStage(x){
-  var L=habLv(x); if(!L.length) return null;
-  var T=habStreak(x.id), cum=0, i;
-  for(i=0;i<L.length;i++){ if(T<cum+L[i].d) return {i:i,L:L,T:T,in:T-cum,left:cum+L[i].d-T,done:false,total:L.reduce(function(a,b){return a+b.d},0)}; cum+=L[i].d }
-  return {i:L.length-1,L:L,T:T,in:L[L.length-1].d,left:0,done:true,total:cum};
-}
+/* the habit maths lives in src/data/habits.ts */
+var HABITS = HABITSX.habits({ get goals(){ return goals }, get days(){ return days }, addDays:addDays, todayKey:todayKey });
+function habLv(...a:any[]){ return (HABITS.habLv as any)(...a) }
+function habStage(...a:any[]){ return (HABITS.habStage as any)(...a) }
 function hfCap(){
   ui.hf=ui.hf||{perm:true,n:30,lv:false,t:'',lvs:[],q:false};
   var t=gid('hbTx'); if(t) ui.hf.t=t.value;
@@ -93,15 +90,15 @@ function hfCap(){
   var rr=gid('hbR'); if(rr) ui.hf.r=rr.value;
   if(ui.hf.lvs) ui.hf.lvs.forEach(function(l,i){var a=gid('hbLn'+i), b=gid('hbLd'+i); if(a) l.n=a.value; if(b){var d=parseInt(digits(b.value),10); l.d=d>0?d:''}})
 }
-function habStreak(id){var x=(goals.habs||[]).filter(function(h){return h.id===id})[0]; if(!x) return 0; var n=0; Object.keys(days).forEach(function(k){if(habDone(x,k)) n++}); return n}
-function habEnd(x){return (!x.perm&&x.s&&x.n)?addDays(x.s,x.n-1):null}
-function habActive(x,k){if(x.s&&k<x.s) return false; var e=habEnd(x); return !(e&&k>e)}
-function habDone(x,k){var d=days[k]; return !!(d&&d.hb&&d.hb[x.id])&&habActive(x,k)}
-function habBest(x){var ks=Object.keys(days).filter(function(k){return habDone(x,k)}).sort(), b=0, c=0, prev=null; ks.forEach(function(k){c=(prev&&addDays(prev,1)===k)?c+1:1; if(c>b) b=c; prev=k}); return b}
-function hab30(x){var n=0, tk=todayKey(); for(var i=0;i<30;i++) if(habDone(x,addDays(tk,-i))) n++; return n}
+function habStreak(...a:any[]){ return (HABITS.habStreak as any)(...a) }
+function habEnd(...a:any[]){ return (HABITS.habEnd as any)(...a) }
+function habActive(...a:any[]){ return (HABITS.habActive as any)(...a) }
+function habDone(...a:any[]){ return (HABITS.habDone as any)(...a) }
+function habBest(...a:any[]){ return (HABITS.habBest as any)(...a) }
+function hab30(...a:any[]){ return (HABITS.hab30 as any)(...a) }
+function habCur(...a:any[]){ return (HABITS.habCur as any)(...a) }
 var TICONS=[[/شراء|اشتري|سوق/,'🛒'],[/حليب|لبن/,'🥛'],[/خبز|عيش/,'🍞'],[/خضار|خضر/,'🥦'],[/فاكه/,'🍎'],[/بيض/,'🥚'],[/شاي|قهوة/,'☕'],[/ذاكر|مذاكر|دراس|مراجع|امتحان|كتاب|قراء|اقرا/,'📚'],[/رياض|جري|تمرين|جيم|عجل|مشي/,'🏃'],[/صلا|قرآن|قران|ورد|ذكر/,'🕌'],[/نوم|نام/,'😴'],[/دفع|فاتور|حساب|فلوس|مصروف/,'💳'],[/اتصل|كلم|مكالم/,'📞'],[/ايميل|إيميل|رسال|بريد/,'✉️'],[/تنظيف|غسيل|نضف|مطبخ/,'🧹'],[/دكتور|طبيب|علاج|دواء|مستشف/,'🩺'],[/سفر|حجز|تذكر|مطار/,'✈️'],[/هدية|عيد/,'🎁'],[/حذاء|جزم/,'👟'],[/شغل|عمل|اجتماع|مشروع|تسليم/,'💼'],[/بيت|منزل|شقة/,'🏠']];
 function taskIcon(t){for(var i=0;i<TICONS.length;i++) if((TICONS[i][0] as RegExp).test(t)) return TICONS[i][1]; return '📝'}
-function habCur(x){var tk=todayKey(), k=tk, n=0; if(!habDone(x,k)) k=addDays(k,-1); while(habDone(x,k)&&n<4000){n++; k=addDays(k,-1)} return n}
 function habsActive(k){return (goals.habs||[]).filter(function(x){return habActive(x,k)})}
 function habsPage(k,d){
   var hb=habsActive(k), dn=hb.filter(function(x){return d.hb&&d.hb[x.id]}).length;

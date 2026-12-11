@@ -2412,6 +2412,76 @@ function campView(P) {
   return { campStatsCard, campView: campView2, campCard };
 }
 
+// src/data/habits.ts
+function habits(P) {
+  function habLv(x) {
+    return (x.lv || []).map(function(l) {
+      return typeof l === "string" ? { n: l, d: 14 } : { n: l.n, d: Math.max(1, +l.d || 14) };
+    });
+  }
+  function habStage(x) {
+    var L = habLv(x);
+    if (!L.length) return null;
+    var T = habStreak(x.id), cum = 0, i;
+    for (i = 0; i < L.length; i++) {
+      if (T < cum + L[i].d) return { i, L, T, in: T - cum, left: cum + L[i].d - T, done: false, total: L.reduce(function(a, b) {
+        return a + b.d;
+      }, 0) };
+      cum += L[i].d;
+    }
+    return { i: L.length - 1, L, T, in: L[L.length - 1].d, left: 0, done: true, total: cum };
+  }
+  function habStreak(id) {
+    var x = (P.goals.habs || []).filter(function(h) {
+      return h.id === id;
+    })[0];
+    if (!x) return 0;
+    var n = 0;
+    Object.keys(P.days).forEach(function(k) {
+      if (habDone(x, k)) n++;
+    });
+    return n;
+  }
+  function habEnd(x) {
+    return !x.perm && x.s && x.n ? P.addDays(x.s, x.n - 1) : null;
+  }
+  function habActive(x, k) {
+    if (x.s && k < x.s) return false;
+    var e = habEnd(x);
+    return !(e && k > e);
+  }
+  function habDone(x, k) {
+    var d = P.days[k];
+    return !!(d && d.hb && d.hb[x.id]) && habActive(x, k);
+  }
+  function habBest(x) {
+    var ks = Object.keys(P.days).filter(function(k) {
+      return habDone(x, k);
+    }).sort(), b = 0, c = 0, prev = null;
+    ks.forEach(function(k) {
+      c = prev && P.addDays(prev, 1) === k ? c + 1 : 1;
+      if (c > b) b = c;
+      prev = k;
+    });
+    return b;
+  }
+  function hab30(x) {
+    var n = 0, tk = P.todayKey();
+    for (var i = 0; i < 30; i++) if (habDone(x, P.addDays(tk, -i))) n++;
+    return n;
+  }
+  function habCur(x) {
+    var tk = P.todayKey(), k = tk, n = 0;
+    if (!habDone(x, k)) k = P.addDays(k, -1);
+    while (habDone(x, k) && n < 4e3) {
+      n++;
+      k = P.addDays(k, -1);
+    }
+    return n;
+  }
+  return { habLv, habStage, habStreak, habEnd, habActive, habDone, habBest, hab30, habCur };
+}
+
 // src/screens/moments.ts
 function normMom(D, d, id) {
   d = d || {};
@@ -3769,7 +3839,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.75" };
+  var APP_VER = { name: "0.1.76" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -5808,22 +5878,16 @@ function campActions(P) {
     var e = gid("slT"), o = openSleep();
     if (e && o) e.textContent = slTxt(o);
   }, 3e4);
-  function habLv(x) {
-    return (x.lv || []).map(function(l) {
-      return typeof l === "string" ? { n: l, d: 14 } : { n: l.n, d: Math.max(1, +l.d || 14) };
-    });
+  var HABITS = habits({ get goals() {
+    return goals;
+  }, get days() {
+    return days;
+  }, addDays: addDays2, todayKey: todayKey3 });
+  function habLv(...a) {
+    return HABITS.habLv(...a);
   }
-  function habStage(x) {
-    var L = habLv(x);
-    if (!L.length) return null;
-    var T = habStreak(x.id), cum = 0, i;
-    for (i = 0; i < L.length; i++) {
-      if (T < cum + L[i].d) return { i, L, T, in: T - cum, left: cum + L[i].d - T, done: false, total: L.reduce(function(a, b) {
-        return a + b.d;
-      }, 0) };
-      cum += L[i].d;
-    }
-    return { i: L.length - 1, L, T, in: L[L.length - 1].d, left: 0, done: true, total: cum };
+  function habStage(...a) {
+    return HABITS.habStage(...a);
   }
   function hfCap() {
     ui.hf = ui.hf || { perm: true, n: 30, lv: false, t: "", lvs: [], q: false };
@@ -5845,58 +5909,31 @@ function campActions(P) {
       }
     });
   }
-  function habStreak(id) {
-    var x = (goals.habs || []).filter(function(h) {
-      return h.id === id;
-    })[0];
-    if (!x) return 0;
-    var n = 0;
-    Object.keys(days).forEach(function(k) {
-      if (habDone(x, k)) n++;
-    });
-    return n;
+  function habStreak(...a) {
+    return HABITS.habStreak(...a);
   }
-  function habEnd(x) {
-    return !x.perm && x.s && x.n ? addDays2(x.s, x.n - 1) : null;
+  function habEnd(...a) {
+    return HABITS.habEnd(...a);
   }
-  function habActive(x, k) {
-    if (x.s && k < x.s) return false;
-    var e = habEnd(x);
-    return !(e && k > e);
+  function habActive(...a) {
+    return HABITS.habActive(...a);
   }
-  function habDone(x, k) {
-    var d = days[k];
-    return !!(d && d.hb && d.hb[x.id]) && habActive(x, k);
+  function habDone(...a) {
+    return HABITS.habDone(...a);
   }
-  function habBest(x) {
-    var ks = Object.keys(days).filter(function(k) {
-      return habDone(x, k);
-    }).sort(), b = 0, c = 0, prev = null;
-    ks.forEach(function(k) {
-      c = prev && addDays2(prev, 1) === k ? c + 1 : 1;
-      if (c > b) b = c;
-      prev = k;
-    });
-    return b;
+  function habBest(...a) {
+    return HABITS.habBest(...a);
   }
-  function hab30(x) {
-    var n = 0, tk = todayKey3();
-    for (var i = 0; i < 30; i++) if (habDone(x, addDays2(tk, -i))) n++;
-    return n;
+  function hab30(...a) {
+    return HABITS.hab30(...a);
+  }
+  function habCur(...a) {
+    return HABITS.habCur(...a);
   }
   var TICONS = [[/شراء|اشتري|سوق/, "🛒"], [/حليب|لبن/, "🥛"], [/خبز|عيش/, "🍞"], [/خضار|خضر/, "🥦"], [/فاكه/, "🍎"], [/بيض/, "🥚"], [/شاي|قهوة/, "☕"], [/ذاكر|مذاكر|دراس|مراجع|امتحان|كتاب|قراء|اقرا/, "📚"], [/رياض|جري|تمرين|جيم|عجل|مشي/, "🏃"], [/صلا|قرآن|قران|ورد|ذكر/, "🕌"], [/نوم|نام/, "😴"], [/دفع|فاتور|حساب|فلوس|مصروف/, "💳"], [/اتصل|كلم|مكالم/, "📞"], [/ايميل|إيميل|رسال|بريد/, "✉️"], [/تنظيف|غسيل|نضف|مطبخ/, "🧹"], [/دكتور|طبيب|علاج|دواء|مستشف/, "🩺"], [/سفر|حجز|تذكر|مطار/, "✈️"], [/هدية|عيد/, "🎁"], [/حذاء|جزم/, "👟"], [/شغل|عمل|اجتماع|مشروع|تسليم/, "💼"], [/بيت|منزل|شقة/, "🏠"]];
   function taskIcon(t) {
     for (var i = 0; i < TICONS.length; i++) if (TICONS[i][0].test(t)) return TICONS[i][1];
     return "📝";
-  }
-  function habCur(x) {
-    var tk = todayKey3(), k = tk, n = 0;
-    if (!habDone(x, k)) k = addDays2(k, -1);
-    while (habDone(x, k) && n < 4e3) {
-      n++;
-      k = addDays2(k, -1);
-    }
-    return n;
   }
   function habsActive(k) {
     return (goals.habs || []).filter(function(x) {
