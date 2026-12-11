@@ -149,7 +149,7 @@ __export(dates_exports, {
   p2: () => p22,
   parse: () => parse,
   rangeLabel: () => rangeLabel,
-  todayKey: () => todayKey,
+  todayKey: () => todayKey2,
   wIdx: () => wIdx,
   weekStart: () => weekStart
 });
@@ -186,7 +186,7 @@ function dayNum(k) {
 function monthOf(k) {
   return +k.slice(5, 7) - 1;
 }
-function todayKey() {
+function todayKey2() {
   return key(/* @__PURE__ */ new Date());
 }
 function longDate(k) {
@@ -487,6 +487,164 @@ function hours(P) {
     return "تمام، مش هحفظها — الجملة دي بس كانت كده.";
   }
   return { cmdHourSave, cmdHourList, cmdHourDel, cmdHourClear, cmdHourName, cmdPerWord, cmdHourLearn, cmdHourFix, cmdNoteOnce };
+}
+
+// src/bar/find.ts
+var find_exports = {};
+__export(find_exports, {
+  find: () => find
+});
+function find(P) {
+  function cmdFind(kind, q, dayHint) {
+    var out = [], toks = String(q || "").split(" ").filter(Boolean), ks = dayHint ? [dayHint] : P.cmdDays(), i, j;
+    for (i = 0; i < ks.length; i++) {
+      var d = P.getDay(ks[i]) || {};
+      var arr = kind === "task" ? d.tasks || [] : kind === "event" ? d.evs || [] : d.expenses || [];
+      for (j = 0; j < arr.length; j++) {
+        var it = arr[j];
+        if (!it || !it.id) continue;
+        if (kind === "event" && it.del) continue;
+        var txt = P.cmdNorm(kind === "expense" ? (it.n || "") + " " + (it.c || "") : it.t || "");
+        var hit = true, x, y;
+        for (x = 0; x < toks.length && hit; x++) {
+          var vars = [toks[x], toks[x].replace(/^ال/, ""), toks[x].replace(/^[لبك]/, "")], found = false;
+          for (y = 0; y < vars.length; y++) if (vars[y] && txt.indexOf(vars[y]) >= 0) {
+            found = true;
+            break;
+          }
+          if (!found) hit = false;
+        }
+        if (!hit && kind === "expense" && toks.length === 1 && /^\d+$/.test(toks[0])) hit = +it.a === +toks[0];
+        if (hit) out.push({ k: ks[i], it, kind });
+      }
+    }
+    return out;
+  }
+  function cmdPick(list) {
+    if (!list.length) return null;
+    var t = todayKey(), best = list[0], bi = 1e9, i;
+    for (i = 0; i < list.length; i++) {
+      var diff = Math.abs((/* @__PURE__ */ new Date(list[i].k + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(t + "T00:00:00")).getTime());
+      if (diff < bi) {
+        bi = diff;
+        best = list[i];
+      }
+    }
+    return best;
+  }
+  function cmdDays() {
+    var out = [], t = P.todayKey(), i, k;
+    if (typeof P.days === "undefined" || !P.days) return [t];
+    for (i = -1; i <= 62; i++) {
+      k = P.addDays(t, i);
+      if (P.days[k]) out.push(k);
+    }
+    if (!out.length) out.push(t);
+    return out;
+  }
+  function cmdDayPhrase(k) {
+    var w = P.cmdDayWord(k);
+    return (w ? w + " " : "") + P.cmdDateTxt(k);
+  }
+  function cmdNoun(kind) {
+    return kind === "task" ? "مهام" : kind === "expense" ? "مصاريف" : "مواعيد";
+  }
+  return { cmdFind, cmdPick, cmdDays, cmdDayPhrase, cmdNoun };
+}
+
+// src/bar/planwords.ts
+var planwords_exports = {};
+__export(planwords_exports, {
+  planWords: () => planWords
+});
+function planWords(P) {
+  function cmdItemWords(kind, x, k) {
+    var t = "";
+    if (kind === "event" && x.s) t = P.cmdClockWords(P.cmdTimeFromMs(x.s));
+    else if (kind === "task" && x.r) t = P.cmdClockWords(P.cmdTimeFromR(x.r));
+    else if (kind === "expense") t = P.cmdDigits(x.a) + " جنيه";
+    var nm = x.t || x.n || "";
+    return t ? t + " «" + nm + "»" : "«" + nm + "»";
+  }
+  function cmdHourHit(kind, tm, k) {
+    var out = [], hs = tm.amb ? [tm.h, (tm.h + 12) % 24] : [tm.h], mi = tm.mi || 0, i, arr;
+    if (kind === "event") {
+      arr = (P.getDay(k).evs || []).filter(function(x) {
+        return !x.del;
+      });
+      for (i = 0; i < arr.length; i++) {
+        var d = new Date(arr[i].s);
+        if (hs.indexOf(d.getHours()) >= 0 && d.getMinutes() === mi) out.push({ k, it: arr[i], kind: "event" });
+      }
+    } else if (kind === "task") {
+      arr = P.getDay(k).tasks || [];
+      for (i = 0; i < arr.length; i++) {
+        var r = P.cmdTimeFromR(arr[i].r);
+        if (r && hs.indexOf(r.h) >= 0 && (r.mi || 0) === mi) out.push({ k, it: arr[i], kind: "task" });
+      }
+    }
+    return out;
+  }
+  function cmdPlanWords(p) {
+    if (!p || typeof p !== "object") return "";
+    if (p.intent === "task") return "«" + (p.title || "") + "»" + (p.time ? " · " + P.cmdClockTxt(p.time) : "");
+    if (p.intent === "event") return "موعد «" + (p.title || "") + "»" + (p.time ? " · " + P.cmdClockTxt(p.time) : "");
+    if (p.intent === "spend") return "مصروف " + P.cmdDigits(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
+    if (p.intent === "del") return "إلغاء «" + (p.name || "") + "»";
+    if (p.intent === "delall") return "إلغاء " + P.cmdDigits((p.ids || []).length) + " " + P.cmdNoun(p.kind);
+    if (p.intent === "move") return "تغيير «" + (p.name || "") + "»" + (p.time ? " لـ " + P.cmdClockTxt(p.time) : "");
+    if (p.intent === "done") return "تعليم «" + (p.name || "") + "» خلصت";
+    if (p.intent === "open") return "فتح " + (P.CMD_SECNAME[p.sec] || "قسم");
+    if (p.intent === "batch") return P.cmdDigits((p.plans || []).length) + " خطوات";
+    return "";
+  }
+  function cmdDoneWords(p) {
+    if (!p || typeof p !== "object") return "";
+    if (p.intent === "task") return "ضفت «" + (p.title || "") + "»" + (p.time ? " · " + P.cmdClockTxt(p.time) : "");
+    if (p.intent === "event") return "حجزت «" + (p.title || "") + "»" + (p.time ? " · " + P.cmdClockTxt(p.time) : "");
+    if (p.intent === "spend") return "سجلت مصروف " + P.cmdDigits(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
+    if (p.intent === "del") return "لغيت «" + (p.name || "") + "»";
+    if (p.intent === "delall") return "لغيت " + P.cmdDigits((p.ids || []).length) + " " + P.cmdNoun(p.kind);
+    if (p.intent === "move") return "غيّرت «" + (p.name || "") + "»" + (p.time ? " لـ " + P.cmdClockTxt(p.time) : "");
+    if (p.intent === "done") return "علّمت «" + (p.name || "") + "» خلصت";
+    if (p.intent === "open") return "فتحت " + (P.CMD_SECNAME[p.sec] || "قسم");
+    if (p.intent === "gear") return "فتحت الإعدادات";
+    return "";
+  }
+  function cmdSharedDay(plans2) {
+    var seen = {}, list = [], i, k;
+    for (i = 0; i < plans2.length; i++) {
+      k = plans2[i] && plans2[i].k;
+      if (k && !seen[k]) {
+        seen[k] = 1;
+        list.push(k);
+      }
+    }
+    return list.length === 1 ? " — " + P.cmdDayPhrase(list[0]) : "";
+  }
+  function cmdMultiAsk(plans2) {
+    var lines = [], clean = [], i, w;
+    for (i = 0; i < plans2.length; i++) {
+      var pl0 = plans2[i];
+      if (pl0 && pl0.intent === "ask" && pl0.kind === "delall" && pl0.partial) pl0 = pl0.partial;
+      if (pl0 && pl0.intent !== "ask") clean.push(pl0);
+    }
+    plans2 = clean;
+    for (i = 0; i < plans2.length; i++) {
+      w = cmdPlanWords(plans2[i]);
+      if (w) lines.push(P.cmdDigits(i + 1) + ") " + w);
+    }
+    var head = (plans2.length === 1 ? "هعمل حاجة واحدة" : "هعمل " + P.cmdDigits(plans2.length) + " حاجة") + cmdSharedDay(plans2) + ":";
+    return {
+      intent: "ask",
+      kind: "batch",
+      partial: { intent: "batch", plans: plans2 },
+      head,
+      lines,
+      q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
+    };
+  }
+  return { cmdItemWords, cmdHourHit, cmdPlanWords, cmdDoneWords, cmdSharedDay, cmdMultiAsk };
 }
 
 // src/bar/when.ts
@@ -2256,7 +2414,7 @@ function calendarPage(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.62" };
+  var APP_VER = { name: "0.1.64" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -2285,8 +2443,8 @@ function calendarPage(P) {
   function monthOf2(k) {
     return monthOf(k);
   }
-  function todayKey2() {
-    return todayKey();
+  function todayKey3() {
+    return todayKey2();
   }
   function longDate2(k) {
     return longDate(k);
@@ -2300,18 +2458,18 @@ function calendarPage(P) {
   var gone = {};
   var ui = {
     tab: "day",
-    dayKey: todayKey2(),
+    dayKey: todayKey3(),
     mY: (/* @__PURE__ */ new Date()).getFullYear(),
     mM: (/* @__PURE__ */ new Date()).getMonth(),
     sel: {},
     cY: (/* @__PURE__ */ new Date()).getFullYear(),
     cM: (/* @__PURE__ */ new Date()).getMonth(),
-    cSel: todayKey2(),
+    cSel: todayKey3(),
     cs: {},
     eMode: "week",
-    eAnchor: todayKey2(),
+    eAnchor: todayKey3(),
     gMode: "week",
-    gAnchor: todayKey2(),
+    gAnchor: todayKey3(),
     dsub: "pray"
   };
   var col = null, synced = false, dirty = {}, ver = {}, timers = {}, chain = {}, loadTimer = null;
@@ -2534,52 +2692,31 @@ function calendarPage(P) {
   function cmdNoteOnce(...a) {
     return HOURS.cmdNoteOnce(...a);
   }
-  function cmdDays() {
-    var out = [], t = todayKey2(), i, k;
-    if (typeof days === "undefined" || !days) return [t];
-    for (i = -1; i <= 62; i++) {
-      k = addDays2(t, i);
-      if (days[k]) out.push(k);
-    }
-    if (!out.length) out.push(t);
-    return out;
+  function cmdDays(...a) {
+    return FIND.cmdDays(...a);
   }
+  function cmdDayPhrase(...a) {
+    return FIND.cmdDayPhrase(...a);
+  }
+  function cmdNoun(...a) {
+    return FIND.cmdNoun(...a);
+  }
+  var FIND = find({ getDay: getDay3, cmdNorm: function(x) {
+    return cmdNorm(x);
+  }, cmdDays: function() {
+    return FIND.cmdDays();
+  }, get days() {
+    return days;
+  }, addDays: addDays2, todayKey: todayKey3, get cmdDayWord() {
+    return cmdDayWord;
+  }, get cmdDateTxt() {
+    return cmdDateTxt;
+  } });
   function cmdFind(kind, q, dayHint) {
-    var out = [], toks = String(q || "").split(" ").filter(Boolean), ks = dayHint ? [dayHint] : cmdDays(), i, j;
-    for (i = 0; i < ks.length; i++) {
-      var d = getDay3(ks[i]) || {};
-      var arr = kind === "task" ? d.tasks || [] : kind === "event" ? d.evs || [] : d.expenses || [];
-      for (j = 0; j < arr.length; j++) {
-        var it = arr[j];
-        if (!it || !it.id) continue;
-        if (kind === "event" && it.del) continue;
-        var txt = cmdNorm(kind === "expense" ? (it.n || "") + " " + (it.c || "") : it.t || "");
-        var hit = true, x, y;
-        for (x = 0; x < toks.length && hit; x++) {
-          var vars = [toks[x], toks[x].replace(/^ال/, ""), toks[x].replace(/^[لبك]/, "")], found = false;
-          for (y = 0; y < vars.length; y++) if (vars[y] && txt.indexOf(vars[y]) >= 0) {
-            found = true;
-            break;
-          }
-          if (!found) hit = false;
-        }
-        if (!hit && kind === "expense" && toks.length === 1 && /^\d+$/.test(toks[0])) hit = +it.a === +toks[0];
-        if (hit) out.push({ k: ks[i], it, kind });
-      }
-    }
-    return out;
+    return FIND.cmdFind(kind, q, dayHint);
   }
   function cmdPick(list) {
-    if (!list.length) return null;
-    var t = todayKey2(), best = list[0], bi = 1e9, i;
-    for (i = 0; i < list.length; i++) {
-      var diff = Math.abs((/* @__PURE__ */ new Date(list[i].k + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(t + "T00:00:00")).getTime());
-      if (diff < bi) {
-        bi = diff;
-        best = list[i];
-      }
-    }
-    return best;
+    return FIND.cmdPick(list);
   }
   var CMD_VLEX = [
     "الغي",
@@ -2638,98 +2775,38 @@ function calendarPage(P) {
     "عرض"
   ];
   var CMD_WLEX = ["النهارده", "بكره", "امبارح", "غدا"];
-  function cmdDayPhrase(k) {
-    var w = cmdDayWord(k);
-    return (w ? w + " " : "") + cmdDateTxt(k);
+  var PLANW = planWords({ CMD_SECNAME: CMD_SECNAME2, get cmdClockTxt() {
+    return cmdClockTxt;
+  }, get cmdClockWords() {
+    return cmdClockWords;
+  }, cmdDayPhrase: function(k) {
+    return cmdDayPhrase(k);
+  }, get cmdDigits() {
+    return cmdDigits;
+  }, cmdNoun: function(k) {
+    return cmdNoun(k);
+  }, get cmdTimeFromMs() {
+    return cmdTimeFromMs;
+  }, get cmdTimeFromR() {
+    return cmdTimeFromR;
+  }, getDay: getDay3 });
+  function cmdItemWords(...a) {
+    return PLANW.cmdItemWords(...a);
   }
-  function cmdItemWords(kind, x, k) {
-    var t = "";
-    if (kind === "event" && x.s) t = cmdClockWords(cmdTimeFromMs(x.s));
-    else if (kind === "task" && x.r) t = cmdClockWords(cmdTimeFromR(x.r));
-    else if (kind === "expense") t = cmdDigits(x.a) + " جنيه";
-    var nm = x.t || x.n || "";
-    return t ? t + " «" + nm + "»" : "«" + nm + "»";
+  function cmdHourHit(...a) {
+    return PLANW.cmdHourHit(...a);
   }
-  function cmdHourHit(kind, tm, k) {
-    var out = [], hs = tm.amb ? [tm.h, (tm.h + 12) % 24] : [tm.h], mi = tm.mi || 0, i, arr;
-    if (kind === "event") {
-      arr = (getDay3(k).evs || []).filter(function(x) {
-        return !x.del;
-      });
-      for (i = 0; i < arr.length; i++) {
-        var d = new Date(arr[i].s);
-        if (hs.indexOf(d.getHours()) >= 0 && d.getMinutes() === mi) out.push({ k, it: arr[i], kind: "event" });
-      }
-    } else if (kind === "task") {
-      arr = getDay3(k).tasks || [];
-      for (i = 0; i < arr.length; i++) {
-        var r = cmdTimeFromR(arr[i].r);
-        if (r && hs.indexOf(r.h) >= 0 && (r.mi || 0) === mi) out.push({ k, it: arr[i], kind: "task" });
-      }
-    }
-    return out;
+  function cmdPlanWords(...a) {
+    return PLANW.cmdPlanWords(...a);
   }
-  function cmdNoun(kind) {
-    return kind === "task" ? "مهام" : kind === "expense" ? "مصاريف" : "مواعيد";
+  function cmdDoneWords(...a) {
+    return PLANW.cmdDoneWords(...a);
   }
-  function cmdPlanWords(p) {
-    if (!p || typeof p !== "object") return "";
-    if (p.intent === "task") return "«" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
-    if (p.intent === "event") return "موعد «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
-    if (p.intent === "spend") return "مصروف " + cmdDigits(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
-    if (p.intent === "del") return "إلغاء «" + (p.name || "") + "»";
-    if (p.intent === "delall") return "إلغاء " + cmdDigits((p.ids || []).length) + " " + cmdNoun(p.kind);
-    if (p.intent === "move") return "تغيير «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt(p.time) : "");
-    if (p.intent === "done") return "تعليم «" + (p.name || "") + "» خلصت";
-    if (p.intent === "open") return "فتح " + (CMD_SECNAME2[p.sec] || "قسم");
-    if (p.intent === "batch") return cmdDigits((p.plans || []).length) + " خطوات";
-    return "";
+  function cmdSharedDay(...a) {
+    return PLANW.cmdSharedDay(...a);
   }
-  function cmdDoneWords(p) {
-    if (!p || typeof p !== "object") return "";
-    if (p.intent === "task") return "ضفت «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
-    if (p.intent === "event") return "حجزت «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
-    if (p.intent === "spend") return "سجلت مصروف " + cmdDigits(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
-    if (p.intent === "del") return "لغيت «" + (p.name || "") + "»";
-    if (p.intent === "delall") return "لغيت " + cmdDigits((p.ids || []).length) + " " + cmdNoun(p.kind);
-    if (p.intent === "move") return "غيّرت «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt(p.time) : "");
-    if (p.intent === "done") return "علّمت «" + (p.name || "") + "» خلصت";
-    if (p.intent === "open") return "فتحت " + (CMD_SECNAME2[p.sec] || "قسم");
-    if (p.intent === "gear") return "فتحت الإعدادات";
-    return "";
+  function cmdMultiAsk(...a) {
+    return PLANW.cmdMultiAsk(...a);
   }
-  function cmdSharedDay(plans2) {
-    var seen = {}, list = [], i, k;
-    for (i = 0; i < plans2.length; i++) {
-      k = plans2[i] && plans2[i].k;
-      if (k && !seen[k]) {
-        seen[k] = 1;
-        list.push(k);
-      }
-    }
-    return list.length === 1 ? " — " + cmdDayPhrase(list[0]) : "";
-  }
-  function cmdMultiAsk(plans2) {
-    var lines = [], clean = [], i, w;
-    for (i = 0; i < plans2.length; i++) {
-      var pl0 = plans2[i];
-      if (pl0 && pl0.intent === "ask" && pl0.kind === "delall" && pl0.partial) pl0 = pl0.partial;
-      if (pl0 && pl0.intent !== "ask") clean.push(pl0);
-    }
-    plans2 = clean;
-    for (i = 0; i < plans2.length; i++) {
-      w = cmdPlanWords(plans2[i]);
-      if (w) lines.push(cmdDigits(i + 1) + ") " + w);
-    }
-    var head = (plans2.length === 1 ? "هعمل حاجة واحدة" : "هعمل " + cmdDigits(plans2.length) + " حاجة") + cmdSharedDay(plans2) + ":";
-    return {
-      intent: "ask",
-      kind: "batch",
-      partial: { intent: "batch", plans: plans2 },
-      head,
-      lines,
-      q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
-    };
-  }
-  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();
