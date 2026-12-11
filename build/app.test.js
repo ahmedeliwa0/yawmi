@@ -2173,6 +2173,122 @@ function search(P) {
   return { sqNorm, searchHits, searchBody, searchView };
 }
 
+// src/screens/feedsview.ts
+var feedsview_exports = {};
+__export(feedsview_exports, {
+  feedsPage: () => feedsPage
+});
+function feedsPage(P) {
+  function feedsView() {
+    var fs = P.feeds(), h = '<div class="pgh"><button class="btn sm" data-act="pageback">› رجوع</button><b>استيراد تقويم</b></div>';
+    h += '<div class="pg" style="--pc:var(--accent)">';
+    h += '<div class="card"><b style="font-size:15px">رابط تقويم</b><div class="muted" style="font-size:13px;margin:6px 0 10px">من Moodle: التقويم › تصدير › «كل المواعيد»، وخد الرابط اللي فيه authtoken. الرابط بيفضل يتحدّث لوحده.</div><input type="url" id="fUrl" dir="ltr" placeholder="https://lms.example.edu/calendar/export_execute.php?..." autocomplete="off"><button class="btn primary" data-act="feedadd" style="width:100%;margin-top:10px">استورد من الرابط</button></div>';
+    h += '<div class="card"><b style="font-size:15px">ملف .ics</b><input type="file" id="fFile" accept=".ics,text/calendar,text/plain" aria-label="ملف التقويم" style="margin-top:10px;width:100%"><div class="field-label" style="margin-top:12px">أو الزق محتوى الملف</div><textarea id="fTxt" rows="3" dir="ltr" placeholder="BEGIN:VCALENDAR ..." style="margin-top:6px;font-size:12px"></textarea><button class="btn" data-act="feedpaste" style="width:100%;margin-top:8px">استورد اللي مكتوب</button></div>';
+    if (fs.length) {
+      h += '<div class="card"><b style="font-size:15px">التقاويم المستوردة</b>';
+      fs.forEach(function(f) {
+        var st = f.at ? "آخر تحديث " + P.agoTxt(f.at) : "لسه ما اتحدّثش";
+        if (f.empty) st += " · آخر مرة رجعت فاضية";
+        if (f.err) st += " · " + f.err;
+        h += '<div style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px"><div class="row" style="justify-content:space-between;align-items:baseline"><b>' + P.esc(f.name || "تقويم") + '</b><small class="num muted">' + ((+f.n || 0) + " موعد") + '</small></div><div class="muted" style="font-size:12px;margin-top:4px">' + P.esc(st) + '</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="feedrefresh" data-arg="' + P.esc(f.id) + '">حدّث</button><button class="btn sm" data-act="feeddel" data-arg="' + P.esc(f.id) + '" style="color:var(--danger)">احذفه ومعه مواعيده</button></div></div>';
+      });
+      h += "</div>";
+    } else {
+      h += '<div class="card"><div class="empty">مفيش تقويم مستورد لسه.</div></div>';
+    }
+    h += '<div class="card"><div class="muted" style="font-size:12px">مواعيد المستورد بتتحدّث من المصدر كل ما تفتح التطبيق، وأي تعديل عليها في يومي بيرجع زي ما هو في المصدر. حذف التقويم بيشيل مواعيده كلها مرة واحدة.</div></div>';
+    h += "</div>";
+    return h;
+  }
+  return { feedsView };
+}
+
+// src/data/study.ts
+var study_exports = {};
+__export(study_exports, {
+  study: () => study
+});
+function study(P) {
+  function studyData() {
+    if (!P.goals.study || typeof P.goals.study !== "object") P.goals.study = {};
+    var s = P.goals.study;
+    if (!Array.isArray(s.subs)) s.subs = [];
+    if (!Array.isArray(s.files)) s.files = [];
+    s.subs = s.subs.filter(function(x) {
+      return x && x.id;
+    }).map(function(x) {
+      return { id: String(x.id), name: String(x.name || "مادة"), exam: /^\d{4}-\d{2}-\d{2}$/.test(String(x.exam || "")) ? x.exam : "", note: String(x.note || "") };
+    });
+    s.files = s.files.filter(function(x) {
+      return x && x.id && x.sub;
+    }).map(function(x) {
+      return { id: String(x.id), sub: String(x.sub), name: String(x.name || "ملف"), size: +x.size || 0, added: +x.added || 0 };
+    });
+    return s;
+  }
+  function stSub(id) {
+    return studyData().subs.filter(function(x) {
+      return x.id === String(id);
+    })[0] || null;
+  }
+  function stFileRec(id) {
+    return studyData().files.filter(function(x) {
+      return x.id === String(id);
+    })[0] || null;
+  }
+  function stFilesOf(sub) {
+    return studyData().files.filter(function(x) {
+      return x.sub === String(sub);
+    }).sort(function(a, b) {
+      return b.added - a.added;
+    });
+  }
+  function stLeft(k) {
+    if (!k) return null;
+    return Math.round((P.parse(k) - P.parse(P.todayKey())) / 864e5);
+  }
+  function stDays(n) {
+    if (n === 1) return "يوم واحد";
+    if (n === 2) return "يومين";
+    if (n >= 3 && n <= 10) return n + " أيام";
+    return n + " يوم";
+  }
+  function stLeftTxt(n) {
+    if (n === null) return "من غير يوم";
+    if (n === 0) return "النهارده";
+    if (n === 1) return "بكرة";
+    if (n === 2) return "بعد بكرة";
+    if (n > 0) return "باقي " + stDays(n);
+    if (n === -1) return "كان امبارح";
+    return "عدّى من " + stDays(Math.abs(n));
+  }
+  function stDisp(n) {
+    return String(n || "").replace(/\.pdf$/i, "");
+  }
+  function stSorted() {
+    return studyData().subs.slice().sort(function(a, b) {
+      if (!a.exam && !b.exam) return a.name < b.name ? -1 : 1;
+      if (!a.exam) return 1;
+      if (!b.exam) return -1;
+      return a.exam < b.exam ? -1 : a.exam > b.exam ? 1 : 0;
+    });
+  }
+  function stNearest() {
+    var tk = P.todayKey(), best = null;
+    stSorted().forEach(function(s) {
+      if (!s.exam || s.exam < tk) return;
+      if (!best || s.exam < best.exam) best = s;
+    });
+    return best;
+  }
+  function stSize(n) {
+    if (!n) return "";
+    if (n < 1048576) return Math.max(1, Math.round(n / 1024)) + " كيلو";
+    return Math.round(n / 1048576 * 10) / 10 + " ميجا";
+  }
+  return { studyData, stSub, stFileRec, stFilesOf, stLeft, stDays, stLeftTxt, stDisp, stSorted, stNearest, stSize };
+}
+
 // src/screens/habitsview.ts
 var habitsview_exports = {};
 __export(habitsview_exports, {
@@ -3259,7 +3375,7 @@ function calendarPage(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.79" };
+  var APP_VER = { name: "0.1.81" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -3653,5 +3769,5 @@ function calendarPage(P) {
   function cmdMultiAsk(...a) {
     return PLANW.cmdMultiAsk(...a);
   }
-  globalThis.__yawmi = { p2: p23, key: key2, parse: parse3, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, CHART: chart_exports, REVIEWX: review_exports, PRAYX: pray_exports, SPENDX: spend_exports, DAYPANELX: daypanel_exports, DAYVIEWX: dayview_exports, MONTHVIEWX: monthview_exports, CARRYX: carry_exports, SLEEPX: sleep_exports, CAMPVIEWX: campview_exports, HABITSX: habits_exports, HABVIEWX: habitsview_exports, CAMPSTATSX: campstats_exports, WHEREX: whereview_exports, SEARCHX: search_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p23, key: key2, parse: parse3, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, CHART: chart_exports, REVIEWX: review_exports, PRAYX: pray_exports, SPENDX: spend_exports, DAYPANELX: daypanel_exports, DAYVIEWX: dayview_exports, MONTHVIEWX: monthview_exports, CARRYX: carry_exports, SLEEPX: sleep_exports, CAMPVIEWX: campview_exports, HABITSX: habits_exports, HABVIEWX: habitsview_exports, CAMPSTATSX: campstats_exports, WHEREX: whereview_exports, SEARCHX: search_exports, FEEDSVIEWX: feedsview_exports, STUDY2: study_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();

@@ -2675,6 +2675,88 @@ function feedsPage(P) {
   return { feedsView };
 }
 
+// src/data/study.ts
+function study(P) {
+  function studyData() {
+    if (!P.goals.study || typeof P.goals.study !== "object") P.goals.study = {};
+    var s = P.goals.study;
+    if (!Array.isArray(s.subs)) s.subs = [];
+    if (!Array.isArray(s.files)) s.files = [];
+    s.subs = s.subs.filter(function(x) {
+      return x && x.id;
+    }).map(function(x) {
+      return { id: String(x.id), name: String(x.name || "مادة"), exam: /^\d{4}-\d{2}-\d{2}$/.test(String(x.exam || "")) ? x.exam : "", note: String(x.note || "") };
+    });
+    s.files = s.files.filter(function(x) {
+      return x && x.id && x.sub;
+    }).map(function(x) {
+      return { id: String(x.id), sub: String(x.sub), name: String(x.name || "ملف"), size: +x.size || 0, added: +x.added || 0 };
+    });
+    return s;
+  }
+  function stSub(id) {
+    return studyData().subs.filter(function(x) {
+      return x.id === String(id);
+    })[0] || null;
+  }
+  function stFileRec(id) {
+    return studyData().files.filter(function(x) {
+      return x.id === String(id);
+    })[0] || null;
+  }
+  function stFilesOf(sub) {
+    return studyData().files.filter(function(x) {
+      return x.sub === String(sub);
+    }).sort(function(a, b) {
+      return b.added - a.added;
+    });
+  }
+  function stLeft(k) {
+    if (!k) return null;
+    return Math.round((P.parse(k) - P.parse(P.todayKey())) / 864e5);
+  }
+  function stDays(n) {
+    if (n === 1) return "يوم واحد";
+    if (n === 2) return "يومين";
+    if (n >= 3 && n <= 10) return n + " أيام";
+    return n + " يوم";
+  }
+  function stLeftTxt(n) {
+    if (n === null) return "من غير يوم";
+    if (n === 0) return "النهارده";
+    if (n === 1) return "بكرة";
+    if (n === 2) return "بعد بكرة";
+    if (n > 0) return "باقي " + stDays(n);
+    if (n === -1) return "كان امبارح";
+    return "عدّى من " + stDays(Math.abs(n));
+  }
+  function stDisp(n) {
+    return String(n || "").replace(/\.pdf$/i, "");
+  }
+  function stSorted() {
+    return studyData().subs.slice().sort(function(a, b) {
+      if (!a.exam && !b.exam) return a.name < b.name ? -1 : 1;
+      if (!a.exam) return 1;
+      if (!b.exam) return -1;
+      return a.exam < b.exam ? -1 : a.exam > b.exam ? 1 : 0;
+    });
+  }
+  function stNearest() {
+    var tk = P.todayKey(), best = null;
+    stSorted().forEach(function(s) {
+      if (!s.exam || s.exam < tk) return;
+      if (!best || s.exam < best.exam) best = s;
+    });
+    return best;
+  }
+  function stSize(n) {
+    if (!n) return "";
+    if (n < 1048576) return Math.max(1, Math.round(n / 1024)) + " كيلو";
+    return Math.round(n / 1048576 * 10) / 10 + " ميجا";
+  }
+  return { studyData, stSub, stFileRec, stFilesOf, stLeft, stDays, stLeftTxt, stDisp, stSorted, stNearest, stSize };
+}
+
 // src/screens/habitsview.ts
 function habitsView(P) {
   function habsActive(k) {
@@ -4113,7 +4195,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.81" };
+  var APP_VER = { name: "0.1.82" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -6682,82 +6764,41 @@ function campActions(P) {
   }
   var calEvUI = null;
   var STUDY_SEED = LS2 + ".study.seed";
-  function studyData() {
-    if (!goals.study || typeof goals.study !== "object") goals.study = {};
-    var s = goals.study;
-    if (!Array.isArray(s.subs)) s.subs = [];
-    if (!Array.isArray(s.files)) s.files = [];
-    s.subs = s.subs.filter(function(x) {
-      return x && x.id;
-    }).map(function(x) {
-      return { id: String(x.id), name: String(x.name || "مادة"), exam: /^\d{4}-\d{2}-\d{2}$/.test(String(x.exam || "")) ? x.exam : "", note: String(x.note || "") };
-    });
-    s.files = s.files.filter(function(x) {
-      return x && x.id && x.sub;
-    }).map(function(x) {
-      return { id: String(x.id), sub: String(x.sub), name: String(x.name || "ملف"), size: +x.size || 0, added: +x.added || 0 };
-    });
-    return s;
+  var STUDY = study({ get goals() {
+    return goals;
+  }, parse: parse3, todayKey: todayKey3 });
+  function studyData(...a) {
+    return STUDY.studyData(...a);
   }
-  function stSub(id) {
-    return studyData().subs.filter(function(x) {
-      return x.id === String(id);
-    })[0] || null;
+  function stSub(...a) {
+    return STUDY.stSub(...a);
   }
-  function stFileRec(id) {
-    return studyData().files.filter(function(x) {
-      return x.id === String(id);
-    })[0] || null;
+  function stFileRec(...a) {
+    return STUDY.stFileRec(...a);
   }
-  function stFilesOf(sub) {
-    return studyData().files.filter(function(x) {
-      return x.sub === String(sub);
-    }).sort(function(a, b) {
-      return b.added - a.added;
-    });
+  function stFilesOf(...a) {
+    return STUDY.stFilesOf(...a);
   }
-  function stLeft(k) {
-    if (!k) return null;
-    return Math.round((parse3(k) - parse3(todayKey3())) / 864e5);
+  function stLeft(...a) {
+    return STUDY.stLeft(...a);
   }
-  function stDays(n) {
-    if (n === 1) return "يوم واحد";
-    if (n === 2) return "يومين";
-    if (n >= 3 && n <= 10) return n + " أيام";
-    return n + " يوم";
+  function stDays(...a) {
+    return STUDY.stDays(...a);
   }
-  function stLeftTxt(n) {
-    if (n === null) return "من غير يوم";
-    if (n === 0) return "النهارده";
-    if (n === 1) return "بكرة";
-    if (n === 2) return "بعد بكرة";
-    if (n > 0) return "باقي " + stDays(n);
-    if (n === -1) return "كان امبارح";
-    return "عدّى من " + stDays(Math.abs(n));
+  function stLeftTxt(...a) {
+    return STUDY.stLeftTxt(...a);
   }
-  function stDisp(n) {
-    return String(n || "").replace(/\.pdf$/i, "");
+  function stDisp(...a) {
+    return STUDY.stDisp(...a);
   }
-  function stSorted() {
-    return studyData().subs.slice().sort(function(a, b) {
-      if (!a.exam && !b.exam) return a.name < b.name ? -1 : 1;
-      if (!a.exam) return 1;
-      if (!b.exam) return -1;
-      return a.exam < b.exam ? -1 : a.exam > b.exam ? 1 : 0;
-    });
+  function stSorted(...a) {
+    return STUDY.stSorted(...a);
   }
-  function stNearest() {
-    var tk = todayKey3(), best = null;
-    stSorted().forEach(function(s) {
-      if (!s.exam || s.exam < tk) return;
-      if (!best || s.exam < best.exam) best = s;
-    });
-    return best;
+  function stNearest(...a) {
+    return STUDY.stNearest(...a);
   }
-  function stSize(n) {
-    if (!n) return "";
-    if (n < 1048576) return Math.max(1, Math.round(n / 1024)) + " كيلو";
-    return Math.round(n / 1048576 * 10) / 10 + " ميجا";
+  function stSize(...a) {
+    return STUDY.stSize(...a);
   }
   function stSeed() {
     try {
