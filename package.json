@@ -10,7 +10,8 @@
     "build:web": "node src/build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test --test-force-exit tests/*.test.mjs",
-    "build:test": "node src/build.mjs --test"
+    "build:test": "node src/build.mjs --test",
+    "golden": "python3 scripts/golden-bar.py"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",
