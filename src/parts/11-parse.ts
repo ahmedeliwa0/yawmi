@@ -29,15 +29,11 @@ function cmdNoteOnce(...a){ return HOURS.cmdNoteOnce(...a) }
 /* يحوّل ساعة ناقصة لساعة كاملة. بيرجّع {tm, k} وممكن k يتغيّر لبكره لو الساعة عدّت */
 /* ---------- اللي بيتشال من العنوان ---------- */
 /* ---------- البحث عن حاجة موجودة (للمسح والتعديل) ---------- */
-function cmdDays(){
-  var out = [], t = todayKey(), i, k;
-  if (typeof days === 'undefined' || !days) return [t];
-  for (i = -1; i <= 62; i++) { k = addDays(t, i); if (days[k]) out.push(k) }
-  if (!out.length) out.push(t);
-  return out;
-}
+function cmdDays(...a){ return FIND.cmdDays(...a) }
+function cmdDayPhrase(...a){ return FIND.cmdDayPhrase(...a) }
+function cmdNoun(...a){ return FIND.cmdNoun(...a) }
 /* finding an item lives in src/bar/find.ts */
-var FIND = FINDX.find({ getDay:getDay, cmdNorm:cmdNorm, cmdDays:function(){ return cmdDays() } });
+var FIND = FINDX.find({ getDay:getDay, cmdNorm:function(x){ return cmdNorm(x) }, cmdDays:function(){ return FIND.cmdDays() }, get days(){ return days }, addDays:addDays, todayKey:todayKey, get cmdDayWord(){ return cmdDayWord }, get cmdDateTxt(){ return cmdDateTxt } });
 function cmdFind(kind,q,dayHint){ return FIND.cmdFind(kind,q,dayHint) }
 function cmdPick(list){ return FIND.cmdPick(list) }
 
@@ -51,27 +47,15 @@ var CMD_VLEX = ['الغي', 'الغى', 'الغاء', 'الغيه', 'كنسل', 
   'افتح', 'افتحلي', 'وريني', 'وديني', 'خدني', 'روح', 'خش', 'ادخل', 'اذهب', 'صرفت', 'دفعت', 'اشتريت', 'صرف', 'دفع', 'عرض'];
 var CMD_WLEX = ['النهارده', 'بكره', 'امبارح', 'غدا'];
 /* عنوان مهمة/موعد مينفعش يكون كلمة أمر أو قريبة منها: «ضيف الغلي» مش مهمة اسمها الغلي */
-function cmdDayPhrase(k) { var w = cmdDayWord(k); return (w ? w + ' ' : '') + cmdDateTxt(k) }
-function cmdItemWords(kind, x, k) {
-  var t = '';
-  if (kind === 'event' && x.s) t = cmdClockWords(cmdTimeFromMs(x.s));
-  else if (kind === 'task' && x.r) t = cmdClockWords(cmdTimeFromR(x.r));
-  else if (kind === 'expense') t = cmdDigits(x.a) + ' جنيه';
-  var nm = x.t || x.n || '';
-  return t ? t + ' «' + nm + '»' : '«' + nm + '»';
-}
+/* how a plan is worded lives in src/bar/planwords.ts */
+var PLANW = PLANWORDS.planWords({ CMD_SECNAME:CMD_SECNAME, get cmdClockTxt(){ return cmdClockTxt }, get cmdClockWords(){ return cmdClockWords }, cmdDayPhrase:function(k){ return cmdDayPhrase(k) }, get cmdDigits(){ return cmdDigits }, cmdNoun:function(k){ return cmdNoun(k) }, get cmdTimeFromMs(){ return cmdTimeFromMs }, get cmdTimeFromR(){ return cmdTimeFromR }, getDay:getDay });
+function cmdItemWords(...a){ return PLANW.cmdItemWords(...a) }
+function cmdHourHit(...a){ return PLANW.cmdHourHit(...a) }
+function cmdPlanWords(...a){ return PLANW.cmdPlanWords(...a) }
+function cmdDoneWords(...a){ return PLANW.cmdDoneWords(...a) }
+function cmdSharedDay(...a){ return PLANW.cmdSharedDay(...a) }
+function cmdMultiAsk(...a){ return PLANW.cmdMultiAsk(...a) }
 /* مواعيد الساعة كذا في يوم معيّن (بنجرّب الصبح والليل لو الساعة مش محدّدة) */
-function cmdHourHit(kind, tm, k) {
-  var out = [], hs = tm.amb ? [tm.h, (tm.h + 12) % 24] : [tm.h], mi = tm.mi || 0, i, arr;
-  if (kind === 'event') {
-    arr = (getDay(k).evs || []).filter(function (x) { return !x.del });
-    for (i = 0; i < arr.length; i++) { var d = new Date(arr[i].s); if (hs.indexOf(d.getHours()) >= 0 && d.getMinutes() === mi) out.push({ k: k, it: arr[i], kind: 'event' }) }
-  } else if (kind === 'task') {
-    arr = getDay(k).tasks || [];
-    for (i = 0; i < arr.length; i++) { var r = cmdTimeFromR(arr[i].r); if (r && hs.indexOf(r.h) >= 0 && (r.mi || 0) === mi) out.push({ k: k, it: arr[i], kind: 'task' }) }
-  }
-  return out;
-}
 /* لما الكلام يبان إلغاء بس مش مفهوم: نقول له إحنا فاهمين إيه ونقترحه كزرار */
 /* ---------- جملة واحدة → خطة ---------- */
 /* ---------- تقسيم الجملة المركبة ---------- */
@@ -83,63 +67,7 @@ function cmdHourHit(kind, tm, k) {
 /* ---------- خطة من أكتر من خطوة ----------
    لو الجملة فيها كذا حاجة («ضيف ٦ مهام والغي المهام الحالية») بنعرض الخطة كلها
    الأول من غير ما نلمس بياناته، وبعد التأكيد بتنفذ مرة واحدة بتراجع واحد. */
-function cmdNoun(kind){ return kind === 'task' ? 'مهام' : kind === 'expense' ? 'مصاريف' : 'مواعيد' }
 /* السطر بيقول الحاجة بس — اليوم بيتكتب مرة واحدة فوق */
-function cmdPlanWords(p){
-  if (!p || typeof p !== 'object') return '';
-  if (p.intent === 'task') return '«' + (p.title || '') + '»' + (p.time ? ' · ' + cmdClockTxt(p.time) : '');
-  if (p.intent === 'event') return 'موعد «' + (p.title || '') + '»' + (p.time ? ' · ' + cmdClockTxt(p.time) : '');
-  if (p.intent === 'spend') return 'مصروف ' + cmdDigits(p.amount) + ' جنيه' + (p.note ? ' · ' + p.note : '');
-  if (p.intent === 'del') return 'إلغاء «' + (p.name || '') + '»';
-  if (p.intent === 'delall') return 'إلغاء ' + cmdDigits((p.ids || []).length) + ' ' + cmdNoun(p.kind);
-  if (p.intent === 'move') return 'تغيير «' + (p.name || '') + '»' + (p.time ? ' لـ ' + cmdClockTxt(p.time) : '');
-  if (p.intent === 'done') return 'تعليم «' + (p.name || '') + '» خلصت';
-  if (p.intent === 'open') return 'فتح ' + (CMD_SECNAME[p.sec] || 'قسم');
-  if (p.intent === 'batch') return cmdDigits((p.plans || []).length) + ' خطوات';
-  return '';
-}
 /* سطر الملخص بعد التنفيذ: اللي اتعمل، برضه من غير تاريخ */
-function cmdDoneWords(p){
-  if (!p || typeof p !== 'object') return '';
-  if (p.intent === 'task') return 'ضفت «' + (p.title || '') + '»' + (p.time ? ' · ' + cmdClockTxt(p.time) : '');
-  if (p.intent === 'event') return 'حجزت «' + (p.title || '') + '»' + (p.time ? ' · ' + cmdClockTxt(p.time) : '');
-  if (p.intent === 'spend') return 'سجلت مصروف ' + cmdDigits(p.amount) + ' جنيه' + (p.note ? ' · ' + p.note : '');
-  if (p.intent === 'del') return 'لغيت «' + (p.name || '') + '»';
-  if (p.intent === 'delall') return 'لغيت ' + cmdDigits((p.ids || []).length) + ' ' + cmdNoun(p.kind);
-  if (p.intent === 'move') return 'غيّرت «' + (p.name || '') + '»' + (p.time ? ' لـ ' + cmdClockTxt(p.time) : '');
-  if (p.intent === 'done') return 'علّمت «' + (p.name || '') + '» خلصت';
-  if (p.intent === 'open') return 'فتحت ' + (CMD_SECNAME[p.sec] || 'قسم');
-  if (p.intent === 'gear') return 'فتحت الإعدادات';
-  return '';
-}
 /* اليوم المشترك: لو كل الخطوات في نفس اليوم بيتكتب مرة واحدة في العنوان */
-function cmdSharedDay(plans){
-  var seen = {}, list = [], i, k;
-  for (i = 0; i < plans.length; i++) {
-    k = plans[i] && plans[i].k;
-    if (k && !seen[k]) { seen[k] = 1; list.push(k) }
-  }
-  return list.length === 1 ? (' — ' + cmdDayPhrase(list[0])) : '';
-}
-function cmdMultiAsk(plans){
-  var lines = [], clean = [], i, w;
-  /* الإلغاء الجماعي جوّه خطة بيتحوّل لتنفيذه على طول، مش لسؤال جوه سؤال */
-  for (i = 0; i < plans.length; i++) {
-    var pl0 = plans[i];
-    if (pl0 && pl0.intent === 'ask' && pl0.kind === 'delall' && pl0.partial) pl0 = pl0.partial;
-    if (pl0 && pl0.intent !== 'ask') clean.push(pl0);
-  }
-  plans = clean;
-  for (i = 0; i < plans.length; i++) {
-    w = cmdPlanWords(plans[i]);
-    if (w) lines.push(cmdDigits(i + 1) + ') ' + w);
-  }
-  var head = (plans.length === 1 ? 'هعمل حاجة واحدة' : ('هعمل ' + cmdDigits(plans.length) + ' حاجة')) + cmdSharedDay(plans) + ':';
-  return {
-    intent: 'ask', kind: 'batch',
-    partial: { intent: 'batch', plans: plans },
-    head: head, lines: lines,
-    q: head + '\n' + lines.join('\n') + '\nأنفذ؟'
-  };
-}
 /* <<< cmd-core */

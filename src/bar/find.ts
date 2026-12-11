@@ -4,6 +4,11 @@ export interface FindDeps {
   getDay(k: string): any;
   cmdNorm(s: any): string;
   cmdDays(): string[];
+  days: any;
+  addDays(k: string, n: number): string;
+  todayKey(): string;
+  cmdDayWord(k: string): string;
+  cmdDateTxt(k: string): string;
 }
 
 export function find(P: FindDeps) {
@@ -38,5 +43,14 @@ function cmdPick(list){
   }
   return best;
 }
-  return { cmdFind, cmdPick };
+function cmdDays(){
+  var out = [], t = P.todayKey(), i, k;
+  if (typeof P.days === 'undefined' || !P.days) return [t];
+  for (i = -1; i <= 62; i++) { k = P.addDays(t, i); if (P.days[k]) out.push(k) }
+  if (!out.length) out.push(t);
+  return out;
+}
+function cmdDayPhrase(k) { var w = P.cmdDayWord(k); return (w ? w + ' ' : '') + P.cmdDateTxt(k) }
+function cmdNoun(kind){ return kind === 'task' ? 'مهام' : kind === 'expense' ? 'مصاريف' : 'مواعيد' }
+  return { cmdFind, cmdPick, cmdDays, cmdDayPhrase, cmdNoun };
 }
