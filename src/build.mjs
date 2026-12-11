@@ -18,7 +18,7 @@ if (!all.length) throw new Error('no parts in src/parts');
 const testMode = process.argv.includes('--test');
 const parts = testMode ? all.filter((f) => /^(01-core|11-parse)\.ts$/.test(f)) : all;
 const hook = testMode
-  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,CMP,ICS,FEED,CALG,APPT,PHONECALX,CALPAGE_X,GUARDX,TITLEX,PLANX,CORE,TIME,HOURX,FINDX,PLANWORDS,CHART,REVIEWX,PRAYX,SPENDX,LRN,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
+  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,CMP,ICS,FEED,CALG,APPT,PHONECALX,CALPAGE_X,GUARDX,TITLEX,PLANX,CORE,TIME,HOURX,FINDX,PLANWORDS,CHART,REVIEWX,PRAYX,SPENDX,DAYPANELX,LRN,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
   : '';
 
 const body = parts
@@ -53,6 +53,7 @@ import * as CHART from './screens/chart';
 import * as REVIEWX from './screens/review';
 import * as PRAYX from './screens/pray';
 import * as SPENDX from './screens/spend';
+import * as DAYPANELX from './screens/daypanel';
 import * as M from './screens/moments';
 import * as K from './data/calc';
 import * as CMP from './data/camp';
