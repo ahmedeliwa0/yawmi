@@ -875,6 +875,90 @@ function cmdSanOld(j, D) {
   return null;
 }
 
+// src/bar/voice.ts
+function cmdWebSpeech(D) {
+  try {
+    const R = D.speechCtor();
+    return R ? new R() : null;
+  } catch (e) {
+    return null;
+  }
+}
+function cmdVoiceReady(D) {
+  return !!D.native() || !!cmdWebSpeech(D);
+}
+function cmdVoice(D) {
+  const btn = D.gid("cmdMic");
+  const reset = () => {
+    if (btn) btn.textContent = "🎤";
+  };
+  if (!cmdVoiceReady(D)) {
+    D.toast("الصوت مش متاح هنا. اكتب الأمر دلوقتي.");
+    return;
+  }
+  const native = D.native();
+  if (!native) {
+    const r = cmdWebSpeech(D);
+    if (!r) {
+      D.toast("الصوت مش متاح هنا. اكتب الأمر دلوقتي.");
+      return;
+    }
+    if (btn) btn.textContent = "…";
+    r.lang = "ar-EG";
+    r.maxAlternatives = 3;
+    r.interimResults = false;
+    r.onresult = (ev) => {
+      reset();
+      let t = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+      t = String(t || "").trim();
+      if (!t) {
+        D.toast("مسمعتش حاجة، جرّب تاني.");
+        return;
+      }
+      const inp0 = D.gid("cmdIn");
+      if (inp0) inp0.value = t;
+      D.cmdSend(t);
+    };
+    r.onerror = () => {
+      reset();
+      D.toast("مفيش تعرّف صوت شغال دلوقتي. اكتبها وأنا أنفذ.");
+    };
+    r.onend = () => {
+      reset();
+    };
+    try {
+      r.start();
+      return;
+    } catch (e) {
+      reset();
+    }
+    D.toast("الصوت مش متاح دلوقتي.");
+    return;
+  }
+  if (btn) btn.textContent = "…";
+  try {
+    native.start().then((txt) => {
+      reset();
+      txt = String(txt || "").trim();
+      if (!txt) {
+        D.toast("مسمعتش حاجة، جرّب تاني.");
+        return;
+      }
+      const i = D.gid("cmdIn");
+      if (i) i.value = txt;
+      D.cmdSend(txt);
+    }).catch(() => {
+      reset();
+      const i = D.gid("cmdIn");
+      if (i) i.focus();
+      D.toast("مفيش تعرّف صوت شغال على الجهاز ده. اكتبها وأنا أنفذ.");
+    });
+  } catch (e) {
+    reset();
+    D.toast("الصوت مش متاح دلوقتي.");
+  }
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -6557,7 +6641,7 @@ function cmdSanOld(j, D) {
       } else cmdSend(a);
     },
     cmdvoice: function() {
-      cmdVoice();
+      cmdVoice2();
     },
     cmdgear: function() {
       cmdGearToggle2();
@@ -7900,20 +7984,31 @@ function cmdSanOld(j, D) {
   function cmdDrawLearn2() {
     return cmdDrawLearn(GEAR_DEPS);
   }
-  function cmdWebSpeech() {
-    try {
-      var R = window.SpeechRecognition || window.webkitSpeechRecognition;
-      return R ? new R() : null;
-    } catch (e) {
-      return null;
+  var VOICE_DEPS = {
+    gid,
+    toast,
+    cmdSend: function(t) {
+      cmdSend(t);
+    },
+    native: function() {
+      return window.YawmiVoice && window.YawmiVoice.start ? window.YawmiVoice : null;
+    },
+    speechCtor: function() {
+      return window.SpeechRecognition || window.webkitSpeechRecognition;
     }
+  };
+  function cmdWebSpeech2() {
+    return cmdWebSpeech(VOICE_DEPS);
   }
-  function cmdVoiceReady() {
-    return !!(window.YawmiVoice && window.YawmiVoice.start) || !!cmdWebSpeech();
+  function cmdVoiceReady2() {
+    return cmdVoiceReady(VOICE_DEPS);
+  }
+  function cmdVoice2() {
+    return cmdVoice(VOICE_DEPS);
   }
   function cmdOpen() {
     cmdClose();
-    var mic = cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : "";
+    var mic = cmdVoiceReady2() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : "";
     var box = document.createElement("div");
     box.id = "cmdPage";
     box.className = "chatpg";
@@ -7932,76 +8027,6 @@ function cmdSanOld(j, D) {
         }
       }
     }, 80);
-  }
-  function cmdVoice() {
-    var btn = gid("cmdMic");
-    function reset() {
-      if (btn) btn.textContent = "🎤";
-    }
-    if (!cmdVoiceReady()) {
-      toast("الصوت مش متاح هنا. اكتب الأمر دلوقتي.");
-      return;
-    }
-    if (!(window.YawmiVoice && window.YawmiVoice.start)) {
-      var r = cmdWebSpeech();
-      if (!r) {
-        toast("الصوت مش متاح هنا. اكتب الأمر دلوقتي.");
-        return;
-      }
-      if (btn) btn.textContent = "…";
-      r.lang = "ar-EG";
-      r.maxAlternatives = 3;
-      r.interimResults = false;
-      r.onresult = function(ev) {
-        reset();
-        var t = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
-        t = String(t || "").trim();
-        if (!t) {
-          toast("مسمعتش حاجة، جرّب تاني.");
-          return;
-        }
-        var inp0 = gid("cmdIn");
-        if (inp0) inp0.value = t;
-        cmdSend(t);
-      };
-      r.onerror = function() {
-        reset();
-        toast("مفيش تعرّف صوت شغال دلوقتي. اكتبها وأنا أنفذ.");
-      };
-      r.onend = function() {
-        reset();
-      };
-      try {
-        r.start();
-        return;
-      } catch (e) {
-        reset();
-      }
-      toast("الصوت مش متاح دلوقتي.");
-      return;
-    }
-    if (btn) btn.textContent = "…";
-    try {
-      window.YawmiVoice.start().then(function(txt) {
-        reset();
-        txt = String(txt || "").trim();
-        if (!txt) {
-          toast("مسمعتش حاجة، جرّب تاني.");
-          return;
-        }
-        var i = gid("cmdIn");
-        if (i) i.value = txt;
-        cmdSend(txt);
-      }).catch(function() {
-        reset();
-        var i = gid("cmdIn");
-        if (i) i.focus();
-        toast("مفيش تعرّف صوت شغال على الجهاز ده. اكتبها وأنا أنفذ.");
-      });
-    } catch (e) {
-      reset();
-      toast("الصوت مش متاح دلوقتي.");
-    }
   }
   var CMDAMB = null;
   function cmdWaitClear() {

@@ -69,8 +69,15 @@ var GEAR_DEPS:any = {
 };
 function cmdGearToggle(){ return G.cmdGearToggle(GEAR_DEPS) }
 function cmdDrawLearn(){ return G.cmdDrawLearn(GEAR_DEPS) }
-function cmdWebSpeech(){ try { var R = window.SpeechRecognition || window.webkitSpeechRecognition; return R ? new R() : null } catch (e) { return null } }
-function cmdVoiceReady(){ return !!(window.YawmiVoice && window.YawmiVoice.start) || !!cmdWebSpeech() }
+/* the voice helpers live in src/bar/voice.ts */
+var VOICE_DEPS:any = {
+  gid:gid, toast:toast, cmdSend:function(t){ cmdSend(t) },
+  native:function(){ return (window.YawmiVoice && window.YawmiVoice.start) ? window.YawmiVoice : null },
+  speechCtor:function(){ return window.SpeechRecognition || window.webkitSpeechRecognition }
+};
+function cmdWebSpeech(){ return V.cmdWebSpeech(VOICE_DEPS) }
+function cmdVoiceReady(){ return V.cmdVoiceReady(VOICE_DEPS) }
+function cmdVoice(){ return V.cmdVoice(VOICE_DEPS) }
 function cmdOpen(){
   cmdClose();
   var mic = cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : '';
@@ -87,47 +94,6 @@ function cmdOpen(){
   cmdDrawLog();
   cmdDrawLearn();
   setTimeout(function () { var i = gid('cmdIn'); if (i) { i.focus(); try { i.selectionStart = i.selectionEnd = i.value.length } catch (e) {} } }, 80);
-}
-function cmdVoice(){
-  var btn = gid('cmdMic');
-  function reset(){ if (btn) btn.textContent = '🎤' }
-  if (!cmdVoiceReady()) { toast('الصوت مش متاح هنا. اكتب الأمر دلوقتي.'); return }
-  if (!(window.YawmiVoice && window.YawmiVoice.start)) {
-    var r = cmdWebSpeech();
-    if (!r) { toast('الصوت مش متاح هنا. اكتب الأمر دلوقتي.'); return }
-    if (btn) btn.textContent = '…';
-    r.lang = 'ar-EG';
-    r.maxAlternatives = 3;
-    r.interimResults = false;
-    r.onresult = function (ev) {
-      reset();
-      var t = (ev.results && ev.results[0] && ev.results[0][0]) ? ev.results[0][0].transcript : '';
-      t = String(t || '').trim();
-      if (!t) { toast('مسمعتش حاجة، جرّب تاني.'); return }
-      var inp0 = gid('cmdIn'); if (inp0) inp0.value = t;
-      cmdSend(t);
-    };
-    r.onerror = function () { reset(); toast('مفيش تعرّف صوت شغال دلوقتي. اكتبها وأنا أنفذ.') };
-    r.onend = function () { reset() };
-    try { r.start(); return } catch (e) { reset() }
-    toast('الصوت مش متاح دلوقتي.');
-    return;
-  }
-  if (btn) btn.textContent = '…';
-  try {
-    window.YawmiVoice.start().then(function (txt) {
-      reset();
-      txt = String(txt || '').trim();
-      if (!txt) { toast('مسمعتش حاجة، جرّب تاني.'); return }
-      var i = gid('cmdIn');
-      if (i) i.value = txt;
-      cmdSend(txt);
-    }).catch(function () {
-      reset();
-      var i = gid('cmdIn'); if (i) i.focus();
-      toast('مفيش تعرّف صوت شغال على الجهاز ده. اكتبها وأنا أنفذ.');
-    });
-  } catch (e) { reset(); toast('الصوت مش متاح دلوقتي.') }
 }
 var CMDAMB = null;
 /* سطر مؤقت بيقول إنه بيفكر، عشان الشريط ما يبقاش ساكت والمستخدم يفتكره واقف */
