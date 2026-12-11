@@ -1,24 +1,37 @@
 /* ---------- metrics ---------- */
-var DEF={pray:5,taskRate:80};
-function gBase(){return {pray:Math.min(5,goals.pray||DEF.pray),taskRate:Math.min(100,goals.taskRate||DEF.taskRate)}}
-function pick(map,k){var b=null; Object.keys(map||{}).forEach(function(x){if(x<=k&&(b===null||x>b)) b=x}); return b}
-function gw(k){var b=pick(goals.w,weekStart(k||todayKey())); var o=Object.assign(gBase(),b?goals.w[b]:{}); o.taskRate=Math.min(100,o.taskRate); o.pray=Math.min(5,o.pray); return o}
-function pKey(mode,a){return mode==='week'?weekStart(a):mode==='month'?a.slice(0,7):a.slice(0,4)}
-function nextKey(mode,pk){if(mode==='week') return addDays(pk,7); if(mode==='month'){var y=+pk.slice(0,4),m=+pk.slice(5,7); return m===12?(y+1)+'-01':y+'-'+p2(m+1)} return String(+pk+1)}
-function periodKeys(mode,a){
-  var o=[],y=+a.slice(0,4);
-  if(mode==='week'){var st=weekStart(a); for(var i=0;i<7;i++) o.push(addDays(st,i)); return o}
-  if(mode==='month'){var m=+a.slice(5,7)-1; for(var j=1;j<=daysIn(y,m);j++) o.push(y+'-'+p2(m+1)+'-'+p2(j)); return o}
-  for(var mm=0;mm<12;mm++) for(var dd=1;dd<=daysIn(y,mm);dd++) o.push(y+'-'+p2(mm+1)+'-'+p2(dd));
-  return o;
-}
-function gRes(mode,pk){
-  var bag=mode==='week'?goals.w:mode==='month'?goals.m:goals.y, b=pick(bag,pk);
-  if(mode==='week') return {v:Object.assign(gBase(),b?bag[b]:{}),explicit:!!b,own:b===pk,from:b};
-  var g=gw(mode==='month'?pk+'-15':pk+'-07-01'), n=mode==='month'?daysIn(+pk.slice(0,4),+pk.slice(5,7)-1):365;
-  var d={pray:g.pray,taskRate:g.taskRate};
-  return {v:Object.assign(d,b?bag[b]:{}),explicit:!!b,own:b===pk,from:b};
-}
+/* the stats numbers live in src/data/metrics.ts */
+var MET_DEPS:any = {
+  todayKey:todayKey, weekStart:weekStart, addDays:addDays, parse:parse, MONTHS:MONTHS, p2:p2, r2:r2, rideW:rideW, prayN:function(d){ return prayN(d) }, wdN:function(d){ return wdN(d) }, habsActive:function(k){ return habsActive(k) }, dsc:function(k){ return dsc(k) }, daysIn:daysIn, elapsedN:function(d){ return elapsedN(d) },
+  get goals(){ return goals }, get days(){ return days }
+};
+var DEF = MET.M_DEF;
+function gBase(){ return MET.mGBase(MET_DEPS) }
+function pick(map,k){ return MET.mPick(MET_DEPS,map,k) }
+function gw(k){ return MET.mGw(MET_DEPS,k) }
+function pKey(mode,a){ return MET.mPKey(MET_DEPS,mode,a) }
+function nextKey(mode,pk){ return MET.mNextKey(MET_DEPS,mode,pk) }
+function periodKeys(mode,a){ return MET.mPeriodKeys(MET_DEPS,mode,a) }
+function gRes(mode,pk){ return MET.mGRes(MET_DEPS,mode,pk) }
+function hrs(min){ return MET.mHrs(MET_DEPS,min) }
+function num(n){ return MET.mNum(MET_DEPS,n) }
+function dayM(k){ return MET.mDayM(MET_DEPS,k) }
+function prayProg(A,keys,g){ return MET.mPrayProg(MET_DEPS,A,keys,g) }
+function glowC(x){ return MET.mGlowC(MET_DEPS,x) }
+function glowIn(keys){ return MET.mGlowIn(MET_DEPS,keys) }
+function shortD(k){ return MET.mShortD(MET_DEPS,k) }
+function lvl(s){ return MET.mLvl(MET_DEPS,s) }
+function bikeStats(d){ return MET.mBikeStats(MET_DEPS,d) }
+function hm(t){ return MET.mHm(MET_DEPS,t) }
+function speed(km,mn){ return MET.mSpeed(MET_DEPS,km,mn) }
+/* ---------- metrics ---------- */
+
+
+
+
+
+
+
+
 function setGoal(f,v){
   var mode=ui.gMode, pk=pKey(mode,ui.gAnchor), bag=mode==='week'?'w':mode==='month'?'m':'y';
   goals[bag]=goals[bag]||{};
@@ -28,35 +41,17 @@ function setGoal(f,v){
   var r=goals[bag][pk]||Object.assign({},gRes(mode,pk).v); r[f]=v; goals[bag][pk]=r;
   goals.u=Date.now(); saveLocal();
 }
-function hrs(min){
-  if(!min) return '0 س';
-  if(min<60) return Math.round(min)+' د';
-  var h=Math.round(min/6)/10;
-  return String(h).replace(/\.0$/,'')+' س';
-}
-function num(n){return String(Math.round(n*10)/10).replace(/\.0$/,'')}
-function dayM(k){
-  var d=days[k]; if(!d) return {tracked:false};
-  var pn=prayN(d), hasTasks=d.tasks.length>0;
-  if(!hasTasks&&!pn) return {tracked:false};
-  var g=gw(k), done=d.tasks.filter(function(t){return t.d}).length;
-  var tasks=hasTasks?Math.min(1,(done/d.tasks.length)/(g.taskRate/100)):null;
-  var pray=Math.min(1,pn/g.pray);
-  var parts=[pray]; if(tasks!=null) parts.push(tasks);
-  var score=parts.reduce(function(a,b){return a+b},0)/parts.length*100;
-  return {tracked:true,score:score,pray:pray,tasks:tasks,done:done,total:d.tasks.length,prayN:pn};
-}
-function prayProg(A,keys,g){
-  var el=elapsedN(keys), want=g*el;
-  return {txt:A.pray+' صلاة (هدفك '+num(g)+' في اليوم)', pct:want?Math.min(100,A.pray/want*100):0};
-}
-function glowC(x){if(x.c!==undefined) return x.c; var b=null; Object.keys(days).forEach(function(k){var d=days[k]; if(d&&d.glow&&d.glow[x.id]&&(b===null||k>b)) b=k}); return b}
-function glowIn(keys){var set={}; keys.forEach(function(k){set[k]=1}); return (goals.g||[]).filter(function(x){var c=glowC(x); return c&&set[c]}).sort(function(a,b){return glowC(a)<glowC(b)?-1:1})}
-function shortD(k){var d=parse(k); return d.getDate()+' '+MONTHS[d.getMonth()]}
-function lvl(s){return s>=90?'ممتاز':s>=70?'كويس':s>=50?'مقبول':'محتاج شغل'}
-function bikeStats(d){var a=(d&&d.bike)||[],km=0,mn=0,kt=0; a.forEach(function(b){km+=+b.km||0; mn+=+b.m||0; if(+b.m>0) kt+=+b.km||0}); return {km:r2(km),m:mn,n:a.length,kt:r2(kt)}}
-function hm(t){var a=String(t).split(':'),h=+a[0]; return (h%12||12)+':'+a[1]+' '+(h>=12?'م':'ص')}
-function speed(km,mn){return mn>0?num(km/(mn/60)):'—'}
+
+
+
+
+
+
+
+
+
+
+
 function funStrip(A,per){return '<div class="funstrip">🚲 الرحلات '+per+': '+(A.rides?'<b class="num">'+num(A.bikeKm)+' كم</b> · <b class="num">'+hrs(A.bikeMin)+'</b> · <span class="num">'+A.rides+' '+rideW(A.rides)+'</span>':'مفيش رحلات')+'</div>'}
 /* ---------- trip measurement: distance and average speed straight from the GPS ---------- */
 var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null,warn:'',hint:'',diag:null,endWhy:'',path:[],npath:''};
