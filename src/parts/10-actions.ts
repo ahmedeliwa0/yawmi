@@ -1,6 +1,12 @@
 /* the day toggles live in src/screens/actions-day.ts */
 var CAMP_ACTIONS = CAMPX.campActions({ campInfo:campInfo, campProg:campProg, campSum:campSum, cmSave:cmSave, commit:commit, get days(){ return days }, dr:dr, gid:gid, get goals(){ return goals }, habLv:habLv, hfCap:hfCap, numval:numval, queue:queue, render:render, toast:toast, todayKey:todayKey, get ui(){ return ui }, uid:uid, val:val });
 var DAY_ACTIONS = DAYX.actionsFor({ editDay:editDay, commit:commit, todayKey:todayKey, get ui(){ return ui } });
+var CAL_ACTIONS = CALACT.calActions({
+  get ui(){ return ui }, CAL:CAL, render:render, monthOf:monthOf, todayKey:todayKey,
+  calAsk:calAsk, calNative:calNative, val:val, gid:gid, toast:toast, parse:parse,
+  calTarget:calTarget, calPickSave:calPickSave, evSave:evSave, key:key, uid:uid,
+  apptNotify:apptNotify, setTab:setTab, get YawmiCal(){ return window.YawmiCal }
+});
 /* ---------- actions ---------- */
 function val(id){var el=gid(id) as HTMLInputElement; return el?el.value:''}
 var A_={
@@ -85,46 +91,6 @@ var A_={
     if(a==='fun'){A_.gofun(); return 'fun'}
     if(a==='week'){ui.eMode='week'; ui.eAnchor=weekStart(todayKey()); ui.eMom=false; ui.cs={}; setTab('review'); return 'week'}
     return ''
-  },
-  gocal:function(){setTab('cal')},
-  calprev:function(){ui.cM--; if(ui.cM<0){ui.cM=11; ui.cY--} CAL.loadedFor=''; CAL.add=false; render()},
-  calnext:function(){ui.cM++; if(ui.cM>11){ui.cM=0; ui.cY++} CAL.loadedFor=''; CAL.add=false; render()},
-  caltoday:function(){var n=new Date(); ui.cY=n.getFullYear(); ui.cM=n.getMonth(); ui.cSel=todayKey(); CAL.loadedFor=''; CAL.add=false; render()},
-  calsel:function(a){
-    ui.cSel=a; CAL.add=false;
-    if(monthOf(a)!==ui.cM||+a.slice(0,4)!==ui.cY){ui.cY=+a.slice(0,4); ui.cM=monthOf(a); CAL.loadedFor=''}
-    render();
-  },
-  calask:function(){calAsk()},
-  calrefresh:function(){CAL.loadedFor=''; CAL.err=''; render()},
-  caladdopen:function(){CAL.add=true; (CAL as any).addFor=ui.cSel||todayKey(); render()},
-  caladdclose:function(){CAL.add=false; render()},
-  caldur:function(a){CAL.dur=+a||60; render()},
-  calsave:function(){
-    if(!calNative()||!CAL.granted){toast('التقويم مش متاح هنا'); return}
-    var t=(val('caT')||'').trim();
-    if(!t){var e=gid('caT'); if(e) e.focus(); toast('اكتب اسم الموعد'); return}
-    var dk=val('caD')||ui.cSel||todayKey(), tm=val('caS')||'09:00';
-    if(!/^\d{1,2}:\d{2}$/.test(tm)){toast('اختار وقت صحيح'); return}
-    var a=String(tm).split(':'), d=parse(dk);
-    d.setHours(+a[0],+a[1],0,0);
-    var begin=d.getTime(), end=begin+(+CAL.dur||60)*60000;
-    var tg=calTarget(), calId=val('caC')||(tg?tg.id:'')||CAL.pick||CAL.primary||'';
-    if(calId) calPickSave(calId);
-    ui.calPick=false;
-    CAL.saving=true; render();
-    window.YawmiCal.add({title:t,begin:begin,end:end,calendarId:calId}).then(function(r){
-      var pid=String((r&&r.id)||'');
-      evSave(key(new Date(begin)),{id:uid(),t:t,s:begin,e:end,cal:calId,pid:pid,loc:''});
-      apptNotify();
-      CAL.saving=false; CAL.add=false; CAL.loadedFor=''; CAL.err='';
-      toast('اتضاف الموعد');
-      if(ui.tab==='cal') render();
-    }).catch(function(){
-      CAL.saving=false;
-      toast('التقويم رفض الموعد — جرّب تقويم تاني');
-      if(ui.tab==='cal') render();
-    });
   },
   gomoments:function(){setTab('moments')},
   shareopen:function(){shareOpen()},
@@ -410,6 +376,7 @@ var A_={
   gnext:function(){ui.gAnchor=gShift(ui.gAnchor,ui.gMode,1); render()},
   gnow:function(){ui.gAnchor=todayKey(); render()}
 };
+Object.assign(A_, CAL_ACTIONS);
 
 Object.keys(DAY_ACTIONS).forEach(function(k){ A_[k]=DAY_ACTIONS[k] });
 Object.keys(CAMP_ACTIONS).forEach(function(k){ A_[k]=CAMP_ACTIONS[k] });

@@ -40,6 +40,8 @@ declare var TITLEX: any;
 declare var PLANX: any;
 declare var LRN: any;
 declare var MET: any;
+declare var CALACT: any;
+declare var TRIPX: any;
 /* platform bridges the parts reach for */
 declare var YawmiNative: any;
 declare var YAWMI: any;

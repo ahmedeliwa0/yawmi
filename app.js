@@ -3867,6 +3867,331 @@ function mSpeed(D, km, mn) {
   return mn > 0 ? mNum(D, km / (mn / 60)) : "—";
 }
 
+// src/data/trip.ts
+function tNative(D) {
+  return !!(window.YawmiTrip && window.YawmiTrip.start);
+}
+function tDiag(D) {
+  return D.TRIP.diag || {};
+}
+function tApply(D, r) {
+  if (!r) return;
+  if (typeof r.distM === "number") D.TRIP.dist = r.distM;
+  if (r.points) D.TRIP.pts = r.points;
+  if (r.lastFixAt) D.TRIP.fixAt = r.lastFixAt;
+  if (r.accuracy != null) D.TRIP.acc = r.accuracy;
+  if (r.path && window.YawmiMap && r.path !== D.TRIP.npath) {
+    D.TRIP.npath = r.path;
+    try {
+      var q = window.YawmiMap.dec(r.path);
+      if (q && q.length >= (D.TRIP.path || []).length) D.TRIP.path = q;
+    } catch (e) {
+    }
+  }
+  D.TRIP.diag = r;
+  tReadDiag(D);
+}
+function tStatus(D, cb) {
+  if (!tNative(D) || !window.YawmiTrip.status) {
+    if (cb) cb(null);
+    return;
+  }
+  try {
+    window.YawmiTrip.status().then(function(s) {
+      D.TRIP.diag = s || null;
+      tReadDiag(D);
+      if (cb) cb(s);
+    }).catch(function() {
+      if (cb) cb(null);
+    });
+  } catch (e) {
+    if (cb) cb(null);
+  }
+}
+function tReadDiag(D) {
+  var s = tDiag(D), w = "", hint = "";
+  if (s.fine === false && s.coarse === true) w = "يومي مسموح له بالموقع التقريبي بس — خليه «دقيق» من إعدادات الموقع.";
+  else if (s.fine === false && s.coarse === false) w = "يومي مش مسموح له بالموقع — من إعدادات التطبيقات › يومي › الأذونات › الموقع.";
+  else if (s.gpsOn === false && s.netOn === false) w = "الموقع مقفول من إعدادات الفون — مفيش قياس خالص.";
+  else if (s.running && s.subs === 0 && !(s.startedAt && Date.now() - s.startedAt < 6e3)) w = "الفون مقالش للقياس يبدأ (" + (s.provErr || "مفيش اشتراك") + ").";
+  if (!w) {
+    if (s.bg === false) hint = "لو الشاشة قفلت القياس ممكن يقف — من إعدادات الموقع اختار «السماح دائماً» ليومي.";
+    else if (s.batteryOk === false) hint = "لو الفون بيوفّر بطارية جامد ممكن يوقف القياس — خلي يومي «بدون قيود».";
+  }
+  D.TRIP.warn = w;
+  D.TRIP.hint = hint;
+}
+function tZeroWhy(D) {
+  var s = tDiag(D);
+  var fixes = +s.fixes || 0, rej = +s.rej || 0, best = +s.best || 0;
+  if (!fixes && !s.running && !s.subs) return "القياس مقامش أصلاً.";
+  if (!fixes && !s.subs) return "الفون مقالش للقياس يبدأ" + (s.provErr ? " (" + s.provErr + ")" : "") + ".";
+  if (!fixes) return "مفيش ولا إشارة GPS وصلت — اتأكد إن الموقع مفتوح وإن يومي مسموح له بيه.";
+  if (rej >= fixes) return "الإشارة كانت ضعيفة: " + fixes + " إشارة وكلها مرفوضة" + (best ? " (أحسن دقة " + Math.round(best) + " م)" : "") + ".";
+  return "وصلت " + fixes + " إشارة بس المسافة فضلت صفر.";
+}
+function tEnd(D, cb) {
+  D.TRIP.on = false;
+  if (D.TRIP.web != null) {
+    try {
+      navigator.geolocation.clearWatch(D.TRIP.web);
+    } catch (e) {
+    }
+    D.TRIP.web = null;
+  }
+  if (tNative(D) && window.YawmiTrip.stop) {
+    try {
+      window.YawmiTrip.stop().then(function(r) {
+        tApply(D, r);
+        return window.YawmiTrip.status ? window.YawmiTrip.status() : null;
+      }).then(function(s) {
+        if (s) {
+          D.TRIP.diag = s;
+          tReadDiag(D);
+        }
+        D.TRIP.endWhy = tZeroWhy(D);
+        if (cb) cb();
+      }).catch(function() {
+        D.TRIP.endWhy = tZeroWhy(D);
+        if (cb) cb();
+      });
+      return;
+    } catch (e) {
+    }
+  }
+  D.TRIP.endWhy = tZeroWhy(D);
+  if (cb) cb();
+}
+function tKm(D) {
+  return Math.max(0, D.TRIP.dist) / 1e3;
+}
+function tElapsed(D) {
+  return D.st().rideStart ? Math.max(0, (D.st().rideEnd || Date.now()) - D.st().rideStart) : 0;
+}
+function tAvg(D) {
+  var s = tElapsed(D);
+  return s > 3e3 && D.TRIP.dist > 5 ? D.TRIP.dist / 1e3 / (s / 36e5) : null;
+}
+function tRad(D, x) {
+  return x * Math.PI / 180;
+}
+function tM(D, a, b) {
+  var R = 6371e3, dLat = tRad(D, b.lat - a.lat), dLon = tRad(D, b.lon - a.lon);
+  var q = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(tRad(D, a.lat)) * Math.cos(tRad(D, b.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(q)));
+}
+function tSave(D) {
+  try {
+    localStorage.setItem(D.TRIP_KEY, JSON.stringify({ d: D.TRIP.dist, l: D.TRIP.last, p: D.TRIP.pts, a: D.TRIP.acc, f: D.TRIP.fixAt, s: D.st().rideStart, pt: D.TRIP.path && D.TRIP.path.length > 1 && window.YawmiMap ? window.YawmiMap.enc(D.TRIP.path) : "" }));
+  } catch (e) {
+  }
+}
+function tLoad(D) {
+  try {
+    var o = JSON.parse(localStorage.getItem(D.TRIP_KEY) || "null");
+    if (o && o.s && o.s === D.st().rideStart) {
+      D.TRIP.dist = +o.d || 0;
+      D.TRIP.last = o.l || null;
+      D.TRIP.pts = +o.p || 0;
+      D.TRIP.acc = o.a == null ? null : +o.a;
+      D.TRIP.fixAt = +o.f || 0;
+      if (o.pt && window.YawmiMap) {
+        try {
+          D.TRIP.path = window.YawmiMap.dec(o.pt);
+        } catch (e) {
+        }
+      }
+      if (!D.TRIP.path) D.TRIP.path = [];
+    }
+  } catch (e) {
+  }
+}
+function tPathAdd(D, lat, lon) {
+  if (!D.TRIP.path) D.TRIP.path = [];
+  var p = D.TRIP.path[D.TRIP.path.length - 1];
+  if (p && tM(D, { lat: p[0], lon: p[1] }, { lat, lon }) < 12) return;
+  D.TRIP.path.push([Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5]);
+  if (D.TRIP.path.length > 2500) {
+    var k = [], i = 0;
+    for (; i < D.TRIP.path.length; i += 2) k.push(D.TRIP.path[i]);
+    k.push(D.TRIP.path[D.TRIP.path.length - 1]);
+    D.TRIP.path = k;
+  }
+}
+function tFix(D, lat, lon, acc, ts) {
+  acc = +acc;
+  ts = +ts || Date.now();
+  if (!(acc > 0) || acc > 25) {
+    D.TRIP.acc = acc || D.TRIP.acc;
+    return;
+  }
+  D.TRIP.acc = acc;
+  D.TRIP.fixAt = ts;
+  if (!D.TRIP.last) {
+    D.TRIP.last = { lat, lon, t: ts };
+    tPathAdd(D, lat, lon);
+    tSave(D);
+    return;
+  }
+  var d = tM(D, D.TRIP.last, { lat, lon }), dt = ts - D.TRIP.last.t;
+  if (dt > 0 && dt < 3e3 && d > 60) return;
+  if (dt > 0 && d / dt > 45) return;
+  if (d < 5) return;
+  D.TRIP.dist += d;
+  D.TRIP.pts++;
+  D.TRIP.last = { lat, lon, t: ts };
+  tPathAdd(D, lat, lon);
+  tSave(D);
+}
+function tNote(D) {
+  if (D.TRIP.err) return D.TRIP.err;
+  if (D.TRIP.warn) return "⚠️ " + D.TRIP.warn;
+  var s = tDiag(D);
+  if (tNative(D) && s.running) {
+    var bits = [];
+    if (+s.fixes) bits.push("📡 " + s.fixes + " إشارة");
+    else bits.push("📡 مفيش إشارة لسه");
+    if (+s.rej) bits.push(s.rej + " مرفوضة");
+    if (+s.best) bits.push("أحسن دقة " + Math.round(s.best) + " م");
+    if (+s.retries) bits.push("جرّبت تاني " + s.retries + " مرة");
+    if (s.bg !== false) bits.push("وبيكمل والشاشة مقفولة");
+    return bits.join(" · ");
+  }
+  if (!D.TRIP.fixAt) return "بنستنى إشارة GPS… سيب الموبايل في إيدك أو في جيبك بره";
+  var t = "📡 القياس شغال" + (D.TRIP.acc ? " · دقة " + Math.round(D.TRIP.acc) + " م" : "");
+  if (tNative(D)) return t + " · بيكمل والشاشة مقفولة";
+  return t + " · لو قفلت الشاشة أو خرجت من المتصفح القياس بيقف";
+}
+function tStop(D) {
+  D.TRIP.on = false;
+  if (D.TRIP.web != null) {
+    try {
+      navigator.geolocation.clearWatch(D.TRIP.web);
+    } catch (e) {
+    }
+    D.TRIP.web = null;
+  }
+  if (tNative(D) && window.YawmiTrip.stop) {
+    try {
+      window.YawmiTrip.stop();
+    } catch (e) {
+    }
+  }
+}
+function tPull(D) {
+  if (!tNative(D) || !window.YawmiTrip.stats) return;
+  try {
+    window.YawmiTrip.stats().then(function(r) {
+      if (!r) return;
+      tApply(D, r);
+      if (r.running === false && D.TRIP.on) D.TRIP.on = false;
+    }).catch(function() {
+    });
+  } catch (e) {
+  }
+}
+function tWatch(D, fresh) {
+  D.TRIP.err = "";
+  if (tNative(D)) {
+    D.TRIP.src = "native";
+    try {
+      window.YawmiTrip.start(fresh !== false).then(function(r) {
+        D.TRIP.on = true;
+        tApply(D, r);
+        tPull(D);
+        setTimeout(function() {
+          tStatus(function(s) {
+            if (D.TRIP.warn) D.toast(D.TRIP.warn);
+            else if (D.TRIP.hint && fresh !== false) D.toast(D.TRIP.hint);
+            if (D.ui().tab === "fun") D.render();
+          });
+        }, 1200);
+      }).catch(function(e) {
+        D.TRIP.on = false;
+        D.TRIP.err = "القياس مش شغال — " + (e && e.message ? e.message : "مفيش إذن للموقع") + ". اكتب المسافة بإيدك.";
+        if (D.ui().tab === "fun") D.render();
+      });
+    } catch (e) {
+      D.TRIP.err = "مفيش إذن للموقع — اكتب المسافة بإيدك";
+    }
+    return;
+  }
+  if (!navigator.geolocation) {
+    D.TRIP.err = "الجهاز ده مش بيدّي موقع";
+    return;
+  }
+  D.TRIP.src = "web";
+  try {
+    D.TRIP.web = navigator.geolocation.watchPosition(function(p) {
+      D.TRIP.on = true;
+      D.TRIP.err = "";
+      tFix(D, p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp);
+    }, function(e) {
+      D.TRIP.on = false;
+      D.TRIP.err = e && e.code === 1 ? "مفيش إذن للموقع. اكتب المسافة بإيدك." : "مش قادر أقرا الـ GPS دلوقتي";
+      if (D.ui().tab === "fun") D.render();
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15e3 });
+  } catch (e) {
+    D.TRIP.err = "مش قادر أشغّل الـ GPS";
+  }
+}
+function tLive(D) {
+  var e = D.gid("rideDur");
+  if (!e || !D.st().rideStart || D.st().rideEnd) return;
+  e.textContent = D.dur(Date.now() - D.st().rideStart);
+  var k = D.gid("rideKm");
+  if (k) k.textContent = D.num(tKm(D));
+  var v = D.gid("rideSpd");
+  if (v) {
+    var a = tAvg(D);
+    v.textContent = a != null ? D.num(a) : "—";
+  }
+  var n = D.gid("rideNote");
+  if (n) {
+    var t = tNote(D);
+    if (n.textContent !== t) n.textContent = t;
+  }
+}
+function tRideBox(D) {
+  var h = '<div class="ridebox">';
+  if (D.st().rideStart && D.st().rideEnd) {
+    var mk = tKm(D), ma = tAvg(D);
+    h += '<div class="muted" style="font-size:13px">' + (D.TRIP.dist > 5 ? "القياس سجّل" : "اكتب المسافة") + '</div><div class="rt num">' + D.dur(D.st().rideEnd - D.st().rideStart) + '</div><div class="muted num" style="font-size:13px;margin-bottom:8px">من ' + D.clock(D.st().rideStart) + " إلى " + D.clock(D.st().rideEnd) + (D.TRIP.dist > 5 ? " · " + D.num(mk) + " كم" + (ma != null ? " · " + D.num(ma) + " كم/س" : "") : "") + "</div>" + (D.TRIP.path && D.TRIP.path.length > 1 && window.YawmiMap ? '<div class="rmap-inline" data-rmap="' + D.esc(window.YawmiMap.enc(D.TRIP.path)) + '" data-h="190" style="height:190px"></div>' : "") + '<div class="row" style="justify-content:center;align-items:flex-end"><div style="flex:0 1 130px;text-align:start"><label class="field-label" for="rdKm">المسافة (كم)</label><input type="text" id="rdKm" inputmode="decimal" placeholder="12.5" data-enter="saveride" autocomplete="off" value="' + (D.TRIP.dist > 5 ? D.num(mk) : "") + '"></div><button class="btn primary" data-act="saveride">احفظ الرحلة</button></div><div class="muted" style="font-size:12px;margin-top:6px">' + (D.TRIP.dist > 5 ? "الأرقام دي من الـ GPS. لو عايز تعدّلها اكتب في الخانة." : (D.TRIP.endWhy || tZeroWhy(D)) + " اكتب المسافة بإيدك.") + "</div>" + (D.TRIP.dist > 5 ? "" : '<div style="margin-top:6px"><button class="btn ghost sm" data-act="openloc">إعدادات الموقع</button></div>') + '<div style="margin-top:10px"><button class="btn ghost sm" data-act="cancelride">إلغاء الرحلة</button></div>';
+  } else if (D.st().rideStart) {
+    h += '<div class="muted" style="font-size:13px">الرحلة شغالة من <span class="num">' + D.clock(D.st().rideStart) + '</span></div><div class="odo num" style="margin:8px 0"><div><b id="rideKm">' + D.num(tKm(D)) + '</b><span>كم</span></div><div><b id="rideDur">' + D.dur(Date.now() - D.st().rideStart) + '</b><span>الوقت</span></div><div><b id="rideSpd">' + (tAvg(D) != null ? D.num(tAvg(D)) : "—") + '</b><span>كم/س</span></div></div><div class="muted" id="rideNote" style="font-size:12px;margin-bottom:10px">' + tNote(D) + '</div><button class="btn stop" data-act="endride">■ أنهي الرحلة</button><div style="margin-top:6px"><button class="btn ghost sm" data-act="cancelride">ضغطت ابدأ بالغلط</button></div>';
+  } else {
+    h += '<button class="btn primary" data-act="startride">▶ ابدأ الرحلة</button><div class="muted" style="font-size:12px;margin-top:8px">' + (tNative(D) ? "المسافة والوقت والسرعة بيتقاسوا لوحدهم من الـ GPS، وبيكمّل والشاشة مقفولة" : "المسافة والوقت بيتقاسوا لوحدهم من الـ GPS طول ما الشاشة مفتوحة") + "</div>";
+  }
+  return h + "</div>";
+}
+function tFinishRide(D, km) {
+  var s = D.st().rideStart, e = D.st().rideEnd || Date.now(), sd = new Date(s), ed = new Date(e), tk = D.key(sd);
+  var mins = Math.max(1, Math.min(Math.round((e - s) / 6e4), 1440));
+  var bad = D.rideCheck(km, mins);
+  if (bad) {
+    D.toast(bad);
+    D.commit("state");
+    return;
+  }
+  var rec = { id: D.uid(), km: D.r2(Math.min(km, 1e3)), m: mins, s: D.p2(sd.getHours()) + ":" + D.p2(sd.getMinutes()), e: D.p2(ed.getHours()) + ":" + D.p2(ed.getMinutes()) };
+  if (D.TRIP.path && D.TRIP.path.length > 1 && window.YawmiMap) {
+    try {
+      rec.p = window.YawmiMap.enc(D.TRIP.path);
+    } catch (e2) {
+    }
+  }
+  D.editDay(tk).bike.push(rec);
+  D.st().rideStart = null;
+  D.st().rideEnd = null;
+  D.TRIP.path = [];
+  ["bkKm", "rdKm", "bkH", "bkM", "bkS", "bkE"].forEach(function(i) {
+    var el = D.gid(i);
+    if (el) el.value = "";
+  });
+  D.commit(tk);
+  D.commit("state");
+}
+
 // src/data/learn.ts
 function cmdNorm(s) {
   s = String(s == null ? "" : s);
@@ -4039,6 +4364,116 @@ function calendarPage(P) {
     }
   }
   return { calView, calEvClose, calEvFind, calEvOpen };
+}
+
+// src/screens/actions-calendar.ts
+function calActions(D) {
+  return {
+    gocal: function() {
+      D.setTab("cal");
+    },
+    calprev: function() {
+      D.ui.cM--;
+      if (D.ui.cM < 0) {
+        D.ui.cM = 11;
+        D.ui.cY--;
+      }
+      D.CAL.loadedFor = "";
+      D.CAL.add = false;
+      D.render();
+    },
+    calnext: function() {
+      D.ui.cM++;
+      if (D.ui.cM > 11) {
+        D.ui.cM = 0;
+        D.ui.cY++;
+      }
+      D.CAL.loadedFor = "";
+      D.CAL.add = false;
+      D.render();
+    },
+    caltoday: function() {
+      var n = /* @__PURE__ */ new Date();
+      D.ui.cY = n.getFullYear();
+      D.ui.cM = n.getMonth();
+      D.ui.cSel = D.todayKey();
+      D.CAL.loadedFor = "";
+      D.CAL.add = false;
+      D.render();
+    },
+    calsel: function(a) {
+      D.ui.cSel = a;
+      D.CAL.add = false;
+      if (D.monthOf(a) !== D.ui.cM || +a.slice(0, 4) !== D.ui.cY) {
+        D.ui.cY = +a.slice(0, 4);
+        D.ui.cM = D.monthOf(a);
+        D.CAL.loadedFor = "";
+      }
+      D.render();
+    },
+    calask: function() {
+      D.calAsk();
+    },
+    calrefresh: function() {
+      D.CAL.loadedFor = "";
+      D.CAL.err = "";
+      D.render();
+    },
+    caladdopen: function() {
+      D.CAL.add = true;
+      D.CAL.addFor = D.ui.cSel || D.todayKey();
+      D.render();
+    },
+    caladdclose: function() {
+      D.CAL.add = false;
+      D.render();
+    },
+    caldur: function(a) {
+      D.CAL.dur = +a || 60;
+      D.render();
+    },
+    calsave: function() {
+      if (!D.calNative() || !D.CAL.granted) {
+        D.toast("التقويم مش متاح هنا");
+        return;
+      }
+      var t = (D.val("caT") || "").trim();
+      if (!t) {
+        var e = D.gid("caT");
+        if (e) e.focus();
+        D.toast("اكتب اسم الموعد");
+        return;
+      }
+      var dk = D.val("caD") || D.ui.cSel || D.todayKey(), tm = D.val("caS") || "09:00";
+      if (!/^\d{1,2}:\d{2}$/.test(tm)) {
+        D.toast("اختار وقت صحيح");
+        return;
+      }
+      var a = String(tm).split(":"), d = D.parse(dk);
+      d.setHours(+a[0], +a[1], 0, 0);
+      var begin = d.getTime(), end = begin + (+D.CAL.dur || 60) * 6e4;
+      var tg = D.calTarget(), calId = D.val("caC") || (tg ? tg.id : "") || D.CAL.pick || D.CAL.primary || "";
+      if (calId) D.calPickSave(calId);
+      D.ui.calPick = false;
+      D.CAL.saving = true;
+      D.render();
+      D.YawmiCal.add({ title: t, begin, end, calendarId: calId }).then(function(r) {
+        var pid = String(r && r.id || "");
+        D.evSave(D.key(new Date(begin)), { id: D.uid(), t, s: begin, e: end, cal: calId, pid, loc: "" });
+        D.apptNotify();
+        D.CAL.saving = false;
+        D.CAL.add = false;
+        D.CAL.loadedFor = "";
+        D.CAL.err = "";
+        D.toast("اتضاف الموعد");
+        if (D.ui.tab === "cal") D.render();
+      }).catch(function() {
+        D.CAL.saving = false;
+        D.toast("التقويم رفض الموعد — جرّب تقويم تاني");
+        if (D.ui.tab === "cal") D.render();
+      });
+    }
+  };
 }
 
 // src/screens/actions-camp.ts
@@ -4264,7 +4699,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.83" };
+  var APP_VER = { name: "0.1.85" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -4849,328 +5284,104 @@ function campActions(P) {
   }
   var TRIP = { on: false, dist: 0, last: null, pts: 0, acc: null, fixAt: 0, err: "", src: "", web: null, warn: "", hint: "", diag: null, endWhy: "", path: [], npath: "" };
   var TRIP_KEY = "yawmi.trip";
+  var TRIP = { on: false, dist: 0, last: null, pts: 0, acc: null, fixAt: 0, err: "", src: "", web: null, warn: "", hint: "", diag: null, endWhy: "", path: [], npath: "" };
+  var TRIP_KEY = "yawmi.trip";
+  var TRIP_DEPS = {
+    TRIP,
+    TRIP_KEY,
+    st: function() {
+      return st;
+    },
+    ui: function() {
+      return ui;
+    },
+    gid,
+    toast,
+    render,
+    dur,
+    clock,
+    num,
+    esc,
+    key: key2,
+    rideCheck: function(km, mins) {
+      return rideCheck(km, mins);
+    },
+    editDay: function(k) {
+      return editDay(k);
+    },
+    commit,
+    uid,
+    r2,
+    p2: p23
+  };
   function tripNative() {
-    return !!(window.YawmiTrip && window.YawmiTrip.start);
+    return tNative(TRIP_DEPS);
   }
   function tripDiag() {
-    return TRIP.diag || {};
+    return tDiag(TRIP_DEPS);
   }
   function tripApply(r) {
-    if (!r) return;
-    if (typeof r.distM === "number") TRIP.dist = r.distM;
-    if (r.points) TRIP.pts = r.points;
-    if (r.lastFixAt) TRIP.fixAt = r.lastFixAt;
-    if (r.accuracy != null) TRIP.acc = r.accuracy;
-    if (r.path && window.YawmiMap && r.path !== TRIP.npath) {
-      TRIP.npath = r.path;
-      try {
-        var q = YawmiMap.dec(r.path);
-        if (q && q.length >= (TRIP.path || []).length) TRIP.path = q;
-      } catch (e) {
-      }
-    }
-    TRIP.diag = r;
-    tripReadDiag();
+    return tApply(TRIP_DEPS, r);
   }
   function tripStatus(cb) {
-    if (!tripNative() || !window.YawmiTrip.status) {
-      if (cb) cb(null);
-      return;
-    }
-    try {
-      window.YawmiTrip.status().then(function(s) {
-        TRIP.diag = s || null;
-        tripReadDiag();
-        if (cb) cb(s);
-      }).catch(function() {
-        if (cb) cb(null);
-      });
-    } catch (e) {
-      if (cb) cb(null);
-    }
+    return tStatus(TRIP_DEPS, cb);
   }
   function tripReadDiag() {
-    var s = tripDiag(), w = "", hint = "";
-    if (s.fine === false && s.coarse === true) w = "يومي مسموح له بالموقع التقريبي بس — خليه «دقيق» من إعدادات الموقع.";
-    else if (s.fine === false && s.coarse === false) w = "يومي مش مسموح له بالموقع — من إعدادات التطبيقات › يومي › الأذونات › الموقع.";
-    else if (s.gpsOn === false && s.netOn === false) w = "الموقع مقفول من إعدادات الفون — مفيش قياس خالص.";
-    else if (s.running && s.subs === 0 && !(s.startedAt && Date.now() - s.startedAt < 6e3)) w = "الفون مقالش للقياس يبدأ (" + (s.provErr || "مفيش اشتراك") + ").";
-    if (!w) {
-      if (s.bg === false) hint = "لو الشاشة قفلت القياس ممكن يقف — من إعدادات الموقع اختار «السماح دائماً» ليومي.";
-      else if (s.batteryOk === false) hint = "لو الفون بيوفّر بطارية جامد ممكن يوقف القياس — خلي يومي «بدون قيود».";
-    }
-    TRIP.warn = w;
-    TRIP.hint = hint;
+    return tReadDiag(TRIP_DEPS);
   }
   function tripZeroWhy() {
-    var s = tripDiag();
-    var fixes = +s.fixes || 0, rej = +s.rej || 0, best = +s.best || 0;
-    if (!fixes && !s.running && !s.subs) return "القياس مقامش أصلاً.";
-    if (!fixes && !s.subs) return "الفون مقالش للقياس يبدأ" + (s.provErr ? " (" + s.provErr + ")" : "") + ".";
-    if (!fixes) return "مفيش ولا إشارة GPS وصلت — اتأكد إن الموقع مفتوح وإن يومي مسموح له بيه.";
-    if (rej >= fixes) return "الإشارة كانت ضعيفة: " + fixes + " إشارة وكلها مرفوضة" + (best ? " (أحسن دقة " + Math.round(best) + " م)" : "") + ".";
-    return "وصلت " + fixes + " إشارة بس المسافة فضلت صفر.";
+    return tZeroWhy(TRIP_DEPS);
   }
   function tripEnd(cb) {
-    TRIP.on = false;
-    if (TRIP.web != null) {
-      try {
-        navigator.geolocation.clearWatch(TRIP.web);
-      } catch (e) {
-      }
-      TRIP.web = null;
-    }
-    if (tripNative() && window.YawmiTrip.stop) {
-      try {
-        window.YawmiTrip.stop().then(function(r) {
-          tripApply(r);
-          return window.YawmiTrip.status ? window.YawmiTrip.status() : null;
-        }).then(function(s) {
-          if (s) {
-            TRIP.diag = s;
-            tripReadDiag();
-          }
-          TRIP.endWhy = tripZeroWhy();
-          if (cb) cb();
-        }).catch(function() {
-          TRIP.endWhy = tripZeroWhy();
-          if (cb) cb();
-        });
-        return;
-      } catch (e) {
-      }
-    }
-    TRIP.endWhy = tripZeroWhy();
-    if (cb) cb();
+    return tEnd(TRIP_DEPS, cb);
   }
   function tripKm() {
-    return Math.max(0, TRIP.dist) / 1e3;
+    return tKm(TRIP_DEPS);
   }
   function tripElapsed() {
-    return st.rideStart ? Math.max(0, (st.rideEnd || Date.now()) - st.rideStart) : 0;
+    return tElapsed(TRIP_DEPS);
   }
   function tripAvg() {
-    var s = tripElapsed();
-    return s > 3e3 && TRIP.dist > 5 ? TRIP.dist / 1e3 / (s / 36e5) : null;
+    return tAvg(TRIP_DEPS);
   }
   function tripRad(x) {
-    return x * Math.PI / 180;
+    return tRad(TRIP_DEPS, x);
   }
   function tripM(a, b) {
-    var R = 6371e3, dLat = tripRad(b.lat - a.lat), dLon = tripRad(b.lon - a.lon);
-    var q = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(tripRad(a.lat)) * Math.cos(tripRad(b.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return 2 * R * Math.asin(Math.min(1, Math.sqrt(q)));
+    return tM(TRIP_DEPS, a, b);
   }
   function tripSave() {
-    try {
-      localStorage.setItem(TRIP_KEY, JSON.stringify({ d: TRIP.dist, l: TRIP.last, p: TRIP.pts, a: TRIP.acc, f: TRIP.fixAt, s: st.rideStart, pt: TRIP.path && TRIP.path.length > 1 && window.YawmiMap ? YawmiMap.enc(TRIP.path) : "" }));
-    } catch (e) {
-    }
+    return tSave(TRIP_DEPS);
   }
   function tripLoad() {
-    try {
-      var o = JSON.parse(localStorage.getItem(TRIP_KEY) || "null");
-      if (o && o.s && o.s === st.rideStart) {
-        TRIP.dist = +o.d || 0;
-        TRIP.last = o.l || null;
-        TRIP.pts = +o.p || 0;
-        TRIP.acc = o.a == null ? null : +o.a;
-        TRIP.fixAt = +o.f || 0;
-        if (o.pt && window.YawmiMap) {
-          try {
-            TRIP.path = YawmiMap.dec(o.pt);
-          } catch (e) {
-          }
-        }
-        if (!TRIP.path) TRIP.path = [];
-      }
-    } catch (e) {
-    }
+    return tLoad(TRIP_DEPS);
   }
   function tripPathAdd(lat, lon) {
-    if (!TRIP.path) TRIP.path = [];
-    var p = TRIP.path[TRIP.path.length - 1];
-    if (p && tripM({ lat: p[0], lon: p[1] }, { lat, lon }) < 12) return;
-    TRIP.path.push([Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5]);
-    if (TRIP.path.length > 2500) {
-      var k = [], i = 0;
-      for (; i < TRIP.path.length; i += 2) k.push(TRIP.path[i]);
-      k.push(TRIP.path[TRIP.path.length - 1]);
-      TRIP.path = k;
-    }
+    return tPathAdd(TRIP_DEPS, lat, lon);
   }
   function tripFix(lat, lon, acc, ts) {
-    acc = +acc;
-    ts = +ts || Date.now();
-    if (!(acc > 0) || acc > 25) {
-      TRIP.acc = acc || TRIP.acc;
-      return;
-    }
-    TRIP.acc = acc;
-    TRIP.fixAt = ts;
-    if (!TRIP.last) {
-      TRIP.last = { lat, lon, t: ts };
-      tripPathAdd(lat, lon);
-      tripSave();
-      return;
-    }
-    var d = tripM(TRIP.last, { lat, lon }), dt = ts - TRIP.last.t;
-    if (dt > 0 && dt < 3e3 && d > 60) return;
-    if (dt > 0 && d / dt > 45) return;
-    if (d < 5) return;
-    TRIP.dist += d;
-    TRIP.pts++;
-    TRIP.last = { lat, lon, t: ts };
-    tripPathAdd(lat, lon);
-    tripSave();
+    return tFix(TRIP_DEPS, lat, lon, acc, ts);
   }
   function tripNote() {
-    if (TRIP.err) return TRIP.err;
-    if (TRIP.warn) return "⚠️ " + TRIP.warn;
-    var s = tripDiag();
-    if (tripNative() && s.running) {
-      var bits = [];
-      if (+s.fixes) bits.push("📡 " + s.fixes + " إشارة");
-      else bits.push("📡 مفيش إشارة لسه");
-      if (+s.rej) bits.push(s.rej + " مرفوضة");
-      if (+s.best) bits.push("أحسن دقة " + Math.round(s.best) + " م");
-      if (+s.retries) bits.push("جرّبت تاني " + s.retries + " مرة");
-      if (s.bg !== false) bits.push("وبيكمل والشاشة مقفولة");
-      return bits.join(" · ");
-    }
-    if (!TRIP.fixAt) return "بنستنى إشارة GPS… سيب الموبايل في إيدك أو في جيبك بره";
-    var t = "📡 القياس شغال" + (TRIP.acc ? " · دقة " + Math.round(TRIP.acc) + " م" : "");
-    if (tripNative()) return t + " · بيكمل والشاشة مقفولة";
-    return t + " · لو قفلت الشاشة أو خرجت من المتصفح القياس بيقف";
+    return tNote(TRIP_DEPS);
   }
   function tripStop() {
-    TRIP.on = false;
-    if (TRIP.web != null) {
-      try {
-        navigator.geolocation.clearWatch(TRIP.web);
-      } catch (e) {
-      }
-      TRIP.web = null;
-    }
-    if (tripNative() && window.YawmiTrip.stop) {
-      try {
-        window.YawmiTrip.stop();
-      } catch (e) {
-      }
-    }
+    return tStop(TRIP_DEPS);
   }
   function tripPull() {
-    if (!tripNative() || !window.YawmiTrip.stats) return;
-    try {
-      window.YawmiTrip.stats().then(function(r) {
-        if (!r) return;
-        tripApply(r);
-        if (r.running === false && TRIP.on) TRIP.on = false;
-      }).catch(function() {
-      });
-    } catch (e) {
-    }
+    return tPull(TRIP_DEPS);
   }
   function tripWatch(fresh) {
-    TRIP.err = "";
-    if (tripNative()) {
-      TRIP.src = "native";
-      try {
-        window.YawmiTrip.start(fresh !== false).then(function(r) {
-          TRIP.on = true;
-          tripApply(r);
-          tripPull();
-          setTimeout(function() {
-            tripStatus(function(s) {
-              if (TRIP.warn) toast(TRIP.warn);
-              else if (TRIP.hint && fresh !== false) toast(TRIP.hint);
-              if (ui.tab === "fun") render();
-            });
-          }, 1200);
-        }).catch(function(e) {
-          TRIP.on = false;
-          TRIP.err = "القياس مش شغال — " + (e && e.message ? e.message : "مفيش إذن للموقع") + ". اكتب المسافة بإيدك.";
-          if (ui.tab === "fun") render();
-        });
-      } catch (e) {
-        TRIP.err = "مفيش إذن للموقع — اكتب المسافة بإيدك";
-      }
-      return;
-    }
-    if (!navigator.geolocation) {
-      TRIP.err = "الجهاز ده مش بيدّي موقع";
-      return;
-    }
-    TRIP.src = "web";
-    try {
-      TRIP.web = navigator.geolocation.watchPosition(function(p) {
-        TRIP.on = true;
-        TRIP.err = "";
-        tripFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp);
-      }, function(e) {
-        TRIP.on = false;
-        TRIP.err = e && e.code === 1 ? "مفيش إذن للموقع. اكتب المسافة بإيدك." : "مش قادر أقرا الـ GPS دلوقتي";
-        if (ui.tab === "fun") render();
-      }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15e3 });
-    } catch (e) {
-      TRIP.err = "مش قادر أشغّل الـ GPS";
-    }
+    return tWatch(TRIP_DEPS, fresh);
   }
   function tripLive() {
-    var e = gid("rideDur");
-    if (!e || !st.rideStart || st.rideEnd) return;
-    e.textContent = dur(Date.now() - st.rideStart);
-    var k = gid("rideKm");
-    if (k) k.textContent = num(tripKm());
-    var v = gid("rideSpd");
-    if (v) {
-      var a = tripAvg();
-      v.textContent = a != null ? num(a) : "—";
-    }
-    var n = gid("rideNote");
-    if (n) {
-      var t = tripNote();
-      if (n.textContent !== t) n.textContent = t;
-    }
+    return tLive(TRIP_DEPS);
   }
   function rideBox() {
-    var h = '<div class="ridebox">';
-    if (st.rideStart && st.rideEnd) {
-      var mk = tripKm(), ma = tripAvg();
-      h += '<div class="muted" style="font-size:13px">' + (TRIP.dist > 5 ? "القياس سجّل" : "اكتب المسافة") + '</div><div class="rt num">' + dur(st.rideEnd - st.rideStart) + '</div><div class="muted num" style="font-size:13px;margin-bottom:8px">من ' + clock(st.rideStart) + " إلى " + clock(st.rideEnd) + (TRIP.dist > 5 ? " · " + num(mk) + " كم" + (ma != null ? " · " + num(ma) + " كم/س" : "") : "") + "</div>" + (TRIP.path && TRIP.path.length > 1 && window.YawmiMap ? '<div class="rmap-inline" data-rmap="' + esc(YawmiMap.enc(TRIP.path)) + '" data-h="190" style="height:190px"></div>' : "") + '<div class="row" style="justify-content:center;align-items:flex-end"><div style="flex:0 1 130px;text-align:start"><label class="field-label" for="rdKm">المسافة (كم)</label><input type="text" id="rdKm" inputmode="decimal" placeholder="12.5" data-enter="saveride" autocomplete="off" value="' + (TRIP.dist > 5 ? num(mk) : "") + '"></div><button class="btn primary" data-act="saveride">احفظ الرحلة</button></div><div class="muted" style="font-size:12px;margin-top:6px">' + (TRIP.dist > 5 ? "الأرقام دي من الـ GPS. لو عايز تعدّلها اكتب في الخانة." : (TRIP.endWhy || tripZeroWhy()) + " اكتب المسافة بإيدك.") + "</div>" + (TRIP.dist > 5 ? "" : '<div style="margin-top:6px"><button class="btn ghost sm" data-act="openloc">إعدادات الموقع</button></div>') + '<div style="margin-top:10px"><button class="btn ghost sm" data-act="cancelride">إلغاء الرحلة</button></div>';
-    } else if (st.rideStart) {
-      h += '<div class="muted" style="font-size:13px">الرحلة شغالة من <span class="num">' + clock(st.rideStart) + '</span></div><div class="odo num" style="margin:8px 0"><div><b id="rideKm">' + num(tripKm()) + '</b><span>كم</span></div><div><b id="rideDur">' + dur(Date.now() - st.rideStart) + '</b><span>الوقت</span></div><div><b id="rideSpd">' + (tripAvg() != null ? num(tripAvg()) : "—") + '</b><span>كم/س</span></div></div><div class="muted" id="rideNote" style="font-size:12px;margin-bottom:10px">' + tripNote() + '</div><button class="btn stop" data-act="endride">■ أنهي الرحلة</button><div style="margin-top:6px"><button class="btn ghost sm" data-act="cancelride">ضغطت ابدأ بالغلط</button></div>';
-    } else {
-      h += '<button class="btn primary" data-act="startride">▶ ابدأ الرحلة</button><div class="muted" style="font-size:12px;margin-top:8px">' + (tripNative() ? "المسافة والوقت والسرعة بيتقاسوا لوحدهم من الـ GPS، وبيكمّل والشاشة مقفولة" : "المسافة والوقت بيتقاسوا لوحدهم من الـ GPS طول ما الشاشة مفتوحة") + "</div>";
-    }
-    return h + "</div>";
+    return tRideBox(TRIP_DEPS);
   }
   function finishRide(km) {
-    var s = st.rideStart, e = st.rideEnd || Date.now(), sd = new Date(s), ed = new Date(e), tk = key2(sd);
-    var mins = Math.max(1, Math.min(Math.round((e - s) / 6e4), 1440));
-    var bad = rideCheck(km, mins);
-    if (bad) {
-      toast(bad);
-      commit("state");
-      return;
-    }
-    var rec = { id: uid(), km: r2(Math.min(km, 1e3)), m: mins, s: p23(sd.getHours()) + ":" + p23(sd.getMinutes()), e: p23(ed.getHours()) + ":" + p23(ed.getMinutes()) };
-    if (TRIP.path && TRIP.path.length > 1 && window.YawmiMap) {
-      try {
-        rec.p = YawmiMap.enc(TRIP.path);
-      } catch (e2) {
-      }
-    }
-    editDay2(tk).bike.push(rec);
-    st.rideStart = null;
-    st.rideEnd = null;
-    TRIP.path = [];
-    ["bkKm", "rdKm", "bkH", "bkM", "bkS", "bkE"].forEach(function(i) {
-      var el = gid(i);
-      if (el) el.value = "";
-    });
-    commit(tk);
-    commit("state");
+    return tFinishRide(TRIP_DEPS, km);
   }
   function funCard(k, d) {
     var B = bikeStats(d), tot = 0;
@@ -7383,6 +7594,31 @@ function campActions(P) {
   var DAY_ACTIONS = actionsFor({ editDay: editDay2, commit, todayKey: todayKey3, get ui() {
     return ui;
   } });
+  var CAL_ACTIONS = calActions({
+    get ui() {
+      return ui;
+    },
+    CAL,
+    render,
+    monthOf: monthOf2,
+    todayKey: todayKey3,
+    calAsk,
+    calNative,
+    val,
+    gid,
+    toast,
+    parse: parse3,
+    calTarget,
+    calPickSave,
+    evSave,
+    key: key2,
+    uid,
+    apptNotify,
+    setTab,
+    get YawmiCal() {
+      return window.YawmiCal;
+    }
+  });
   function val(id) {
     var el = gid(id);
     return el ? el.value : "";
@@ -7726,110 +7962,6 @@ function campActions(P) {
         return "week";
       }
       return "";
-    },
-    gocal: function() {
-      setTab("cal");
-    },
-    calprev: function() {
-      ui.cM--;
-      if (ui.cM < 0) {
-        ui.cM = 11;
-        ui.cY--;
-      }
-      CAL.loadedFor = "";
-      CAL.add = false;
-      render();
-    },
-    calnext: function() {
-      ui.cM++;
-      if (ui.cM > 11) {
-        ui.cM = 0;
-        ui.cY++;
-      }
-      CAL.loadedFor = "";
-      CAL.add = false;
-      render();
-    },
-    caltoday: function() {
-      var n = /* @__PURE__ */ new Date();
-      ui.cY = n.getFullYear();
-      ui.cM = n.getMonth();
-      ui.cSel = todayKey3();
-      CAL.loadedFor = "";
-      CAL.add = false;
-      render();
-    },
-    calsel: function(a) {
-      ui.cSel = a;
-      CAL.add = false;
-      if (monthOf2(a) !== ui.cM || +a.slice(0, 4) !== ui.cY) {
-        ui.cY = +a.slice(0, 4);
-        ui.cM = monthOf2(a);
-        CAL.loadedFor = "";
-      }
-      render();
-    },
-    calask: function() {
-      calAsk();
-    },
-    calrefresh: function() {
-      CAL.loadedFor = "";
-      CAL.err = "";
-      render();
-    },
-    caladdopen: function() {
-      CAL.add = true;
-      CAL.addFor = ui.cSel || todayKey3();
-      render();
-    },
-    caladdclose: function() {
-      CAL.add = false;
-      render();
-    },
-    caldur: function(a) {
-      CAL.dur = +a || 60;
-      render();
-    },
-    calsave: function() {
-      if (!calNative() || !CAL.granted) {
-        toast("التقويم مش متاح هنا");
-        return;
-      }
-      var t = (val("caT") || "").trim();
-      if (!t) {
-        var e = gid("caT");
-        if (e) e.focus();
-        toast("اكتب اسم الموعد");
-        return;
-      }
-      var dk = val("caD") || ui.cSel || todayKey3(), tm = val("caS") || "09:00";
-      if (!/^\d{1,2}:\d{2}$/.test(tm)) {
-        toast("اختار وقت صحيح");
-        return;
-      }
-      var a = String(tm).split(":"), d = parse3(dk);
-      d.setHours(+a[0], +a[1], 0, 0);
-      var begin = d.getTime(), end = begin + (+CAL.dur || 60) * 6e4;
-      var tg = calTarget(), calId = val("caC") || (tg ? tg.id : "") || CAL.pick || CAL.primary || "";
-      if (calId) calPickSave(calId);
-      ui.calPick = false;
-      CAL.saving = true;
-      render();
-      window.YawmiCal.add({ title: t, begin, end, calendarId: calId }).then(function(r) {
-        var pid = String(r && r.id || "");
-        evSave(key2(new Date(begin)), { id: uid(), t, s: begin, e: end, cal: calId, pid, loc: "" });
-        apptNotify();
-        CAL.saving = false;
-        CAL.add = false;
-        CAL.loadedFor = "";
-        CAL.err = "";
-        toast("اتضاف الموعد");
-        if (ui.tab === "cal") render();
-      }).catch(function() {
-        CAL.saving = false;
-        toast("التقويم رفض الموعد — جرّب تقويم تاني");
-        if (ui.tab === "cal") render();
-      });
     },
     gomoments: function() {
       setTab("moments");
@@ -8746,6 +8878,7 @@ function campActions(P) {
       render();
     }
   };
+  Object.assign(A_, CAL_ACTIONS);
   Object.keys(DAY_ACTIONS).forEach(function(k) {
     A_[k] = DAY_ACTIONS[k];
   });

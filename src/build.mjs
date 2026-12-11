@@ -76,9 +76,11 @@ import * as CALG from './data/calgrid';
 import * as APPT from './data/appts';
 import * as PHONECALX from './data/phonecal';
 import * as MET from './data/metrics';
+import * as TRIPX from './data/trip';
 import * as LRN from './data/learn';
 import * as DAYX from './screens/actions-day';
 import * as CALPAGE_X from './screens/calendar';
+import * as CALACT from './screens/actions-calendar';
 import * as CAMPX from './screens/actions-camp';
 `;
 
