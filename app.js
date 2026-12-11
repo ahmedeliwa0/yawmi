@@ -1458,6 +1458,79 @@ function hl(D, h) {
   return (h % 12 || 12) + " " + (h >= 12 ? "م" : "ص");
 }
 
+// src/data/ics.ts
+function icsText(t) {
+  return String(t == null ? "" : t).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n[ \t]/g, "");
+}
+function icsUn(s) {
+  return String(s == null ? "" : s).replace(/\\[nN]/g, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\");
+}
+function icsDate(v) {
+  v = String(v == null ? "" : v).trim();
+  var m = /^(\d{4})(\d{2})(\d{2})$/.exec(v);
+  if (m) return { t: new Date(+m[1], +m[2] - 1, +m[3], 0, 0, 0, 0).getTime(), allDay: true };
+  m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/.exec(v);
+  if (!m) return null;
+  if (m[7] === "Z") return { t: Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]), allDay: false };
+  return { t: new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], 0).getTime(), allDay: false };
+}
+function icsProp(b, name) {
+  var re = new RegExp("^" + name + "[;:]([^\\n]*)$", "m"), m = re.exec(b);
+  if (!m) return "";
+  var line = m[0], i = line.indexOf(":");
+  return i < 0 ? "" : line.slice(i + 1);
+}
+function icsRepeat(ev, out) {
+  var R = {}, i;
+  String(ev.rr || "").split(";").forEach(function(p) {
+    var a = p.split("=");
+    if (a[0]) R[a[0].toUpperCase()] = a[1] || "";
+  });
+  var freq = String(R.FREQ || "").toUpperCase();
+  if (freq !== "DAILY" && freq !== "WEEKLY" && freq !== "MONTHLY" && freq !== "YEARLY") return;
+  var step = Math.max(1, +R.INTERVAL || 1), count = Math.min(200, +R.COUNT || 60), until = 0, u = icsDate(R.UNTIL);
+  if (u) until = u.t;
+  var dur = (+ev.e || ev.s) - (+ev.s || 0), d = new Date(ev.s), lim = ev.s + 400 * 864e5, k = 1;
+  while (k < count) {
+    if (freq === "DAILY") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + step, d.getHours(), d.getMinutes(), 0, 0);
+    else if (freq === "WEEKLY") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * step, d.getHours(), d.getMinutes(), 0, 0);
+    else if (freq === "MONTHLY") d = new Date(d.getFullYear(), d.getMonth() + step, d.getDate(), d.getHours(), d.getMinutes(), 0, 0);
+    else d = new Date(d.getFullYear() + step, d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), 0, 0);
+    var ms = d.getTime();
+    if (ms > lim || until && ms > until) break;
+    out.push({ uid: ev.uid, sum: ev.sum, s: ms, e: ms + dur, allDay: ev.allDay, loc: ev.loc, desc: ev.desc, cat: ev.cat, rr: "" });
+    k++;
+  }
+}
+function icsParse(text) {
+  var t = icsText(text), out = [], i = 0;
+  while (i < t.length) {
+    var a = t.indexOf("BEGIN:VEVENT", i);
+    if (a < 0) break;
+    var b = t.indexOf("END:VEVENT", a);
+    if (b < 0) break;
+    var blk = t.slice(a, b);
+    var ds = icsDate(icsProp(blk, "DTSTART")), de = icsDate(icsProp(blk, "DTEND"));
+    if (ds) {
+      var ev = {
+        uid: icsUn(icsProp(blk, "UID")).trim(),
+        sum: icsUn(icsProp(blk, "SUMMARY")).replace(/\s+/g, " ").trim() || "موعد",
+        s: ds.t,
+        e: de ? de.t : ds.t,
+        allDay: ds.allDay,
+        loc: icsUn(icsProp(blk, "LOCATION")).trim(),
+        desc: icsUn(icsProp(blk, "DESCRIPTION")).trim(),
+        cat: icsUn(icsProp(blk, "CATEGORIES")).trim(),
+        rr: icsProp(blk, "RRULE").trim()
+      };
+      out.push(ev);
+      if (ev.rr) icsRepeat(ev, out);
+    }
+    i = b + 9;
+  }
+  return out;
+}
+
 // src/data/metrics.ts
 var M_DEF = { pray: 5, taskRate: 80 };
 function mGBase(D) {
@@ -1868,7 +1941,7 @@ function campActions(P) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.50" };
+  var APP_VER = { name: "0.1.51" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -4752,76 +4825,8 @@ function campActions(P) {
     calEvOpen("|" + +rec.s + "|" + rec.id + "|" + k);
     return true;
   }
-  function icsText(t) {
-    return String(t == null ? "" : t).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n[ \t]/g, "");
-  }
-  function icsUn(s) {
-    return String(s == null ? "" : s).replace(/\\[nN]/g, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\");
-  }
-  function icsDate(v) {
-    v = String(v == null ? "" : v).trim();
-    var m = /^(\d{4})(\d{2})(\d{2})$/.exec(v);
-    if (m) return { t: new Date(+m[1], +m[2] - 1, +m[3], 0, 0, 0, 0).getTime(), allDay: true };
-    m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/.exec(v);
-    if (!m) return null;
-    if (m[7] === "Z") return { t: Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]), allDay: false };
-    return { t: new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], 0).getTime(), allDay: false };
-  }
-  function icsProp(b, name) {
-    var re = new RegExp("^" + name + "[;:]([^\\n]*)$", "m"), m = re.exec(b);
-    if (!m) return "";
-    var line = m[0], i = line.indexOf(":");
-    return i < 0 ? "" : line.slice(i + 1);
-  }
-  function icsRepeat(ev, out) {
-    var R = {}, i;
-    String(ev.rr || "").split(";").forEach(function(p) {
-      var a = p.split("=");
-      if (a[0]) R[a[0].toUpperCase()] = a[1] || "";
-    });
-    var freq = String(R.FREQ || "").toUpperCase();
-    if (freq !== "DAILY" && freq !== "WEEKLY" && freq !== "MONTHLY" && freq !== "YEARLY") return;
-    var step = Math.max(1, +R.INTERVAL || 1), count = Math.min(200, +R.COUNT || 60), until = 0, u = icsDate(R.UNTIL);
-    if (u) until = u.t;
-    var dur2 = (+ev.e || ev.s) - (+ev.s || 0), d = new Date(ev.s), lim = ev.s + 400 * 864e5, k = 1;
-    while (k < count) {
-      if (freq === "DAILY") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + step, d.getHours(), d.getMinutes(), 0, 0);
-      else if (freq === "WEEKLY") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * step, d.getHours(), d.getMinutes(), 0, 0);
-      else if (freq === "MONTHLY") d = new Date(d.getFullYear(), d.getMonth() + step, d.getDate(), d.getHours(), d.getMinutes(), 0, 0);
-      else d = new Date(d.getFullYear() + step, d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), 0, 0);
-      var ms = d.getTime();
-      if (ms > lim || until && ms > until) break;
-      out.push({ uid: ev.uid, sum: ev.sum, s: ms, e: ms + dur2, allDay: ev.allDay, loc: ev.loc, desc: ev.desc, cat: ev.cat, rr: "" });
-      k++;
-    }
-  }
-  function icsParse(text) {
-    var t = icsText(text), out = [], i = 0;
-    while (i < t.length) {
-      var a = t.indexOf("BEGIN:VEVENT", i);
-      if (a < 0) break;
-      var b = t.indexOf("END:VEVENT", a);
-      if (b < 0) break;
-      var blk = t.slice(a, b);
-      var ds = icsDate(icsProp(blk, "DTSTART")), de = icsDate(icsProp(blk, "DTEND"));
-      if (ds) {
-        var ev = {
-          uid: icsUn(icsProp(blk, "UID")).trim(),
-          sum: icsUn(icsProp(blk, "SUMMARY")).replace(/\s+/g, " ").trim() || "موعد",
-          s: ds.t,
-          e: de ? de.t : ds.t,
-          allDay: ds.allDay,
-          loc: icsUn(icsProp(blk, "LOCATION")).trim(),
-          desc: icsUn(icsProp(blk, "DESCRIPTION")).trim(),
-          cat: icsUn(icsProp(blk, "CATEGORIES")).trim(),
-          rr: icsProp(blk, "RRULE").trim()
-        };
-        out.push(ev);
-        if (ev.rr) icsRepeat(ev, out);
-      }
-      i = b + 9;
-    }
-    return out;
+  function icsParse2(t) {
+    return icsParse(t);
   }
   function h32(s) {
     var h = 5381, i = 0;
@@ -4952,11 +4957,11 @@ function campActions(P) {
     }
     var url = f.url;
     return feedFetch(url).then(function(txt) {
-      var list = icsParse(txt);
+      var list = icsParse2(txt);
       if (!list.length && /[?&]preset_/.test(url)) {
         var alt = feedMoodleFix(url);
         if (alt !== url) return feedFetch(alt).then(function(t2) {
-          var l2 = icsParse(t2);
+          var l2 = icsParse2(t2);
           if (l2.length) {
             f.url = alt;
             return { list: l2, fixed: true };
@@ -4992,7 +4997,7 @@ function campActions(P) {
     feedRefresh(fid, false);
   }
   function feedAddFromText(txt, name) {
-    var list = icsParse(txt);
+    var list = icsParse2(txt);
     if (!list.length) {
       toast("مفيش مواعيد في المحتوى ده");
       return;
