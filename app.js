@@ -1565,6 +1565,151 @@ function feedFetch(url) {
     return r.text();
   });
 }
+function feedStore(P) {
+  function feedApply(fid, list) {
+    var f = P.feedById(fid);
+    if (!f) return 0;
+    var seen = {}, touched = {}, n = 0;
+    (list || []).forEach(function(x) {
+      if (!x || !x.s) return;
+      var id = P.feedEvId(fid, x.uid, x.s);
+      if (seen[id]) return;
+      seen[id] = 1;
+      var k = P.key(new Date(x.s)), d = P.editDay(k), hit = false;
+      d.evs = d.evs || [];
+      var rec = { id, t: x.sum, s: x.s, e: x.e == null ? x.s : x.e, loc: x.loc || "", cal: "", w: "ics", feed: fid, uid: x.uid || "", cat: x.cat || "" };
+      d.evs.forEach(function(y, i) {
+        if (y && y.id === id) {
+          d.evs[i] = rec;
+          hit = true;
+        }
+      });
+      if (!hit) d.evs.push(rec);
+      touched[k] = 1;
+      n++;
+    });
+    Object.keys(P.days).forEach(function(k) {
+      var evs = P.days[k] && P.days[k].evs || [], keep = [], cut = false;
+      evs.forEach(function(y) {
+        if (y && y.feed === fid && !seen[y.id]) {
+          cut = true;
+          return;
+        }
+        keep.push(y);
+      });
+      if (cut) {
+        P.days[k].evs = keep;
+        touched[k] = 1;
+      }
+    });
+    f.n = n;
+    f.at = Date.now();
+    f.empty = n === 0;
+    Object.keys(touched).forEach(function(k) {
+      P.commit(k);
+    });
+    P.commit("goals");
+    return n;
+  }
+  function feedDrop(fid) {
+    var touched = {};
+    Object.keys(P.days).forEach(function(k) {
+      var evs = P.days[k] && P.days[k].evs || [];
+      if (!evs.some(function(y) {
+        return y && y.feed === fid;
+      })) return;
+      P.days[k].evs = evs.filter(function(y) {
+        return !(y && y.feed === fid);
+      });
+      touched[k] = 1;
+    });
+    P.goals.feeds = P.feeds().filter(function(f) {
+      return f && f.id !== fid;
+    });
+    Object.keys(touched).forEach(function(k) {
+      P.commit(k);
+    });
+    P.commit("goals");
+  }
+  function feedNew(url, name) {
+    var id = "f" + h32(String(url || name || "") + Date.now());
+    P.feeds().push({ id, name: name || P.feedHost(url), url: url || "", at: 0, n: 0, err: "", empty: false });
+    P.commit("goals");
+    return id;
+  }
+  function feedRefresh(fid, manual) {
+    var f = P.feedById(fid);
+    if (!f) return Promise.resolve();
+    if (!f.url) {
+      if (manual) P.toast("التقويم ده اتضاف من ملف، مفيش رابط يتحدّث منه");
+      return Promise.resolve();
+    }
+    if (manual) {
+      f.err = "";
+      P.render();
+    }
+    var url = f.url;
+    return P.feedFetch(url).then(function(txt) {
+      var list = P.icsParse(txt);
+      if (!list.length && /[?&]preset_/.test(url)) {
+        var alt = P.feedMoodleFix(url);
+        if (alt !== url) return P.feedFetch(alt).then(function(t2) {
+          var l2 = P.icsParse(t2);
+          if (l2.length) {
+            f.url = alt;
+            return { list: l2, fixed: true };
+          }
+          return { list: [], fixed: false };
+        });
+      }
+      return { list, fixed: false };
+    }).then(function(r) {
+      var n = feedApply(fid, r.list);
+      if (r.fixed) P.toast("الرابط ده كان بيرجع فاضي — ظبطته على «كل المواعيد»");
+      else if (!n) P.toast("الرابط رجع من غير ولا موعد. جرّب تصدير «كل المواعيد» من Moodle.");
+      else P.toast(n === 1 ? "اتستورد موعد واحد" : n + " موعد اتستوردوا");
+      if (manual || P.ui.page === "feeds") P.render();
+    }).catch(function(e) {
+      f.err = P.feedErr(e);
+      f.at = Date.now();
+      P.commit("goals");
+      if (manual || P.ui.page === "feeds") {
+        P.render();
+        P.toast("مقدرتش أجيب التقويم: " + f.err);
+      }
+    });
+  }
+  function feedAddFromUrl(url) {
+    url = String(url || "").trim();
+    if (!/^https?:\/\//i.test(url)) {
+      P.toast("الصق رابط بيبدأ بـ http");
+      return;
+    }
+    var fid = feedNew(url);
+    P.render();
+    feedRefresh(fid, false);
+  }
+  function feedAddFromText(txt, name) {
+    var list = P.icsParse(txt);
+    if (!list.length) {
+      P.toast("مفيش مواعيد في المحتوى ده");
+      return;
+    }
+    var fid = feedNew("", name || "ملف مستورد");
+    feedApply(fid, list);
+    P.render();
+    P.toast(list.length === 1 ? "اتستورد موعد واحد" : list.length + " موعد اتستوردوا");
+  }
+  function feedAuto() {
+    if (!window.YawmiFeed) return;
+    P.feeds().forEach(function(f) {
+      if (!f || !f.url) return;
+      if (Date.now() - (+f.at || 0) < 6e5) return;
+      feedRefresh(f.id, false);
+    });
+  }
+  return { feedApply, feedDrop, feedNew, feedRefresh, feedAddFromUrl, feedAddFromText, feedAuto };
+}
 
 // src/data/metrics.ts
 var M_DEF = { pray: 5, taskRate: 80 };
@@ -1976,7 +2121,7 @@ function campActions(P) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.52" };
+  var APP_VER = { name: "0.1.53" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -4894,147 +5039,33 @@ function campActions(P) {
     var f = feedById(id);
     return f ? f.name || "تقويم" : "";
   }
+  var FEED_STORE = feedStore({ get days() {
+    return days;
+  }, get goals() {
+    return goals;
+  }, key, editDay: editDay2, commit, render, toast, get ui() {
+    return ui;
+  }, icsParse: icsParse2, feedFetch: feedFetch2, feedMoodleFix: feedMoodleFix2, feedErr: feedErr2, feedEvId: feedEvId2, feedHost: feedHost2, feeds, feedById });
   function feedApply(fid, list) {
-    var f = feedById(fid);
-    if (!f) return 0;
-    var seen = {}, touched = {}, n = 0;
-    (list || []).forEach(function(x) {
-      if (!x || !x.s) return;
-      var id = feedEvId2(fid, x.uid, x.s);
-      if (seen[id]) return;
-      seen[id] = 1;
-      var k = key(new Date(x.s)), d = editDay2(k), hit = false;
-      d.evs = d.evs || [];
-      var rec = { id, t: x.sum, s: x.s, e: x.e == null ? x.s : x.e, loc: x.loc || "", cal: "", w: "ics", feed: fid, uid: x.uid || "", cat: x.cat || "" };
-      d.evs.forEach(function(y, i) {
-        if (y && y.id === id) {
-          d.evs[i] = rec;
-          hit = true;
-        }
-      });
-      if (!hit) d.evs.push(rec);
-      touched[k] = 1;
-      n++;
-    });
-    Object.keys(days).forEach(function(k) {
-      var evs = days[k] && days[k].evs || [], keep = [], cut = false;
-      evs.forEach(function(y) {
-        if (y && y.feed === fid && !seen[y.id]) {
-          cut = true;
-          return;
-        }
-        keep.push(y);
-      });
-      if (cut) {
-        days[k].evs = keep;
-        touched[k] = 1;
-      }
-    });
-    f.n = n;
-    f.at = Date.now();
-    f.empty = n === 0;
-    Object.keys(touched).forEach(function(k) {
-      commit(k);
-    });
-    commit("goals");
-    return n;
+    return FEED_STORE.feedApply(fid, list);
   }
   function feedDrop(fid) {
-    var touched = {};
-    Object.keys(days).forEach(function(k) {
-      var evs = days[k] && days[k].evs || [];
-      if (!evs.some(function(y) {
-        return y && y.feed === fid;
-      })) return;
-      days[k].evs = evs.filter(function(y) {
-        return !(y && y.feed === fid);
-      });
-      touched[k] = 1;
-    });
-    goals.feeds = feeds().filter(function(f) {
-      return f && f.id !== fid;
-    });
-    Object.keys(touched).forEach(function(k) {
-      commit(k);
-    });
-    commit("goals");
+    return FEED_STORE.feedDrop(fid);
   }
   function feedNew(url, name) {
-    var id = "f" + h322(String(url || name || "") + Date.now());
-    feeds().push({ id, name: name || feedHost2(url), url: url || "", at: 0, n: 0, err: "", empty: false });
-    commit("goals");
-    return id;
+    return FEED_STORE.feedNew(url, name);
   }
   function feedRefresh(fid, manual) {
-    var f = feedById(fid);
-    if (!f) return Promise.resolve();
-    if (!f.url) {
-      if (manual) toast("التقويم ده اتضاف من ملف، مفيش رابط يتحدّث منه");
-      return Promise.resolve();
-    }
-    if (manual) {
-      f.err = "";
-      render();
-    }
-    var url = f.url;
-    return feedFetch2(url).then(function(txt) {
-      var list = icsParse2(txt);
-      if (!list.length && /[?&]preset_/.test(url)) {
-        var alt = feedMoodleFix2(url);
-        if (alt !== url) return feedFetch2(alt).then(function(t2) {
-          var l2 = icsParse2(t2);
-          if (l2.length) {
-            f.url = alt;
-            return { list: l2, fixed: true };
-          }
-          return { list: [], fixed: false };
-        });
-      }
-      return { list, fixed: false };
-    }).then(function(r) {
-      var n = feedApply(fid, r.list);
-      if (r.fixed) toast("الرابط ده كان بيرجع فاضي — ظبطته على «كل المواعيد»");
-      else if (!n) toast("الرابط رجع من غير ولا موعد. جرّب تصدير «كل المواعيد» من Moodle.");
-      else toast(n === 1 ? "اتستورد موعد واحد" : n + " موعد اتستوردوا");
-      if (manual || ui.page === "feeds") render();
-    }).catch(function(e) {
-      f.err = feedErr2(e);
-      f.at = Date.now();
-      commit("goals");
-      if (manual || ui.page === "feeds") {
-        render();
-        toast("مقدرتش أجيب التقويم: " + f.err);
-      }
-    });
+    return FEED_STORE.feedRefresh(fid, manual);
   }
   function feedAddFromUrl(url) {
-    url = String(url || "").trim();
-    if (!/^https?:\/\//i.test(url)) {
-      toast("الصق رابط بيبدأ بـ http");
-      return;
-    }
-    var fid = feedNew(url);
-    render();
-    feedRefresh(fid, false);
+    return FEED_STORE.feedAddFromUrl(url);
   }
   function feedAddFromText(txt, name) {
-    var list = icsParse2(txt);
-    if (!list.length) {
-      toast("مفيش مواعيد في المحتوى ده");
-      return;
-    }
-    var fid = feedNew("", name || "ملف مستورد");
-    feedApply(fid, list);
-    render();
-    toast(list.length === 1 ? "اتستورد موعد واحد" : list.length + " موعد اتستوردوا");
+    return FEED_STORE.feedAddFromText(txt, name);
   }
   function feedAuto() {
-    if (!window.YawmiFeed) return;
-    feeds().forEach(function(f) {
-      if (!f || !f.url) return;
-      if (Date.now() - (+f.at || 0) < 6e5) return;
-      feedRefresh(f.id, false);
-    });
+    return FEED_STORE.feedAuto();
   }
   function feedsView() {
     var fs = feeds(), h = '<div class="pgh"><button class="btn sm" data-act="pageback">› رجوع</button><b>استيراد تقويم</b></div>';
