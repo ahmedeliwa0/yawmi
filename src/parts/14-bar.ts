@@ -62,28 +62,13 @@ function cmdClear(){
   toast('مسحت المحادثة.');
 }
 function cmdClose(){ var b = gid('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b); CMDGEAR = false }
-function cmdGearToggle(){ CMDGEAR = !CMDGEAR; cmdDrawLearn() }
-function cmdDrawLearn(){
-  var el = gid('cmdLearn');
-  if (!el) return;
-  if (!CMDGEAR) { el.hidden = true; el.innerHTML = ''; return }
-  var list = cmdLearnList(), hrs = cmdHourList();
-  el.hidden = false;
-  el.innerHTML = '<div class="lsheet">' +
-    '<div class="chathead"><button class="ic" data-act="cmdgear" aria-label="اقفل">✕</button><div class="tt">اللي اتعلمته منك</div></div>' +
-    '<div class="lbody">' +
-      '<div class="lsec">الساعات' + (hrs.length ? '<button class="lnk" data-act="cmdhourclear">امسح الساعات</button>' : '') + '</div>' +
-      (hrs.length ? hrs.map(function (x) {
-        return '<div class="l"><span>الساعة ' + esc(cmdHourName(x.h)) + ' ' + esc(cmdPerWord(x.per)) + '</span><button class="x" data-act="cmdhourdel" data-arg="' + esc(String(x.h)) + '" aria-label="امسح الساعة">×</button></div>';
-      }).join('') : '<div class="muted" style="padding:6px 0">لسه مفيش ساعة محفوظة. لما تقول «بالليل» أو «الصبح» مع ساعة، هحفظها وأبطل أسأل.</div>') +
-      '<div class="lsec">جمل اتعلمتها (' + list.length + ')</div>' +
-      (list.length ? list.map(function (x) {
-        return '<div class="l"><span>' + esc(x.raw) + '</span><button class="x" data-act="cmdforget" data-arg="' + esc(x.k) + '" aria-label="امسح الجملة">×</button></div>';
-      }).join('') : '<div class="muted" style="padding:6px 0">لسه مفيش حاجة. أول مرة أسألك وتجاوب، أحفظ الجملة هنا.</div>') +
-    '</div>' +
-    (list.length ? '<div class="lfoot"><button class="btn" data-act="cmdforgetall">امسح الجمل</button></div>' : '') +
-    '</div>';
-}
+/* the gear panel lives in src/bar/gear.ts */
+var GEAR_DEPS:any = {
+  gid:gid, esc:esc, cmdLearnList:cmdLearnList, cmdHourList:cmdHourList, cmdHourName:cmdHourName, cmdPerWord:cmdPerWord,
+  get gear(){ return CMDGEAR }, set gear(v){ CMDGEAR = v }
+};
+function cmdGearToggle(){ return G.cmdGearToggle(GEAR_DEPS) }
+function cmdDrawLearn(){ return G.cmdDrawLearn(GEAR_DEPS) }
 function cmdWebSpeech(){ try { var R = window.SpeechRecognition || window.webkitSpeechRecognition; return R ? new R() : null } catch (e) { return null } }
 function cmdVoiceReady(){ return !!(window.YawmiVoice && window.YawmiVoice.start) || !!cmdWebSpeech() }
 function cmdOpen(){

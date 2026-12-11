@@ -35,6 +35,7 @@ import * as W from './bar/when';
 import * as X from './bar/exec';
 import * as C from './bar/chips';
 import * as T from './bar/thread';
+import * as G from './bar/gear';
 `;
 
 const scope = testMode
