@@ -1773,7 +1773,7 @@ var SHARE_SEC = [
   ["perf", "الأداء والمراجعة", ["rv"]],
   ["events", "الأحداث (نوم وأكل وغيره)", ["ev"]]
 ];
-var SHARE_ON = {};
+var SHARE_ON2 = {};
 function shareEmpty(v) {
   return v == null || v === "" || v instanceof Array && !v.length || typeof v === "object" && !(v instanceof Array) && !Object.keys(v).length;
 }
@@ -4801,6 +4801,117 @@ function spendActions(D) {
   };
 }
 
+// src/screens/actions-nav.ts
+function navActions(D) {
+  return {
+    tab: function(a) {
+      D.setTab(a);
+    },
+    theme: function() {
+      var o = ["auto", "light", "dark"], c = window.__yawmiTheme ? window.__yawmiTheme() : "auto", n = o[(o.indexOf(c) + 1) % 3];
+      window.__yawmiTheme(n);
+      D.themeLbl();
+    },
+    tkmenu: function(a) {
+      D.ui.tkMenu = D.ui.tkMenu === a ? null : a;
+      D.render();
+    },
+    menu: function() {
+      var m = D.gid("menuP"), b = D.gid("menuB");
+      m.hidden = !m.hidden;
+      b.setAttribute("aria-expanded", String(!m.hidden));
+    },
+    dprev: function() {
+      D.ui.dayKey = D.addDays(D.ui.dayKey, -1);
+      D.render();
+    },
+    dnext: function() {
+      D.ui.dayKey = D.addDays(D.ui.dayKey, 1);
+      D.render();
+    },
+    dtoday: function() {
+      D.ui.dayKey = D.todayKey();
+      D.render();
+    },
+    gospend: function() {
+      D.ui.dayKey = D.todayKey();
+      D.setTab("spend");
+    },
+    gofun: function() {
+      D.ui.dayKey = D.todayKey();
+      D.setTab("fun");
+    },
+    /* a home-screen card was tapped: land on the page it belongs to */
+    wgo: function(a) {
+      if (a === "tasks") {
+        D.ui.dayKey = D.todayKey();
+        D.setTab("day");
+        D.A_.openpage("tasks");
+        return "tasks";
+      }
+      if (a === "pray") {
+        D.ui.dayKey = D.todayKey();
+        D.ui.dsub = "pray";
+        D.ui.page = null;
+        D.setTab("day");
+        return "pray";
+      }
+      if (a === "cal") {
+        D.setTab("cal");
+        return "cal";
+      }
+      if (a === "fun") {
+        D.A_.gofun();
+        return "fun";
+      }
+      if (a === "week") {
+        D.ui.eMode = "week";
+        D.ui.eAnchor = D.weekStart(D.todayKey());
+        D.ui.eMom = false;
+        D.ui.cs = {};
+        D.setTab("review");
+        return "week";
+      }
+      return "";
+    },
+    gomoments: function() {
+      D.setTab("moments");
+    },
+    shareopen: function() {
+      D.shareOpen();
+    },
+    shareclose: function() {
+      D.shareClose();
+    },
+    sharetog: function(a) {
+      SHARE_ON[a] = !SHARE_ON[a];
+      D.shareDraw();
+    },
+    shareall: function() {
+      var on = !D.SHARE_SEC.every(function(x) {
+        return SHARE_ON[x[0]];
+      });
+      D.SHARE_SEC.forEach(function(x) {
+        SHARE_ON[x[0]] = on;
+      });
+      D.shareDraw();
+    },
+    sharego: function() {
+      D.shareGo();
+    },
+    gocarry: function() {
+      D.ui.dsub = "carry";
+      D.setTab("day");
+    },
+    goglow: function() {
+      D.setTab("goals");
+    },
+    gocamp: function() {
+      D.setTab("camp");
+    }
+  };
+}
+
 // src/screens/actions-camp.ts
 function campActions(P) {
   return {
@@ -5024,7 +5135,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.87" };
+  var APP_VER = { name: "0.1.88" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -7949,18 +8060,6 @@ function campActions(P) {
     return el ? el.value : "";
   }
   var A_ = {
-    tab: function(a) {
-      setTab(a);
-    },
-    theme: function() {
-      var o = ["auto", "light", "dark"], c = window.__yawmiTheme ? window.__yawmiTheme() : "auto", n = o[(o.indexOf(c) + 1) % 3];
-      window.__yawmiTheme(n);
-      themeLbl();
-    },
-    tkmenu: function(a) {
-      ui.tkMenu = ui.tkMenu === a ? null : a;
-      render();
-    },
     retrynow: function() {
       flushAll();
       setStatus("wait", "جاري المزامنة");
@@ -7982,23 +8081,6 @@ function campActions(P) {
         setTimeout(alarmPaint, 800);
       });
       else toast("ده في تطبيق الأندرويد بس");
-    },
-    menu: function() {
-      var m = gid("menuP"), b = gid("menuB");
-      m.hidden = !m.hidden;
-      b.setAttribute("aria-expanded", String(!m.hidden));
-    },
-    dprev: function() {
-      ui.dayKey = addDays2(ui.dayKey, -1);
-      render();
-    },
-    dnext: function() {
-      ui.dayKey = addDays2(ui.dayKey, 1);
-      render();
-    },
-    dtoday: function() {
-      ui.dayKey = todayKey3();
-      render();
     },
     sleepgo: function() {
       if (openSleep()) {
@@ -8137,82 +8219,6 @@ function campActions(P) {
     importdata: function() {
       var f = gid("impF");
       if (f) f.click();
-    },
-    gospend: function() {
-      ui.dayKey = todayKey3();
-      setTab("spend");
-    },
-    gofun: function() {
-      ui.dayKey = todayKey3();
-      setTab("fun");
-    },
-    /* a home-screen card was tapped: land on the page it belongs to */
-    wgo: function(a) {
-      if (a === "tasks") {
-        ui.dayKey = todayKey3();
-        setTab("day");
-        A_.openpage("tasks");
-        return "tasks";
-      }
-      if (a === "pray") {
-        ui.dayKey = todayKey3();
-        ui.dsub = "pray";
-        ui.page = null;
-        setTab("day");
-        return "pray";
-      }
-      if (a === "cal") {
-        setTab("cal");
-        return "cal";
-      }
-      if (a === "fun") {
-        A_.gofun();
-        return "fun";
-      }
-      if (a === "week") {
-        ui.eMode = "week";
-        ui.eAnchor = weekStart2(todayKey3());
-        ui.eMom = false;
-        ui.cs = {};
-        setTab("review");
-        return "week";
-      }
-      return "";
-    },
-    gomoments: function() {
-      setTab("moments");
-    },
-    shareopen: function() {
-      shareOpen2();
-    },
-    shareclose: function() {
-      shareClose2();
-    },
-    sharetog: function(a) {
-      SHARE_ON2[a] = !SHARE_ON2[a];
-      shareDraw2();
-    },
-    shareall: function() {
-      var on = !SHARE_SEC2.every(function(x) {
-        return SHARE_ON2[x[0]];
-      });
-      SHARE_SEC2.forEach(function(x) {
-        SHARE_ON2[x[0]] = on;
-      });
-      shareDraw2();
-    },
-    sharego: function() {
-      shareGo2();
-    },
-    gocarry: function() {
-      ui.dsub = "carry";
-      setTab("day");
-    },
-    goglow: function() {
-      setTab("goals");
-    },
-    gocamp: function() {
-      setTab("camp");
     },
     editmom: function(a) {
       var m = moms[a];
@@ -8978,6 +8984,25 @@ function campActions(P) {
     val
   });
   Object.assign(A_, SPEND_ACTIONS);
+  var NAV_ACTIONS = navActions({
+    A_,
+    SHARE_SEC: SHARE_SEC2,
+    addDays: addDays2,
+    gid,
+    render,
+    setTab,
+    shareClose: shareClose2,
+    shareDraw: shareDraw2,
+    shareGo: shareGo2,
+    shareOpen: shareOpen2,
+    themeLbl,
+    todayKey: todayKey3,
+    get ui() {
+      return ui;
+    },
+    weekStart: weekStart2
+  });
+  Object.assign(A_, NAV_ACTIONS);
   Object.keys(DAY_ACTIONS).forEach(function(k) {
     A_[k] = DAY_ACTIONS[k];
   });
@@ -10225,10 +10250,10 @@ function campActions(P) {
       return moms;
     },
     get on() {
-      return SHARE_ON2;
+      return SHARE_ON3;
     },
     set on(v) {
-      SHARE_ON2 = v;
+      SHARE_ON3 = v;
     },
     doc: function() {
       return document;
@@ -10237,7 +10262,7 @@ function campActions(P) {
       return navigator;
     }
   };
-  var SHARE_SEC2 = SHARE_SEC, SHARE_ON2 = SHARE_ON;
+  var SHARE_SEC2 = SHARE_SEC, SHARE_ON3 = SHARE_ON2;
   function shareEmpty2(v) {
     return shareEmpty(v);
   }

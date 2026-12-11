@@ -84,6 +84,7 @@ import * as CALACT from './screens/actions-calendar';
 import * as RIDEACT from './screens/actions-ride';
 import * as LISTACT from './screens/actions-list';
 import * as SPENDACT from './screens/actions-spend';
+import * as NAVACT from './screens/actions-nav';
 import * as CAMPX from './screens/actions-camp';
 `;
 
