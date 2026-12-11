@@ -4366,6 +4366,116 @@ function calendarPage(P) {
   return { calView, calEvClose, calEvFind, calEvOpen };
 }
 
+// src/screens/actions-calendar.ts
+function calActions(D) {
+  return {
+    gocal: function() {
+      D.setTab("cal");
+    },
+    calprev: function() {
+      D.ui.cM--;
+      if (D.ui.cM < 0) {
+        D.ui.cM = 11;
+        D.ui.cY--;
+      }
+      D.CAL.loadedFor = "";
+      D.CAL.add = false;
+      D.render();
+    },
+    calnext: function() {
+      D.ui.cM++;
+      if (D.ui.cM > 11) {
+        D.ui.cM = 0;
+        D.ui.cY++;
+      }
+      D.CAL.loadedFor = "";
+      D.CAL.add = false;
+      D.render();
+    },
+    caltoday: function() {
+      var n = /* @__PURE__ */ new Date();
+      D.ui.cY = n.getFullYear();
+      D.ui.cM = n.getMonth();
+      D.ui.cSel = D.todayKey();
+      D.CAL.loadedFor = "";
+      D.CAL.add = false;
+      D.render();
+    },
+    calsel: function(a) {
+      D.ui.cSel = a;
+      D.CAL.add = false;
+      if (D.monthOf(a) !== D.ui.cM || +a.slice(0, 4) !== D.ui.cY) {
+        D.ui.cY = +a.slice(0, 4);
+        D.ui.cM = D.monthOf(a);
+        D.CAL.loadedFor = "";
+      }
+      D.render();
+    },
+    calask: function() {
+      D.calAsk();
+    },
+    calrefresh: function() {
+      D.CAL.loadedFor = "";
+      D.CAL.err = "";
+      D.render();
+    },
+    caladdopen: function() {
+      D.CAL.add = true;
+      D.CAL.addFor = D.ui.cSel || D.todayKey();
+      D.render();
+    },
+    caladdclose: function() {
+      D.CAL.add = false;
+      D.render();
+    },
+    caldur: function(a) {
+      D.CAL.dur = +a || 60;
+      D.render();
+    },
+    calsave: function() {
+      if (!D.calNative() || !D.CAL.granted) {
+        D.toast("التقويم مش متاح هنا");
+        return;
+      }
+      var t = (D.val("caT") || "").trim();
+      if (!t) {
+        var e = D.gid("caT");
+        if (e) e.focus();
+        D.toast("اكتب اسم الموعد");
+        return;
+      }
+      var dk = D.val("caD") || D.ui.cSel || D.todayKey(), tm = D.val("caS") || "09:00";
+      if (!/^\d{1,2}:\d{2}$/.test(tm)) {
+        D.toast("اختار وقت صحيح");
+        return;
+      }
+      var a = String(tm).split(":"), d = D.parse(dk);
+      d.setHours(+a[0], +a[1], 0, 0);
+      var begin = d.getTime(), end = begin + (+D.CAL.dur || 60) * 6e4;
+      var tg = D.calTarget(), calId = D.val("caC") || (tg ? tg.id : "") || D.CAL.pick || D.CAL.primary || "";
+      if (calId) D.calPickSave(calId);
+      D.ui.calPick = false;
+      D.CAL.saving = true;
+      D.render();
+      D.YawmiCal.add({ title: t, begin, end, calendarId: calId }).then(function(r) {
+        var pid = String(r && r.id || "");
+        D.evSave(D.key(new Date(begin)), { id: D.uid(), t, s: begin, e: end, cal: calId, pid, loc: "" });
+        D.apptNotify();
+        D.CAL.saving = false;
+        D.CAL.add = false;
+        D.CAL.loadedFor = "";
+        D.CAL.err = "";
+        D.toast("اتضاف الموعد");
+        if (D.ui.tab === "cal") D.render();
+      }).catch(function() {
+        D.CAL.saving = false;
+        D.toast("التقويم رفض الموعد — جرّب تقويم تاني");
+        if (D.ui.tab === "cal") D.render();
+      });
+    }
+  };
+}
+
 // src/screens/actions-camp.ts
 function campActions(P) {
   return {
@@ -4589,7 +4699,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.84" };
+  var APP_VER = { name: "0.1.85" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -7484,6 +7594,31 @@ function campActions(P) {
   var DAY_ACTIONS = actionsFor({ editDay: editDay2, commit, todayKey: todayKey3, get ui() {
     return ui;
   } });
+  var CAL_ACTIONS = calActions({
+    get ui() {
+      return ui;
+    },
+    CAL,
+    render,
+    monthOf: monthOf2,
+    todayKey: todayKey3,
+    calAsk,
+    calNative,
+    val,
+    gid,
+    toast,
+    parse: parse3,
+    calTarget,
+    calPickSave,
+    evSave,
+    key: key2,
+    uid,
+    apptNotify,
+    setTab,
+    get YawmiCal() {
+      return window.YawmiCal;
+    }
+  });
   function val(id) {
     var el = gid(id);
     return el ? el.value : "";
@@ -7827,110 +7962,6 @@ function campActions(P) {
         return "week";
       }
       return "";
-    },
-    gocal: function() {
-      setTab("cal");
-    },
-    calprev: function() {
-      ui.cM--;
-      if (ui.cM < 0) {
-        ui.cM = 11;
-        ui.cY--;
-      }
-      CAL.loadedFor = "";
-      CAL.add = false;
-      render();
-    },
-    calnext: function() {
-      ui.cM++;
-      if (ui.cM > 11) {
-        ui.cM = 0;
-        ui.cY++;
-      }
-      CAL.loadedFor = "";
-      CAL.add = false;
-      render();
-    },
-    caltoday: function() {
-      var n = /* @__PURE__ */ new Date();
-      ui.cY = n.getFullYear();
-      ui.cM = n.getMonth();
-      ui.cSel = todayKey3();
-      CAL.loadedFor = "";
-      CAL.add = false;
-      render();
-    },
-    calsel: function(a) {
-      ui.cSel = a;
-      CAL.add = false;
-      if (monthOf2(a) !== ui.cM || +a.slice(0, 4) !== ui.cY) {
-        ui.cY = +a.slice(0, 4);
-        ui.cM = monthOf2(a);
-        CAL.loadedFor = "";
-      }
-      render();
-    },
-    calask: function() {
-      calAsk();
-    },
-    calrefresh: function() {
-      CAL.loadedFor = "";
-      CAL.err = "";
-      render();
-    },
-    caladdopen: function() {
-      CAL.add = true;
-      CAL.addFor = ui.cSel || todayKey3();
-      render();
-    },
-    caladdclose: function() {
-      CAL.add = false;
-      render();
-    },
-    caldur: function(a) {
-      CAL.dur = +a || 60;
-      render();
-    },
-    calsave: function() {
-      if (!calNative() || !CAL.granted) {
-        toast("التقويم مش متاح هنا");
-        return;
-      }
-      var t = (val("caT") || "").trim();
-      if (!t) {
-        var e = gid("caT");
-        if (e) e.focus();
-        toast("اكتب اسم الموعد");
-        return;
-      }
-      var dk = val("caD") || ui.cSel || todayKey3(), tm = val("caS") || "09:00";
-      if (!/^\d{1,2}:\d{2}$/.test(tm)) {
-        toast("اختار وقت صحيح");
-        return;
-      }
-      var a = String(tm).split(":"), d = parse3(dk);
-      d.setHours(+a[0], +a[1], 0, 0);
-      var begin = d.getTime(), end = begin + (+CAL.dur || 60) * 6e4;
-      var tg = calTarget(), calId = val("caC") || (tg ? tg.id : "") || CAL.pick || CAL.primary || "";
-      if (calId) calPickSave(calId);
-      ui.calPick = false;
-      CAL.saving = true;
-      render();
-      window.YawmiCal.add({ title: t, begin, end, calendarId: calId }).then(function(r) {
-        var pid = String(r && r.id || "");
-        evSave(key2(new Date(begin)), { id: uid(), t, s: begin, e: end, cal: calId, pid, loc: "" });
-        apptNotify();
-        CAL.saving = false;
-        CAL.add = false;
-        CAL.loadedFor = "";
-        CAL.err = "";
-        toast("اتضاف الموعد");
-        if (ui.tab === "cal") render();
-      }).catch(function() {
-        CAL.saving = false;
-        toast("التقويم رفض الموعد — جرّب تقويم تاني");
-        if (ui.tab === "cal") render();
-      });
     },
     gomoments: function() {
       setTab("moments");
@@ -8847,6 +8878,7 @@ function campActions(P) {
       render();
     }
   };
+  Object.assign(A_, CAL_ACTIONS);
   Object.keys(DAY_ACTIONS).forEach(function(k) {
     A_[k] = DAY_ACTIONS[k];
   });
