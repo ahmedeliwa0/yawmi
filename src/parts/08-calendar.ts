@@ -158,105 +158,18 @@ function feedById(id){ return feeds().filter(function(f){return f&&f.id===id})[0
 function feedLabel(id){ var f=feedById(id); return f?(f.name||'تقويم'):'' }
 /* رابط Moodle بتصدير «user/monthnow» بيرجع فاضي؛ «all/recentupcoming» بيرجع التقويم كله */
 /* مواعيد المصدر بتتحفظ كسجلات يومي نفسها، فبتظهر في التقويم وبتنبّه زي أي موعد */
-function feedApply(fid,list){
-  var f=feedById(fid);
-  if(!f) return 0;
-  var seen={}, touched={}, n=0;
-  (list||[]).forEach(function(x){
-    if(!x||!x.s) return;
-    var id=feedEvId(fid,x.uid,x.s);
-    if(seen[id]) return;
-    seen[id]=1;
-    var k=key(new Date(x.s)), d=editDay(k), hit=false;
-    d.evs=d.evs||[];
-    var rec={id:id,t:x.sum,s:x.s,e:(x.e==null?x.s:x.e),loc:x.loc||'',cal:'',w:'ics',feed:fid,uid:x.uid||'',cat:x.cat||''};
-    d.evs.forEach(function(y,i){ if(y&&y.id===id){ d.evs[i]=rec; hit=true } });
-    if(!hit) d.evs.push(rec);
-    touched[k]=1; n++;
-  });
-  /* اللي اتشال من المصدر بيتشال من يومي */
-  Object.keys(days).forEach(function(k){
-    var evs=(days[k]&&days[k].evs)||[], keep=[], cut=false;
-    evs.forEach(function(y){ if(y&&y.feed===fid&&!seen[y.id]){ cut=true; return } keep.push(y) });
-    if(cut){ days[k].evs=keep; touched[k]=1 }
-  });
-  f.n=n; f.at=Date.now(); f.empty=(n===0);
-  Object.keys(touched).forEach(function(k){ commit(k) });
-  commit('goals');
-  return n;
-}
+/* the feed store lives in src/data/feeds.ts */
+var FEED_STORE = FEED.feedStore({ get days(){ return days }, get goals(){ return goals }, key:key, editDay:editDay, commit:commit, render:render, toast:toast, get ui(){ return ui }, icsParse:icsParse, feedFetch:feedFetch, feedMoodleFix:feedMoodleFix, feedErr:feedErr, feedEvId:feedEvId, feedHost:feedHost, feeds:feeds, feedById:feedById });
+function feedApply(fid,list){ return FEED_STORE.feedApply(fid,list) }
+function feedDrop(fid){ return FEED_STORE.feedDrop(fid) }
+function feedNew(url,name){ return FEED_STORE.feedNew(url,name) }
+function feedRefresh(fid,manual){ return FEED_STORE.feedRefresh(fid,manual) }
+function feedAddFromUrl(url){ return FEED_STORE.feedAddFromUrl(url) }
+function feedAddFromText(txt,name){ return FEED_STORE.feedAddFromText(txt,name) }
+function feedAuto(){ return FEED_STORE.feedAuto() }
 /* تقويم واحد بيتشال ومعه كل مواعيده */
-function feedDrop(fid){
-  var touched={};
-  Object.keys(days).forEach(function(k){
-    var evs=(days[k]&&days[k].evs)||[];
-    if(!evs.some(function(y){return y&&y.feed===fid})) return;
-    days[k].evs=evs.filter(function(y){return !(y&&y.feed===fid)});
-    touched[k]=1;
-  });
-  goals.feeds=feeds().filter(function(f){return f&&f.id!==fid});
-  Object.keys(touched).forEach(function(k){ commit(k) });
-  commit('goals');
-}
-function feedNew(url,name){
-  var id='f'+h32(String(url||name||'')+Date.now());
-  feeds().push({id:id,name:name||feedHost(url),url:url||'',at:0,n:0,err:'',empty:false});
-  commit('goals');
-  return id;
-}
 /* الرابط بيتقري من طبقة أندرويد (مفيش CORS هناك)؛ في المتصفح بنجرّب وبنشرح لو اترفض */
-function feedRefresh(fid,manual){
-  var f=feedById(fid);
-  if(!f) return Promise.resolve();
-  if(!f.url){ if(manual) toast('التقويم ده اتضاف من ملف، مفيش رابط يتحدّث منه'); return Promise.resolve() }
-  if(manual){ f.err=''; render() }
-  var url=f.url;
-  return feedFetch(url).then(function(txt){
-    var list=icsParse(txt);
-    if(!list.length&&/[?&]preset_/.test(url)){
-      var alt=feedMoodleFix(url);
-      if(alt!==url) return feedFetch(alt).then(function(t2){
-        var l2=icsParse(t2);
-        if(l2.length){ f.url=alt; return {list:l2,fixed:true} }
-        return {list:[],fixed:false};
-      });
-    }
-    return {list:list,fixed:false};
-  }).then(function(r){
-    var n=feedApply(fid,r.list);
-    if(r.fixed) toast('الرابط ده كان بيرجع فاضي — ظبطته على «كل المواعيد»');
-    else if(!n) toast('الرابط رجع من غير ولا موعد. جرّب تصدير «كل المواعيد» من Moodle.');
-    else toast(n===1?'اتستورد موعد واحد':(n+' موعد اتستوردوا'));
-    if(manual||ui.page==='feeds') render();
-  }).catch(function(e){
-    f.err=feedErr(e); f.at=Date.now(); commit('goals');
-    if(manual||ui.page==='feeds'){ render(); toast('مقدرتش أجيب التقويم: '+f.err) }
-  });
-}
-function feedAddFromUrl(url){
-  url=String(url||'').trim();
-  if(!/^https?:\/\//i.test(url)){ toast('الصق رابط بيبدأ بـ http'); return }
-  var fid=feedNew(url);
-  render();
-  feedRefresh(fid,false);
-}
-function feedAddFromText(txt,name){
-  var list=icsParse(txt);
-  if(!list.length){ toast('مفيش مواعيد في المحتوى ده'); return }
-  var fid=feedNew('',name||'ملف مستورد');
-  feedApply(fid,list);
-  render();
-  toast(list.length===1?'اتستورد موعد واحد':(list.length+' موعد اتستوردوا'));
-}
 /* كل مرة يفتح التطبيق: التقاويم اللي ليها رابط بتتحدّث (مرة كل عشر دقايق بالكتير) */
-function feedAuto(){
-  if(!window.YawmiFeed) return;
-  feeds().forEach(function(f){
-    if(!f||!f.url) return;
-    if(Date.now()-(+f.at||0)<600000) return;
-    feedRefresh(f.id,false);
-  });
-}
 function feedsView(){
   var fs=feeds(), h='<div class="pgh"><button class="btn sm" data-act="pageback">› رجوع</button><b>استيراد تقويم</b></div>';
   h+='<div class="pg" style="--pc:var(--accent)">';
