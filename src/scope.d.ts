@@ -60,3 +60,4 @@ declare var DAYVIEWX: any;
 declare var MONTHVIEWX: any;
 declare var CARRYX: any;
 declare var SLEEPX: any;
+declare var CAMPVIEWX: any;
