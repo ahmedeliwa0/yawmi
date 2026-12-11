@@ -39,52 +39,17 @@ function moodReview(){ return REVIEW.moodReview() }
 var DAYPANEL = DAYPANELX.dayPanel({ bikeStats:function(d){ return bikeStats(d) }, dayM:function(k){ return dayM(k) }, dayMeters:function(m,d,k){ return dayMeters(m,d,k) }, getDay:getDay, hrs:function(m){ return hrs(m) }, longDate:longDate, lvl:function(s){ return lvl(s) }, num:function(x){ return num(x) }, prayN:function(d){ return prayN(d) }, spTotal:function(d){ return spTotal(d) } });
 function dayPanel(...a){ return DAYPANEL.dayPanel(...a) }
 
-function monthView(){
-  var y=ui.mY, m=ui.mM, weeks=monthWeeks(y,m), tk=todayKey();
-  var h='<div class="card"><div class="datenav"><button class="icon-btn" data-act="mprev" aria-label="الشهر اللي قبله">›</button>'+
-    '<div class="t"><b>'+MONTHS[m]+' '+y+'</b><span>'+daysIn(y,m)+' يوم · '+weeks.length+' أسابيع</span></div>'+
-    '<button class="icon-btn" data-act="mnext" aria-label="الشهر اللي بعده">‹</button></div>'+
-    ((y!==new Date().getFullYear()||m!==new Date().getMonth())?'<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="mtoday">ارجع لشهر النهارده</button></div>':'')+
-    '<div style="text-align:center;margin-top:10px"><button class="btn sm" data-act="mstats">إحصائيات الشهر ›</button></div></div>';
-
-  weeks.forEach(function(ws,wi){
-    var keys=[]; for(var j=0;j<7;j++) keys.push(addDays(ws,j));
-    var W=agg(keys), selK=ui.sel[ws];
-    if(!selK && keys.indexOf(tk)>=0) selK=tk;
-    h+='<section class="week" aria-label="الأسبوع '+(wi+1)+'"><div class="week-h"><b>الأسبوع '+(wi+1)+' <span class="num">· '+rangeLabel(keys[0],keys[6])+'</span></b>'+
-      '<span class="num">'+(W.avg==null?'لسه':Math.round(W.avg)+'%')+(W.bikeKm?' · 🚲 '+num(W.bikeKm)+' كم':'')+'</span></div><div class="daysrow">';
-    keys.forEach(function(dk,di){
-      var dm=dayM(dk), inM=(monthOf(dk)===m);
-      h+='<button class="dc'+(inM?'':' off')+(dk===tk?' today':'')+'" data-act="selday" data-arg="'+dk+'" data-wk="'+ws+'" aria-pressed="'+(dk===selK)+'" aria-label="'+longDate(dk)+'">'+
-        '<span class="w">'+WDS[di]+'</span><span class="d num">'+dayNum(dk)+'</span><span class="bar"><i style="width:'+(dm.tracked?Math.round(dm.score):0)+'%"></i></span></button>';
-    });
-    h+='</div>';
-    if(selK) h+=dayPanel(selK);
-    else h+='<div class="empty" style="margin-top:10px">اختار يوم</div>';
-    h+='</section>';
-  });
-  return h;
-}
+/* the month view lives in src/screens/monthview.ts */
+var MONTHVIEW = MONTHVIEWX.monthView({ addDays:addDays, key:key, p2:p2, todayKey:todayKey, daysIn:daysIn, monthOf:monthOf, dayNum:dayNum, longDate:longDate, monthWeeks:monthWeeks, weekStart:weekStart, rangeLabel:rangeLabel, MONTHS:MONTHS, WDS:WDS, agg:agg, num:num, dayM:function(k){ return dayM(k) }, dayPanel:function(k){ return dayPanel(k) }, periodKeys:function(m,a){ return periodKeys(m,a) }, get ui(){ return ui } });
+function monthView(...a:any[]){ return (MONTHVIEW.monthView as any)(...a) }
+function evalKeys(...a:any[]){ return (MONTHVIEW.evalKeys as any)(...a) }
+function shiftAnchor(...a:any[]){ return (MONTHVIEW.shiftAnchor as any)(...a) }
 
 /* ---------- charts ---------- */
 function chartW(){var v=gid('view'); return Math.max(260,(v?v.clientWidth:340)-38)}
 /* the chart furniture lives in src/screens/chart.ts */
 function topRound(...a){ return CHART.topRound(...a) }
 function frame(...a){ return CHART.frame(...a) }
-function evalKeys(anchor,mode){
-  if(mode==='day') return [anchor];
-  if(mode==='year') return periodKeys('year',anchor);
-  var out=[];
-  if(mode==='week'){var s=weekStart(anchor); for(var i=0;i<7;i++) out.push(addDays(s,i))}
-  else{var d=parse(anchor), y=d.getFullYear(), m=d.getMonth(); for(var j=1;j<=daysIn(y,m);j++) out.push(y+'-'+p2(m+1)+'-'+p2(j))}
-  return out;
-}
-function shiftAnchor(anchor,mode,dir){
-  if(mode==='day') return addDays(anchor,dir);
-  if(mode==='week') return addDays(anchor,7*dir);
-  if(mode==='year') return (+anchor.slice(0,4)+dir)+'-01-01';
-  var d=parse(anchor); d.setDate(1); d.setMonth(d.getMonth()+dir); return key(d);
-}
 function reviewView(){
   CH={};
   var mode=ui.eMode, keys=evalKeys(ui.eAnchor,mode), A=agg(keys), W=PW(mode);
