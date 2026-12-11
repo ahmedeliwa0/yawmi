@@ -4912,6 +4912,136 @@ function navActions(D) {
   };
 }
 
+// src/screens/actions-study.ts
+function studyActions(D) {
+  return {
+    stnewsub: function() {
+      D.stEdit("");
+    },
+    dpOpen: function() {
+      if (!D.stUI) return;
+      D.stUI.pick = !D.stUI.pick;
+      if (D.stUI.exam) D.stUI.ym = D.stUI.exam.slice(0, 7);
+      D.dpPaint();
+    },
+    dpPrev: function() {
+      var u = D.stUI;
+      if (!u) return;
+      var y = +u.ym.slice(0, 4), m = +u.ym.slice(5, 7) - 2;
+      if (m < 0) {
+        m = 11;
+        y--;
+      }
+      u.ym = y + "-" + D.p2(m + 1);
+      D.dpPaint();
+    },
+    dpNext: function() {
+      var u = D.stUI;
+      if (!u) return;
+      var y = +u.ym.slice(0, 4), m = +u.ym.slice(5, 7);
+      if (m > 11) {
+        m = 0;
+        y++;
+      }
+      u.ym = y + "-" + D.p2(m + 1);
+      D.dpPaint();
+    },
+    dpPick: function(a) {
+      var u = D.stUI;
+      if (!u) return;
+      u.exam = String(a || "");
+      u.ym = u.exam.slice(0, 7);
+      u.pick = false;
+      D.dpPaint();
+    },
+    dpClear: function() {
+      var u = D.stUI;
+      if (!u) return;
+      u.exam = "";
+      u.pick = false;
+      D.dpPaint();
+    },
+    stedit: function(a) {
+      D.stEdit(a);
+    },
+    stcancel: function() {
+      D.stUI = null;
+      var b = D.gid("stBox");
+      if (b && b.parentNode) b.parentNode.removeChild(b);
+    },
+    stsave: function() {
+      var u = D.stUI;
+      if (!u) return;
+      var n = D.gid("stN"), m = D.gid("stM");
+      var name = (n && n.value || "").trim();
+      if (!name) {
+        D.toast("اكتب اسم المادة");
+        return;
+      }
+      var s = D.studyData(), exam = u.exam || "", note = (m && m.value || "").trim();
+      if (u.id) {
+        var x = D.stSub(u.id);
+        if (x) {
+          x.name = name;
+          x.exam = exam;
+          x.note = note;
+        }
+      } else s.subs.push({ id: D.uid(), name, exam, note });
+      D.A_.stcancel();
+      D.commit("goals");
+      D.toast("اتحفظت");
+    },
+    stdelsub: function() {
+      var u = D.stUI;
+      if (!u || !u.id) return;
+      var sub = D.stSub(u.id), nf = D.stFilesOf(u.id).length;
+      if (!confirm("تحذف مادة «" + (sub && sub.name || "") + "»؟\n\nهيتشال معاها " + nf + " ملف محفوظ على الجهاز، والحذف مش بيترجع.")) return;
+      var s = D.studyData();
+      s.files.filter(function(f) {
+        return f.sub === u.id;
+      }).forEach(function(f) {
+        D.fileDel(f.id);
+      });
+      s.files = s.files.filter(function(f) {
+        return f.sub !== u.id;
+      });
+      s.subs = s.subs.filter(function(x) {
+        return x.id !== u.id;
+      });
+      D.A_.stcancel();
+      D.commit("goals");
+      D.toast("اتشالت");
+    },
+    stpick: function(a) {
+      var el = D.gid("stf-" + a);
+      if (el) el.click();
+    },
+    stopen: function(a) {
+      D.stvOpen(a);
+    },
+    stclose: function() {
+      D.stvClose();
+    },
+    stprev: function() {
+      if (D.STV.doc) D.stvPage(D.STV.page - 1);
+    },
+    stnext: function() {
+      if (D.STV.doc) D.stvPage(D.STV.page + 1);
+    },
+    stdel: function(a) {
+      var f = D.stFileRec(a);
+      if (!f) return;
+      var s = D.studyData();
+      s.files = s.files.filter(function(x) {
+        return x.id !== f.id;
+      });
+      D.fileDel(f.id);
+      D.commit("goals");
+      D.toast("اتشال: " + f.name);
+    }
+  };
+}
+
 // src/screens/actions-camp.ts
 function campActions(P) {
   return {
@@ -5135,7 +5265,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.88" };
+  var APP_VER = { name: "0.1.89" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -8367,130 +8497,6 @@ function campActions(P) {
       calEvOpen(a);
     },
     /* ---- الدراسة ---- */
-    stnewsub: function() {
-      stEdit("");
-    },
-    dpOpen: function() {
-      if (!stUI) return;
-      stUI.pick = !stUI.pick;
-      if (stUI.exam) stUI.ym = stUI.exam.slice(0, 7);
-      dpPaint();
-    },
-    dpPrev: function() {
-      var u = stUI;
-      if (!u) return;
-      var y = +u.ym.slice(0, 4), m = +u.ym.slice(5, 7) - 2;
-      if (m < 0) {
-        m = 11;
-        y--;
-      }
-      u.ym = y + "-" + p23(m + 1);
-      dpPaint();
-    },
-    dpNext: function() {
-      var u = stUI;
-      if (!u) return;
-      var y = +u.ym.slice(0, 4), m = +u.ym.slice(5, 7);
-      if (m > 11) {
-        m = 0;
-        y++;
-      }
-      u.ym = y + "-" + p23(m + 1);
-      dpPaint();
-    },
-    dpPick: function(a) {
-      var u = stUI;
-      if (!u) return;
-      u.exam = String(a || "");
-      u.ym = u.exam.slice(0, 7);
-      u.pick = false;
-      dpPaint();
-    },
-    dpClear: function() {
-      var u = stUI;
-      if (!u) return;
-      u.exam = "";
-      u.pick = false;
-      dpPaint();
-    },
-    stedit: function(a) {
-      stEdit(a);
-    },
-    stcancel: function() {
-      stUI = null;
-      var b = gid("stBox");
-      if (b && b.parentNode) b.parentNode.removeChild(b);
-    },
-    stsave: function() {
-      var u = stUI;
-      if (!u) return;
-      var n = gid("stN"), m = gid("stM");
-      var name = (n && n.value || "").trim();
-      if (!name) {
-        toast("اكتب اسم المادة");
-        return;
-      }
-      var s = studyData(), exam = u.exam || "", note = (m && m.value || "").trim();
-      if (u.id) {
-        var x = stSub(u.id);
-        if (x) {
-          x.name = name;
-          x.exam = exam;
-          x.note = note;
-        }
-      } else s.subs.push({ id: uid(), name, exam, note });
-      A_.stcancel();
-      commit("goals");
-      toast("اتحفظت");
-    },
-    stdelsub: function() {
-      var u = stUI;
-      if (!u || !u.id) return;
-      var sub = stSub(u.id), nf = stFilesOf(u.id).length;
-      if (!confirm("تحذف مادة «" + (sub && sub.name || "") + "»؟\n\nهيتشال معاها " + nf + " ملف محفوظ على الجهاز، والحذف مش بيترجع.")) return;
-      var s = studyData();
-      s.files.filter(function(f) {
-        return f.sub === u.id;
-      }).forEach(function(f) {
-        fileDel(f.id);
-      });
-      s.files = s.files.filter(function(f) {
-        return f.sub !== u.id;
-      });
-      s.subs = s.subs.filter(function(x) {
-        return x.id !== u.id;
-      });
-      A_.stcancel();
-      commit("goals");
-      toast("اتشالت");
-    },
-    stpick: function(a) {
-      var el = gid("stf-" + a);
-      if (el) el.click();
-    },
-    stopen: function(a) {
-      stvOpen(a);
-    },
-    stclose: function() {
-      stvClose();
-    },
-    stprev: function() {
-      if (STV.doc) stvPage(STV.page - 1);
-    },
-    stnext: function() {
-      if (STV.doc) stvPage(STV.page + 1);
-    },
-    stdel: function(a) {
-      var f = stFileRec(a);
-      if (!f) return;
-      var s = studyData();
-      s.files = s.files.filter(function(x) {
-        return x.id !== f.id;
-      });
-      fileDel(f.id);
-      commit("goals");
-      toast("اتشال: " + f.name);
-    },
     sjump: function(a) {
       if (!a) return;
       ui.dayKey = a;
@@ -9003,6 +9009,32 @@ function campActions(P) {
     weekStart: weekStart2
   });
   Object.assign(A_, NAV_ACTIONS);
+  var STUDY_ACTIONS = studyActions({
+    A_,
+    STV,
+    commit,
+    dpPaint,
+    fileDel,
+    gid,
+    p2: p23,
+    stEdit,
+    stFileRec,
+    stFilesOf,
+    stSub,
+    get stUI() {
+      return stUI;
+    },
+    set stUI(v) {
+      stUI = v;
+    },
+    studyData,
+    stvClose,
+    stvOpen,
+    stvPage,
+    toast,
+    uid
+  });
+  Object.assign(A_, STUDY_ACTIONS);
   Object.keys(DAY_ACTIONS).forEach(function(k) {
     A_[k] = DAY_ACTIONS[k];
   });
