@@ -76,5 +76,11 @@
   "say": "فتحتلك الترس — فيه الساعات المحفوظة والجمل اللي اتعلمتها.",
   "close": false,
   "data": "cf672766f1f2"
+ },
+ {
+  "text": "bar render",
+  "say": "b1f4febcf4d1",
+  "close": false,
+  "data": "1346"
  }
 ]

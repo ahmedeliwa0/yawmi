@@ -33,6 +33,7 @@ import { buildReminders } from './data/reminders';
 import * as P from './bar/parse';
 import * as W from './bar/when';
 import * as X from './bar/exec';
+import * as C from './bar/chips';
 `;
 
 const scope = testMode

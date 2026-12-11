@@ -695,6 +695,44 @@ function runPlan(p, D) {
   return { say: "مش عارف أنفذ الأمر ده." };
 }
 
+// src/bar/chips.ts
+function cmdOptsFor(pend) {
+  const p = pend;
+  if (!p || !p.kind) return null;
+  if (p.kind === "period") return ["الصبح", "بالليل"];
+  if (p.kind === "amount") return ["٢٥", "٥٠", "١٠٠", "٢٠٠"];
+  if (p.kind === "time") return ["٦ الصبح", "١٢ الضهر", "٥ العصر", "٨ بالليل"];
+  if (p.kind === "delall") return [{ t: "الغي الكل", p: p.partial, label: "الغي الكل" }, { t: "سيبهم", p: { intent: "ask", q: "تمام، سِبتهم زي ما هم." }, label: "سيبهم" }];
+  if (p.kind === "batch") return [{ t: "أنفذ الكل", p: p.partial, label: "أنفذ الكل" }, { t: "سيبها", p: { intent: "ask", q: "تمام، مبعتش حاجة." }, label: "سيبها" }];
+  if (p.kind === "amb") return ["الصبح", "بالليل"];
+  if (p.kind === "guess" && p.opts) return p.opts;
+  return null;
+}
+function cmdChips(log, learned) {
+  const last = log.length ? log[log.length - 1] : null;
+  const out = [], seen = {};
+  if (last && last.w === "a" && last.opts && last.opts.length) return last.opts.slice();
+  if (!log.length) return ["افتح المهمات", "بكره ٥ العصر دكتور", "صرفت خمسين جنيه أكل", "فكرني أذاكر بعد ساعتين"];
+  for (let i = log.length - 1; i >= 0 && out.length < 3; i--) {
+    const m = log[i];
+    if (m.w !== "u" || !m.t || seen[m.t]) continue;
+    seen[m.t] = 1;
+    out.push(m.t);
+  }
+  for (let i = 0; i < learned.length && out.length < 5; i++) {
+    if (!seen[learned[i].raw]) {
+      seen[learned[i].raw] = 1;
+      out.push(learned[i].raw);
+    }
+  }
+  return out;
+}
+function cmdChipBtn(c, esc, addHit) {
+  const label = c && typeof c === "object" ? String(c.t || "") : String(c == null ? "" : c);
+  const arg = c && typeof c === "object" && c.p ? addHit({ p: c.p, label }) : label;
+  return '<button class="chip" data-act="cmdchip" data-arg="' + esc(arg) + '">' + esc(label) + "</button>";
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -7608,28 +7646,20 @@ function runPlan(p, D) {
   function cmdLogLast() {
     return CMDLOG.length ? CMDLOG[CMDLOG.length - 1] : null;
   }
-  function cmdOptsFor() {
-    var p = CMDPEND;
-    if (!p || !p.kind) return null;
-    if (p.kind === "period") return ["الصبح", "بالليل"];
-    if (p.kind === "amount") return ["٢٥", "٥٠", "١٠٠", "٢٠٠"];
-    if (p.kind === "time") return ["٦ الصبح", "١٢ الضهر", "٥ العصر", "٨ بالليل"];
-    if (p.kind === "delall") return [{ t: "الغي الكل", p: p.partial, label: "الغي الكل" }, { t: "سيبهم", p: { intent: "ask", q: "تمام، سِبتهم زي ما هم." }, label: "سيبهم" }];
-    if (p.kind === "batch") return [{ t: "أنفذ الكل", p: p.partial, label: "أنفذ الكل" }, { t: "سيبها", p: { intent: "ask", q: "تمام، مبعتش حاجة." }, label: "سيبها" }];
-    if (p.kind === "amb") return ["الصبح", "بالليل"];
-    if (p.kind === "guess" && p.opts) return p.opts;
-    return null;
+  function cmdOptsFor2() {
+    return cmdOptsFor(CMDPEND);
+  }
+  function cmdChips2() {
+    return cmdChips(CMDLOG, cmdLearnList());
+  }
+  function cmdChipBtn2(c) {
+    return cmdChipBtn(c, esc, cmdChipAdd);
   }
   var CMDHITS = {}, CMDHITN = 0;
   function cmdChipAdd(p) {
     CMDHITN++;
     CMDHITS["h" + CMDHITN] = p;
     return "h" + CMDHITN;
-  }
-  function cmdChipBtn(c) {
-    var label = c && typeof c === "object" ? String(c.t || "") : String(c == null ? "" : c);
-    var arg = c && typeof c === "object" && c.p ? cmdChipAdd({ p: c.p, label }) : label;
-    return '<button class="chip" data-act="cmdchip" data-arg="' + esc(arg) + '">' + esc(label) + "</button>";
   }
   function cmdRunPlan(p, lbl) {
     if (p && p.p && p.label !== void 0) {
@@ -7660,7 +7690,7 @@ function runPlan(p, D) {
           return '<div class="lrow">' + (m.head || /^[٠-٩0-9]/.test(String(r)) ? "" : "<b>•</b>") + "<span>" + esc(r) + "</span></div>";
         }).join("");
       } else inner = '<span class="' + (m.sys ? "sys" : "") + '">' + esc(m.t) + "</span>";
-      if (!u && m.opts && m.opts.length) inner += '<div class="bq">' + m.opts.map(cmdChipBtn).join("") + "</div>";
+      if (!u && m.opts && m.opts.length) inner += '<div class="bq">' + m.opts.map(cmdChipBtn2).join("") + "</div>";
       if (!u && m.act && m.act.kind === "once") inner += '<div class="bact"><button class="btn sm" data-act="cmdnoteonce" data-arg="' + esc(String(m.act.h) + "|" + (m.act.prev || "")) + '">مرة واحدة بس</button></div>';
       if (!u && m.id && CMDUNDO[m.id]) inner += '<div class="bact"><button class="btn sm" data-act="cmdundo" data-arg="' + esc(m.id) + '">تراجع</button></div>';
       return '<div class="cbw ' + (u ? "u" : "a") + '"><div class="bub">' + inner + "</div></div>";
@@ -7669,29 +7699,11 @@ function runPlan(p, D) {
     t.scrollTop = t.scrollHeight;
     cmdDrawChips();
   }
-  function cmdChips() {
-    var last = cmdLogLast(), out = [], seen = {}, i, m, l = cmdLearnList();
-    if (last && last.w === "a" && last.opts && last.opts.length) return last.opts.slice();
-    if (!CMDLOG.length) return ["افتح المهمات", "بكره ٥ العصر دكتور", "صرفت خمسين جنيه أكل", "فكرني أذاكر بعد ساعتين"];
-    for (i = CMDLOG.length - 1; i >= 0 && out.length < 3; i--) {
-      m = CMDLOG[i];
-      if (m.w !== "u" || !m.t || seen[m.t]) continue;
-      seen[m.t] = 1;
-      out.push(m.t);
-    }
-    for (i = 0; i < l.length && out.length < 5; i++) {
-      if (!seen[l[i].raw]) {
-        seen[l[i].raw] = 1;
-        out.push(l[i].raw);
-      }
-    }
-    return out;
-  }
   function cmdDrawChips() {
     var el = gid("cmdChips");
     if (!el) return;
-    var c = cmdChips();
-    el.innerHTML = c.map(cmdChipBtn).join("");
+    var c = cmdChips2();
+    el.innerHTML = c.map(cmdChipBtn2).join("");
     el.style.display = c.length ? "flex" : "none";
   }
   function cmdClear() {
@@ -7866,7 +7878,7 @@ function runPlan(p, D) {
       m.head = res.head || "";
       m.t = "";
     }
-    var opts = cmdOptsFor();
+    var opts = cmdOptsFor2();
     if (opts) m.opts = opts;
     cmdLogAdd(m);
     if (res.undo) CMDUNDO[m.id] = res.undo;
