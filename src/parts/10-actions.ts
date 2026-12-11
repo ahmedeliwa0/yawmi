@@ -108,45 +108,6 @@ var A_={
     (function(e){e.value=''; e.style.height=''})(gid('ntTx')); commit(ui.dayKey); 
   },
   delnote:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.notes=d.notes.filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
-  startride:function(){
-    st.rideStart=Date.now(); st.rideEnd=null;
-    TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.acc=null; TRIP.fixAt=0; TRIP.err=''; TRIP.path=[]; TRIP.npath='';
-    tripSave(); commit('state'); tripWatch(true); toast('بدأت الرحلة. سلامتك');
-  },
-  endride:function(){
-    st.rideEnd=Date.now(); tripSave();
-    tripEnd(function(){
-      commit('state');
-      if(!(TRIP.dist>5)) toast(tripZeroWhy()+' اكتب المسافة بإيدك.');
-    });
-  },
-  saveride:function(){
-    var km=numval('rdKm');
-    if(!(km>0)){var el=gid('rdKm'); if(el) el.focus(); toast('اكتب المسافة بالكيلو'); return}
-    finishRide(km);
-  },
-  bikemap:function(id){
-    var d=days[ui.dayKey]||{}, b=(d.bike||[]).filter(function(x){return x.id===id})[0];
-    if(!b||!b.p||!window.YawmiMap){ toast('مفيش مسار مسجل للرحلة دي'); return }
-    var pts=[]; try{ pts=YawmiMap.dec(b.p) }catch(e){}
-    if(pts.length<2){ toast('مفيش مسار مسجل للرحلة دي'); return }
-    var km=+b.km||0, mn=+b.m||0;
-    YawmiMap.open({pts:pts,meta:longDate(ui.dayKey)+' · '+num(km)+' كم'+(mn?' · '+hrs(mn)+' · '+speed(km,mn)+' كم/س':'')+(b.s&&b.e?' · '+hm(b.s)+' – '+hm(b.e):'')});
-  },
-  openloc:function(){ if(window.YawmiTrip&&window.YawmiTrip.openLocationSettings) window.YawmiTrip.openLocationSettings() },
-  cancelride:function(){tripStop(); st.rideStart=null; st.rideEnd=null; TRIP.dist=0; TRIP.last=null; TRIP.pts=0; TRIP.fixAt=0; TRIP.path=[]; TRIP.npath=''; tripSave(); commit('state')},
-  bkkm:function(a){var el=gid('bkKm'); if(el){el.value=a; el.focus()}},
-  bkmin:function(a){var h=gid('bkH'), m=gid('bkM'); a=+a; if(h) h.value=Math.floor(a/60)||''; if(m) m.value=(a%60)||''},
-  addbike:function(){
-    var km=numval('bkKm'), h=numval('bkH')||0, mn=numval('bkM')||0, tot=Math.round(h*60+mn), s=val('bkS'), e=val('bkE');
-    if(s&&e&&!tot){var pa=s.split(':'), pb=e.split(':'), df=(+pb[0]*60+(+pb[1]))-(+pa[0]*60+(+pa[1])); if(df<=0) df+=1440; tot=df}
-    var bad=rideCheck(km,tot); if(bad){toast(bad); return}
-    if(!(km>0)){var el=gid('bkKm'); if(el) el.focus(); toast('اكتب المسافة بالكيلو'); return}
-    editDay(ui.dayKey).bike.push({id:uid(),km:r2(Math.min(km,1000)),m:Math.max(0,Math.min(tot,1440)),s:(s&&e)?s:null,e:(s&&e)?e:null});
-    ['bkKm','bkH','bkM','bkS','bkE'].forEach(function(i){var el=gid(i); if(el) el.value=''});
-    commit(ui.dayKey); 
-  },
-  delbike:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.bike=d.bike.filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
   spcat:function(a){ui.spCat=a; render()},
   addspend:function(){
     var v=numval('spAmt'); if(v>100000){toast('المبلغ كبير أوي، الحد الأقصى 100000 جنيه'); return}
@@ -377,6 +338,17 @@ var A_={
   gnow:function(){ui.gAnchor=todayKey(); render()}
 };
 Object.assign(A_, CAL_ACTIONS);
+var RIDE_ACTIONS = RIDEACT.rideActions({
+  st:st, TRIP:TRIP, get ui(){ return ui }, get days(){ return days },
+  commit:commit, toast:toast, tripSave:tripSave, tripWatch:tripWatch, tripEnd:tripEnd,
+  tripZeroWhy:tripZeroWhy, tripStop:tripStop, finishRide:finishRide, numval:numval,
+  gid:gid, val:val, rideCheck:function(km,mins){ return rideCheck(km,mins) },
+  editDay:function(k){ return storeEdit(k) }, uid:uid, r2:r2, hrs:hrs, num:num, speed:speed,
+  hm:hm, longDate:longDate, undoDay:undoDay,
+  get YawmiMap(){ return window.YawmiMap }, get YawmiTrip(){ return window.YawmiTrip }
+});
+Object.assign(A_, RIDE_ACTIONS);
+
 
 Object.keys(DAY_ACTIONS).forEach(function(k){ A_[k]=DAY_ACTIONS[k] });
 Object.keys(CAMP_ACTIONS).forEach(function(k){ A_[k]=CAMP_ACTIONS[k] });
@@ -582,7 +554,7 @@ function addVerLine(){
   d.textContent='الإصدار '+APP_VER.name;
 }
 /* ---------- native (Android app) hook: read-only view of what the shell needs ---------- */
-window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals},days:function(){return days},st:function(){return st},cal:function(){return CAL},bikeStats:bikeStats,agg:agg,weekStart:weekStart,prayN:prayN,rideW:rideW,startRide:function(){A_.startride()},wgo:function(a){return A_.wgo(a)},openEv:evOpenById};
+window.YawmiApp={remItems:remItems,ptimes:ptimes,getDay:getDay,addDays:addDays,todayKey:todayKey,hhmm:hhmm,remPad:remPad,remPassed:remPassed,PR:PR,WRD:WRD,goals:function(){return goals},days:function(){return days},st:function(){return st},cal:function(){return CAL},bikeStats:bikeStats,agg:agg,weekStart:weekStart,prayN:prayN,rideW:rideW,startRide:function(){(A_ as any).startride()},wgo:function(a){return A_.wgo(a)},openEv:evOpenById};
 document.addEventListener('change',function(e){
   var el=(e.target as any);
   if(!el||el.id!=='fFile'||!el.files||!el.files.length) return;
