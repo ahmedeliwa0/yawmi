@@ -6,7 +6,7 @@ function tgt(e){ return (e && (e.target as any)) as any }
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.79'};
+var APP_VER={name:'0.1.80'};
 
 /* the date core lives in src/core/dates.ts */
 var MONTHS = CORE.MONTHS, WD = CORE.WD, WDS = CORE.WDS;
