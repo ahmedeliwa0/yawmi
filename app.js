@@ -129,7 +129,7 @@ function buildReminders(days, goals, now, d) {
 
 // src/core/dates.ts
 var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
+var WD2 = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
 var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
 function p22(n) {
   return n < 10 ? "0" + n : "" + n;
@@ -166,7 +166,7 @@ function todayKey2() {
 }
 function longDate(k) {
   var d = parse2(k);
-  return WD[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+  return WD2[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
 }
 function rangeLabel(a, b) {
   var da = parse2(a), db = parse2(b);
@@ -2908,6 +2908,238 @@ function habitsView(P) {
     return h;
   }
   return { habsActive, habsPage, habitsPage0, habitsPage, habsxView };
+}
+
+// src/screens/goalsview.ts
+function goalsViewFactory(D) {
+  function goalsTop() {
+    var mode = D.ui.gMode, pk = D.pKey(mode, D.ui.gAnchor), R = D.gRes(mode, pk), v = Object.assign({}, R.v);
+    v.taskRate = Math.min(100, v.taskRate);
+    v.pray = Math.min(5, v.pray);
+    var wk = mode === "week", per = wk ? "الأسبوع" : mode === "month" ? "الشهر" : "السنة";
+    var title = D.gLbl(mode, pk), isCur = pk === D.pKey(mode, D.todayKey());
+    var note = R.own ? "" : R.explicit ? "موروثة من " + D.gLbl(mode, R.from) : wk ? "" : "محسوبة تلقائي";
+    var h = '<div class="card"><h2>أهداف الصلاة والمهام</h2><div class="row" style="justify-content:space-between;margin-bottom:14px"><div class="seg" role="group" aria-label="نوع الهدف">' + ["week", "month", "year"].map(function(m) {
+      return '<button data-act="gmode" data-arg="' + m + '" aria-pressed="' + (mode === m) + '">' + (m === "week" ? "أسبوعي" : m === "month" ? "شهري" : "سنوي") + "</button>";
+    }).join("") + "</div>" + (isCur ? "" : '<button class="btn sm" data-act="gnow">' + per + " ده</button>") + '</div><div class="datenav"><button class="icon-btn" data-act="gprev" aria-label="الفترة اللي قبلها">›</button><div class="t"><b class="num">' + title + "</b><span>" + (isCur ? "الفترة الحالية" : "فترة تانية") + '</span></div><button class="icon-btn" data-act="gnext" aria-label="الفترة اللي بعدها">‹</button></div><div class="goalgrid" style="margin-top:14px"><div><label class="field-label" for="gTask">إنجاز المهام (%)</label><input type="text" id="gTask" data-goal="taskRate" value="' + v.taskRate + '" inputmode="numeric" autocomplete="off"></div><div><label class="field-label" for="gPray">الصلوات في اليوم (من 5)</label><input type="text" id="gPray" data-goal="pray" value="' + v.pray + '" inputmode="numeric" autocomplete="off"></div></div>' + (note ? '<p class="muted" style="font-size:13px;margin:12px 0 0">' + note + "</p>" : "") + "</div>";
+    return h;
+  }
+  function goalPct(x) {
+    var st = x.st || [];
+    if (!st.length) return D.glowC(x) ? 100 : 0;
+    return Math.round(st.filter(function(y) {
+      return y.d;
+    }).length / st.length * 100);
+  }
+  function goalTime(x) {
+    if (!x.dl) return null;
+    var tk = D.todayKey(), s0 = x.s || tk, tot = Math.max(1, Math.round((D.parse(x.dl) - D.parse(s0)) / 864e5)), el = Math.round((D.parse(tk) - D.parse(s0)) / 864e5);
+    return { left: Math.round((D.parse(x.dl) - D.parse(tk)) / 864e5), pct: Math.max(0, Math.min(100, Math.round(el / tot * 100))) };
+  }
+  function goalStat(x) {
+    var t = goalTime(x);
+    if (!t || D.glowC(x)) return "";
+    var p = goalPct(x);
+    if (t.left < 0) return "عدّى الميعاد بـ " + -t.left + " يوم";
+    return "فاضل " + t.left + " يوم" + (p < t.pct - 15 ? " · متأخر عن الخطة" : " · ماشي كويس");
+  }
+  function hzTag(x) {
+    return x.hz === "m" ? '<span class="gtag">هدف الشهر</span>' : x.hz === "y" ? '<span class="gtag">هدف السنة</span>' : "";
+  }
+  function wkRev(w) {
+    return D.goals.wr && D.goals.wr[w] || null;
+  }
+  function weekPage(k) {
+    if (k !== D.todayKey()) return '<div class="card"><h2>مراجعة الأسبوع</h2><div class="empty">مراجعة الأسبوع بتتلخّص في يوم النهارده. ارجع للنهارده تشوفها.</div><div style="margin-top:10px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div></div>';
+    return weekCard(k);
+  }
+  function weekCard(k) {
+    if (D.ui.page) return "";
+    var tk = D.todayKey(), ws = D.weekStart(tk), keys = [], i;
+    for (i = 0; i < 7; i++) keys.push(D.addDays(ws, i));
+    var el = keys.filter(function(x) {
+      return x <= tk;
+    }), pws = D.addDays(ws, -7), pel = [];
+    for (i = 0; i < el.length; i++) pel.push(D.addDays(pws, i));
+    var A = D.agg(el), P = D.agg(pel), tr = [];
+    el.forEach(function(x) {
+      var m = D.dayM(x);
+      if (m.tracked) tr.push({ k: x, s: m.score });
+    });
+    var h = '<div class="card wk"><h2>الأسبوع ده <small class="num">' + D.rangeLabel(ws, D.addDays(ws, 6)) + "</small></h2>";
+    if (!A.tracked) {
+      h += '<div class="muted" style="font-size:14px;margin:6px 0">لسه مفيش تسجيل الأسبوع ده. أول مهمة أو صلاة هتبدأ الملخص.</div>';
+    } else {
+      var av = Math.round(A.scoreSum / A.tracked), dl = "";
+      if (P.tracked) {
+        var d = av - Math.round(P.scoreSum / P.tracked);
+        dl = d === 0 ? '<div class="muted" style="font-size:13px">زي نفس الفترة الأسبوع اللي فات</div>' : '<div style="font-size:13px;color:var(' + (d > 0 ? "--good" : "--danger") + ')">' + (d > 0 ? "▲ أحسن" : "▼ أقل") + " بـ " + Math.abs(d) + " نقطة من نفس الفترة الأسبوع اللي فات</div>";
+      }
+      h += '<div class="score-head"><div class="big num">' + av + '<small>%</small></div><div><div class="D.lvl">' + D.lvl(av) + '</div><div class="muted" style="font-size:13px;margin-top:2px">متوسط درجة اليوم (مهام + صلاة) · ' + A.tracked + " من " + el.length + " يوم</div>" + dl + "</div></div>";
+      if (tr.length >= 2) {
+        var b = tr.slice().sort(function(a, c) {
+          return c.s - a.s;
+        })[0], w = tr.slice().sort(function(a, c) {
+          return a.s - c.s;
+        })[0];
+        if (b.k !== w.k && Math.round(b.s) !== Math.round(w.s)) h += '<div class="rw"><span>أحسن يوم</span><b>' + WD[D.wIdx(b.k)] + ' · <span class="num">' + Math.round(b.s) + '%</span></b></div><div class="rw"><span>أضعف يوم</span><b>' + WD[D.wIdx(w.k)] + ' · <span class="num">' + Math.round(w.s) + "%</span></b></div>";
+      }
+      h += '<div class="rw"><span>الصلاة</span><b class="num">' + A.pray + " من " + (D.elapsedN(el) || 1) * 5 + '</b></div><div class="rw"><span>المهام</span><b class="num">' + A.done + " من " + A.total + "</b></div>";
+    }
+    var cn = D.carryList().length;
+    if (cn) h += '<div class="rw"><span>مهام متراكمة</span><b class="num">' + cn + "</b></div>";
+    var gs = (D.goals.g || []).filter(function(x) {
+      return !D.glowC(x) && (x.hz || x.dl || x.st && x.st.length);
+    }).sort(function(a, c) {
+      return (a.dl || "9") < (c.dl || "9") ? -1 : 1;
+    }).slice(0, 3);
+    gs.forEach(function(x) {
+      var p = goalPct(x), st = goalStat(x);
+      h += '<div class="gl"><div style="display:flex;justify-content:space-between;gap:8px"><span>' + D.esc(x.t) + hzTag(x) + '</span><b class="num">' + p + '%</b></div><div class="track"><span style="width:' + p + '%;background:var(--glow)"></span></div>' + (st ? '<div class="muted" style="font-size:12px;margin-top:4px">' + st + "</div>" : "") + "</div>";
+    });
+    var pr = wkRev(pws);
+    if (pr && pr.n) h += '<div class="nudge">قرّرت الأسبوع اللي فات: «' + D.esc(pr.n) + "»</div>";
+    var cr = wkRev(ws), isFri = D.parse(tk).getDay() === 5;
+    if (D.ui.wrOpen) {
+      h += '<label class="field-label" for="wrW">إيه اللي نجح الأسبوع ده؟</label><textarea id="wrW" maxlength="400">' + D.esc(D.ui.wrW !== void 0 ? D.ui.wrW : cr && cr.w || "") + '</textarea><label class="field-label" for="wrN">إيه اللي هغيّره الأسبوع الجاي؟</label><textarea id="wrN" maxlength="400">' + D.esc(D.ui.wrN !== void 0 ? D.ui.wrN : cr && cr.n || "") + '</textarea><div style="display:flex;gap:8px"><button class="btn primary" data-act="wrsave">حفظ المراجعة</button><button class="btn" data-act="wrcancel">إلغاء</button></div>';
+    } else {
+      if (cr && (cr.w || cr.n)) h += '<div class="rw" style="display:block">' + (cr.w ? '<div><span class="muted">نجح: </span>' + D.esc(cr.w) + "</div>" : "") + (cr.n ? '<div style="margin-top:4px"><span class="muted">هغيّر: </span>' + D.esc(cr.n) + "</div>" : "") + "</div>";
+      else if (isFri) h += '<div class="nudge">النهارده آخر يوم في الأسبوع. خد دقيقتين وراجعه.</div>';
+      h += '<div style="margin-top:10px"><button class="btn' + (isFri && !cr ? " primary" : "") + '" data-act="wropen">' + (cr ? "عدّل مراجعة الأسبوع" : "مراجعة الأسبوع") + "</button></div>";
+    }
+    return h + "</div>";
+  }
+  function wrCard(ws) {
+    var r = wkRev(ws);
+    if (!r || !r.w && !r.n) return "";
+    return '<div class="card"><h2>مراجعة الأسبوع</h2>' + (r.w ? '<div style="margin-top:6px"><span class="muted">نجح: </span>' + D.esc(r.w) + "</div>" : "") + (r.n ? '<div style="margin-top:6px"><span class="muted">قرّرت تغيّر: </span>' + D.esc(r.n) + "</div>" : "") + "</div>";
+  }
+  function glowProg(x, on) {
+    var st = x.st || [];
+    if (!st.length && !x.dl) return "";
+    var p = goalPct(x), h = "";
+    if (st.length) h += '<span class="track" style="display:block;margin-top:8px;height:6px"><span style="width:' + p + '%;background:var(--glow)"></span></span><small class="muted num" style="display:block;margin-top:3px">' + st.filter(function(y) {
+      return y.d;
+    }).length + " من " + st.length + " خطوات · " + p + "%</small>";
+    var sx = goalStat(x);
+    if (sx && !on) h += '<small class="muted" style="display:block;margin-top:2px">' + sx + "</small>";
+    if (st.length && !on) h += st.map(function(y) {
+      return '<button class="stp' + (y.d ? " on" : "") + '" data-act="togglestep" data-arg="' + x.id + "|" + y.id + '">' + (y.d ? "☑ " : "☐ ") + D.esc(y.t) + "</button>";
+    }).join("");
+    return h;
+  }
+  function glowView() {
+    var g = D.goals.g || [], pend = g.filter(function(x) {
+      return !D.glowC(x);
+    }), dn = g.filter(function(x) {
+      return D.glowC(x);
+    }).sort(function(a, b) {
+      return D.glowC(a) < D.glowC(b) ? 1 : -1;
+    });
+    function li(x, on) {
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="toggleglow" data-arg="' + x.id + '" aria-label="تم">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink2)"' : "") + ">" + D.esc(x.t) + hzTag(x) + (x.ls ? '<br><small class="muted">آخر خطوة: ' + D.esc(x.ls) + "</small>" : "") + (x.nx && !on ? '<br><small class="muted">الجاية: ' + D.esc(x.nx) + "</small>" : "") + glowProg(x, on) + "</span>" + (on ? '<span class="meta num">' + D.shortD(D.glowC(x)) + "</span>" : x.r ? '<span class="meta num">⏰ ' + D.esc(x.r) + "</span>" : "") + '<button class="x ed" data-act="edit" data-arg="glow:' + x.id + '" aria-label="تعديل">✎</button><button class="x" data-act="delglow" data-arg="' + x.id + '" aria-label="احذف">×</button></li>';
+    }
+    var h = '<div class="pg" style="--pc:var(--glow)"><div class="card"><h2>Glow up ✨ <small class="num">' + (g.length ? dn.length + " من " + g.length + " اتحقق" : "") + '</small></h2><div class="addmini"><input type="text" id="glTx" placeholder="اكتب هدف جديد" aria-label="الهدف" data-enter="addglow" autocomplete="off"><input type="time" id="glRm" aria-label="وقت التنبيه" title="تنبيه يومي (اختياري)"><button class="btn primary" data-act="addglow">أضف</button></div></div>';
+    if (!g.length) return h + '<div class="card"><div class="empty">مفيش أهداف لسه.</div></div></div>';
+    h += '<div class="dh">لسه مستنية <span class="num">' + pend.length + "</span></div>" + (pend.length ? '<div class="card"><ul class="list prl">' + pend.map(function(x) {
+      return li(x, false);
+    }).join("") + "</ul></div>" : '<div class="card"><div class="empty">خلّصت كل أهدافك.</div></div>');
+    if (dn.length) h += '<div class="dh">اتحققت <span class="num">' + dn.length + '</span></div><div class="card"><ul class="list prl">' + dn.map(function(x) {
+      return li(x, true);
+    }).join("") + "</ul></div>";
+    return h + "</div>";
+  }
+  function syncView() {
+    var h = '<div class="pgh"><b>الحفظ والمزامنة</b></div>';
+    h += '<div class="card"><h2>الحفظ والمزامنة</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="exportdata">تصدير نسخة احتياطية</button><button class="btn" data-act="importdata">استيراد نسخة</button><button class="btn" data-act="logout">تسجيل خروج / تبديل الحساب</button></div><input type="file" id="impF" accept=".json,application/json" hidden></div>';
+    return h;
+  }
+  function connView() {
+    var h = '<div class="pgh"><b>حالة الاتصال</b></div>';
+    h += '<div class="card"><h2>حالة الاتصال</h2><div id="cnBody">' + D.connBody() + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="retrynow">إعادة المحاولة الآن</button></div></div>';
+    return h;
+  }
+  function settingsView() {
+    var n = D.pending();
+    var h = '<div class="pgh"><b>الإعدادات</b></div>';
+    h += '<div class="card"><h2>حالة الاتصال</h2><div id="cnBody">' + D.connBody() + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="retrynow">إعادة المحاولة الآن</button></div></div>';
+    h += '<div class="card"><h2>الإشعارات</h2><div class="muted" style="font-size:13px;margin-top:8px">تذكيرات الصلاة والأوراد بتتجدول على الموبايل نفسه، وبتشتغل والتطبيق مقفول.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" data-act="notif">تفعيل الإشعارات</button><button class="btn" data-act="notifstatus">حالة الإشعارات</button></div></div>';
+    if (window.yawmiAlarmState) {
+      h += '<div class="card"><h2>منبه المواعيد</h2><div id="alarmBody" class="muted" style="font-size:13px;margin-top:8px">جارٍ الفحص…</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="alarmtest">جرّب التنبيه دلوقتي</button><button class="btn" data-act="alarmset">إعدادات الشاشة الكاملة</button></div></div>';
+    }
+    h += '<div class="card"><h2>الحفظ والمزامنة</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="exportdata">تصدير نسخة احتياطية</button><button class="btn" data-act="importdata">استيراد نسخة</button></div><input type="file" id="impF" accept=".json,application/json" hidden><div class="muted" style="font-size:13px;margin-top:10px">' + (n ? "مستني يرفع: " + n + " تعديل. سيب التطبيق مفتوح على النت لحد ما يخلص." : "كل حاجة متزامنة مع حسابك.") + "</div></div>";
+    h += '<div class="card"><h2>مشاركة البيانات</h2><div class="muted" style="font-size:13px;margin-top:8px">اختار كل البيانات أو أقسام معينة، وابعتها لأي مكان بنفسك.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="shareopen">مشاركة البيانات</button></div></div>';
+    h += '<div class="card"><h2>المظهر</h2><button class="btn" data-act="theme" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>المظهر</span><b id="themeL" style="font-weight:500;color:var(--accent)"></b></button></div>';
+    h += '<div class="card"><h2>الحساب</h2><div class="muted" style="font-size:13px;margin-top:8px">الخروج بيرجّعك لشاشة الدخول. بياناتك بتفضل على الجهاز زي ما هي، ومفيش حاجة بتتمسح.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="logout">تسجيل الخروج</button></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><button class="btn" data-act="wipelocal" style="color:var(--danger)">مسح بيانات الجهاز</button><div class="muted" style="font-size:12px;margin-top:6px">ده بيمسح اللي محفوظ على الموبايل بس، واللي متزامن بيرجع لما تدخل تاني.</div></div></div>';
+    return h;
+  }
+  function goalsView() {
+    return glowView();
+  }
+  function dr() {
+    return D.ui.cmDraft || (D.ui.cmDraft = { n: "", d: "", t: "", r: "", gs: [] });
+  }
+  function cmSave() {
+    var C = dr();
+    C.n = D.val("cmN");
+    C.d = D.val("cmD");
+    C.t = D.val("cmT");
+    C.r = D.val("cmR");
+  }
+  function cmDraftGoals() {
+    var g = dr().gs;
+    return '<div class="field-label" style="margin-top:10px;display:block">أهداف المعسكر</div>' + (g.length ? '<ul class="list tk">' + g.map(function(x, i) {
+      return '<li><span class="tx">' + D.esc(x) + '</span><button class="x" data-act="cmgdel" data-arg="' + i + '" aria-label="احذف">×</button></li>';
+    }).join("") + "</ul>" : "") + '<div class="addmini"><input type="text" id="cmGn0" placeholder="اكتب هدف واضغط أضف" aria-label="هدف المعسكر" data-enter="cmgadd" autocomplete="off"><button class="btn primary" data-act="cmgadd">أضف</button></div>';
+  }
+  function cgPage(k, d) {
+    var c = D.goals.camp, g = (c && c.gs || []).filter(function(x) {
+      return !x.s || x.s <= k;
+    }), n = Math.round((D.parse(k) - D.parse(c.s)) / 864e5) + 1, done = g.filter(function(x) {
+      return d.cg && d.cg[x.id];
+    }).length;
+    var h = '<div class="card"><h2>أهداف المعسكر <small class="num">يوم ' + n + " من " + c.d + (g.length ? " · " + done + " من " + g.length : "") + "</small></h2>";
+    if (!g.length) return h + '<div class="empty">مفيش أهداف لسه. ضيفها من تاب المعسكر (☰).</div></div>';
+    return h + '<ul class="list tk">' + g.map(function(x) {
+      var on = !!(d.cg && d.cg[x.id]);
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="cgt" data-arg="' + x.id + '" aria-label="تم">' + (on ? "✓" : "") + '</button><span class="tx">' + D.esc(x.t) + "</span></li>";
+    }).join("") + "</ul></div>";
+  }
+  function rvPage(k, d) {
+    var r = d.rv || {}, rid = "rvL" + k.replace(/-/g, "");
+    var h = '<div class="card"><h2>مراجعة اليوم</h2>';
+    [["e", "الطاقة"], ["m", "المزاج"], ["f", "التركيز"]].forEach(function(x) {
+      h += '<div class="field-label" style="margin-top:12px">' + x[1] + '</div><div class="row" style="gap:6px">' + [1, 2, 3, 4, 5].map(function(n) {
+        return '<button class="chip num" data-act="rvset" data-arg="' + x[0] + ":" + n + '" aria-pressed="' + (r[x[0]] === n) + '">' + n + "</button>";
+      }).join("") + "</div>";
+    });
+    return h + '<label class="field-label" for="' + rid + '" style="margin-top:14px;display:block">أهم درس النهارده</label><textarea id="' + rid + '" rows="3" style="width:100%" placeholder="اكتب أهم حاجة اتعلمتها" aria-label="الدرس">' + D.esc(r.l || "") + '</textarea><div style="margin-top:12px"><button class="btn primary" data-act="rvsave">احفظ</button></div></div>';
+  }
+  function hfCap() {
+    D.ui.hf = D.ui.hf || { perm: true, n: 30, lv: false, t: "", lvs: [], q: false };
+    var t = D.gid("hbTx");
+    if (t) D.ui.hf.t = t.value;
+    var n = D.gid("hbN");
+    if (n) {
+      var v = parseInt(D.digits(n.value), 10);
+      if (v > 0) D.ui.hf.n = v;
+    }
+    var rr = D.gid("hbR");
+    if (rr) D.ui.hf.r = rr.value;
+    if (D.ui.hf.lvs) D.ui.hf.lvs.forEach(function(l, i) {
+      var a = D.gid("hbLn" + i), b = D.gid("hbLd" + i);
+      if (a) l.n = a.value;
+      if (b) {
+        var d = parseInt(D.digits(b.value), 10);
+        l.d = d > 0 ? d : "";
+      }
+    });
+  }
+  function taskIcon(t) {
+    for (var i = 0; i < D.TICONS.length; i++) if (D.TICONS[i][0].test(t)) return D.TICONS[i][1];
+    return "📝";
+  }
+  return { goalsTop, goalPct, goalTime, goalStat, hzTag, wkRev, weekPage, weekCard, wrCard, glowProg, glowView, syncView, connView, settingsView, goalsView, dr, cmSave, cmDraftGoals, cgPage, rvPage, hfCap, taskIcon };
 }
 
 // src/screens/moments.ts
@@ -6039,8 +6271,8 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.92" };
-  var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
+  var APP_VER = { name: "0.1.93" };
+  var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p23(n) {
     return p22(n);
   }
@@ -7766,34 +7998,104 @@ function campActions(P) {
   function whereView() {
     return WHERE.whereView();
   }
-  function dr() {
-    return ui.cmDraft || (ui.cmDraft = { n: "", d: "", t: "", r: "", gs: [] });
+  var GOALSX2 = goalsViewFactory({
+    addDays: addDays2,
+    agg,
+    carryList: carryList2,
+    elapsedN,
+    esc,
+    gLbl,
+    gRes,
+    gid,
+    glowC,
+    get goals() {
+      return goals;
+    },
+    pKey,
+    parse: parse3,
+    rangeLabel: rangeLabel2,
+    shortD,
+    todayKey: todayKey3,
+    get ui() {
+      return ui;
+    },
+    val,
+    weekStart: weekStart2,
+    get TICONS() {
+      return TICONS;
+    },
+    connBody,
+    dayM,
+    digits,
+    lvl,
+    pending,
+    wIdx: wIdx2
+  });
+  function goalsTop(...a) {
+    return GOALSX2.goalsTop(...a);
   }
-  function cmSave() {
-    var D = dr();
-    D.n = val("cmN");
-    D.d = val("cmD");
-    D.t = val("cmT");
-    D.r = val("cmR");
+  function goalPct(...a) {
+    return GOALSX2.goalPct(...a);
   }
-  function cmDraftGoals() {
-    var g = dr().gs;
-    return '<div class="field-label" style="margin-top:10px;display:block">أهداف المعسكر</div>' + (g.length ? '<ul class="list tk">' + g.map(function(x, i) {
-      return '<li><span class="tx">' + esc(x) + '</span><button class="x" data-act="cmgdel" data-arg="' + i + '" aria-label="احذف">×</button></li>';
-    }).join("") + "</ul>" : "") + '<div class="addmini"><input type="text" id="cmGn0" placeholder="اكتب هدف واضغط أضف" aria-label="هدف المعسكر" data-enter="cmgadd" autocomplete="off"><button class="btn primary" data-act="cmgadd">أضف</button></div>';
+  function goalTime(...a) {
+    return GOALSX2.goalTime(...a);
   }
-  function cgPage(k, d) {
-    var c = goals.camp, g = (c && c.gs || []).filter(function(x) {
-      return !x.s || x.s <= k;
-    }), n = Math.round((parse3(k) - parse3(c.s)) / 864e5) + 1, done = g.filter(function(x) {
-      return d.cg && d.cg[x.id];
-    }).length;
-    var h = '<div class="card"><h2>أهداف المعسكر <small class="num">يوم ' + n + " من " + c.d + (g.length ? " · " + done + " من " + g.length : "") + "</small></h2>";
-    if (!g.length) return h + '<div class="empty">مفيش أهداف لسه. ضيفها من تاب المعسكر (☰).</div></div>';
-    return h + '<ul class="list tk">' + g.map(function(x) {
-      var on = !!(d.cg && d.cg[x.id]);
-      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="cgt" data-arg="' + x.id + '" aria-label="تم">' + (on ? "✓" : "") + '</button><span class="tx">' + esc(x.t) + "</span></li>";
-    }).join("") + "</ul></div>";
+  function goalStat(...a) {
+    return GOALSX2.goalStat(...a);
+  }
+  function hzTag(...a) {
+    return GOALSX2.hzTag(...a);
+  }
+  function wkRev(...a) {
+    return GOALSX2.wkRev(...a);
+  }
+  function weekPage(...a) {
+    return GOALSX2.weekPage(...a);
+  }
+  function weekCard(...a) {
+    return GOALSX2.weekCard(...a);
+  }
+  function wrCard(...a) {
+    return GOALSX2.wrCard(...a);
+  }
+  function glowProg(...a) {
+    return GOALSX2.glowProg(...a);
+  }
+  function glowView(...a) {
+    return GOALSX2.glowView(...a);
+  }
+  function syncView(...a) {
+    return GOALSX2.syncView(...a);
+  }
+  function connView(...a) {
+    return GOALSX2.connView(...a);
+  }
+  function settingsView(...a) {
+    return GOALSX2.settingsView(...a);
+  }
+  function goalsView(...a) {
+    return GOALSX2.goalsView(...a);
+  }
+  function dr(...a) {
+    return GOALSX2.dr(...a);
+  }
+  function cmSave(...a) {
+    return GOALSX2.cmSave(...a);
+  }
+  function cmDraftGoals(...a) {
+    return GOALSX2.cmDraftGoals(...a);
+  }
+  function cgPage(...a) {
+    return GOALSX2.cgPage(...a);
+  }
+  function rvPage(...a) {
+    return GOALSX2.rvPage(...a);
+  }
+  function hfCap(...a) {
+    return GOALSX2.hfCap(...a);
+  }
+  function taskIcon(...a) {
+    return GOALSX2.taskIcon(...a);
   }
   var CAMPVIEW = campView({ campGStat: function(c, g) {
     return campGStat2(c, g);
@@ -7856,26 +8158,6 @@ function campActions(P) {
   function habStage(...a) {
     return HABITS.habStage(...a);
   }
-  function hfCap() {
-    ui.hf = ui.hf || { perm: true, n: 30, lv: false, t: "", lvs: [], q: false };
-    var t = gid("hbTx");
-    if (t) ui.hf.t = t.value;
-    var n = gid("hbN");
-    if (n) {
-      var v = parseInt(digits(n.value), 10);
-      if (v > 0) ui.hf.n = v;
-    }
-    var rr2 = gid("hbR");
-    if (rr2) ui.hf.r = rr2.value;
-    if (ui.hf.lvs) ui.hf.lvs.forEach(function(l, i) {
-      var a = gid("hbLn" + i), b = gid("hbLd" + i);
-      if (a) l.n = a.value;
-      if (b) {
-        var d = parseInt(digits(b.value), 10);
-        l.d = d > 0 ? d : "";
-      }
-    });
-  }
   function habStreak(...a) {
     return HABITS.habStreak(...a);
   }
@@ -7898,10 +8180,6 @@ function campActions(P) {
     return HABITS.habCur(...a);
   }
   var TICONS = [[/شراء|اشتري|سوق/, "🛒"], [/حليب|لبن/, "🥛"], [/خبز|عيش/, "🍞"], [/خضار|خضر/, "🥦"], [/فاكه/, "🍎"], [/بيض/, "🥚"], [/شاي|قهوة/, "☕"], [/ذاكر|مذاكر|دراس|مراجع|امتحان|كتاب|قراء|اقرا/, "📚"], [/رياض|جري|تمرين|جيم|عجل|مشي/, "🏃"], [/صلا|قرآن|قران|ورد|ذكر/, "🕌"], [/نوم|نام/, "😴"], [/دفع|فاتور|حساب|فلوس|مصروف/, "💳"], [/اتصل|كلم|مكالم/, "📞"], [/ايميل|إيميل|رسال|بريد/, "✉️"], [/تنظيف|غسيل|نضف|مطبخ/, "🧹"], [/دكتور|طبيب|علاج|دواء|مستشف/, "🩺"], [/سفر|حجز|تذكر|مطار/, "✈️"], [/هدية|عيد/, "🎁"], [/حذاء|جزم/, "👟"], [/شغل|عمل|اجتماع|مشروع|تسليم/, "💼"], [/بيت|منزل|شقة/, "🏠"]];
-  function taskIcon(t) {
-    for (var i = 0; i < TICONS.length; i++) if (TICONS[i][0].test(t)) return TICONS[i][1];
-    return "📝";
-  }
   var HABVIEW = habitsView({ addDays: addDays2, cgIn: function(k) {
     return cgIn2(k);
   }, cgPage: function(k, d) {
@@ -7942,16 +8220,6 @@ function campActions(P) {
   function habsxView() {
     return HABVIEW.habsxView();
   }
-  function rvPage(k, d) {
-    var r = d.rv || {}, rid = "rvL" + k.replace(/-/g, "");
-    var h = '<div class="card"><h2>مراجعة اليوم</h2>';
-    [["e", "الطاقة"], ["m", "المزاج"], ["f", "التركيز"]].forEach(function(x) {
-      h += '<div class="field-label" style="margin-top:12px">' + x[1] + '</div><div class="row" style="gap:6px">' + [1, 2, 3, 4, 5].map(function(n) {
-        return '<button class="chip num" data-act="rvset" data-arg="' + x[0] + ":" + n + '" aria-pressed="' + (r[x[0]] === n) + '">' + n + "</button>";
-      }).join("") + "</div>";
-    });
-    return h + '<label class="field-label" for="' + rid + '" style="margin-top:14px;display:block">أهم درس النهارده</label><textarea id="' + rid + '" rows="3" style="width:100%" placeholder="اكتب أهم حاجة اتعلمتها" aria-label="الدرس">' + esc(r.l || "") + '</textarea><div style="margin-top:12px"><button class="btn primary" data-act="rvsave">احفظ</button></div></div>';
-  }
   var CAMPSTATS = campStats({ EVT: EVT2, get days() {
     return days;
   }, get goals() {
@@ -7967,170 +8235,6 @@ function campActions(P) {
   }
   function campReview(...a) {
     return CAMPSTATS.campReview(...a);
-  }
-  function goalsTop() {
-    var mode = ui.gMode, pk = pKey(mode, ui.gAnchor), R = gRes(mode, pk), v = Object.assign({}, R.v);
-    v.taskRate = Math.min(100, v.taskRate);
-    v.pray = Math.min(5, v.pray);
-    var wk = mode === "week", per = wk ? "الأسبوع" : mode === "month" ? "الشهر" : "السنة";
-    var title = gLbl(mode, pk), isCur = pk === pKey(mode, todayKey3());
-    var note = R.own ? "" : R.explicit ? "موروثة من " + gLbl(mode, R.from) : wk ? "" : "محسوبة تلقائي";
-    var h = '<div class="card"><h2>أهداف الصلاة والمهام</h2><div class="row" style="justify-content:space-between;margin-bottom:14px"><div class="seg" role="group" aria-label="نوع الهدف">' + ["week", "month", "year"].map(function(m) {
-      return '<button data-act="gmode" data-arg="' + m + '" aria-pressed="' + (mode === m) + '">' + (m === "week" ? "أسبوعي" : m === "month" ? "شهري" : "سنوي") + "</button>";
-    }).join("") + "</div>" + (isCur ? "" : '<button class="btn sm" data-act="gnow">' + per + " ده</button>") + '</div><div class="datenav"><button class="icon-btn" data-act="gprev" aria-label="الفترة اللي قبلها">›</button><div class="t"><b class="num">' + title + "</b><span>" + (isCur ? "الفترة الحالية" : "فترة تانية") + '</span></div><button class="icon-btn" data-act="gnext" aria-label="الفترة اللي بعدها">‹</button></div><div class="goalgrid" style="margin-top:14px"><div><label class="field-label" for="gTask">إنجاز المهام (%)</label><input type="text" id="gTask" data-goal="taskRate" value="' + v.taskRate + '" inputmode="numeric" autocomplete="off"></div><div><label class="field-label" for="gPray">الصلوات في اليوم (من 5)</label><input type="text" id="gPray" data-goal="pray" value="' + v.pray + '" inputmode="numeric" autocomplete="off"></div></div>' + (note ? '<p class="muted" style="font-size:13px;margin:12px 0 0">' + note + "</p>" : "") + "</div>";
-    return h;
-  }
-  function goalPct(x) {
-    var st2 = x.st || [];
-    if (!st2.length) return glowC(x) ? 100 : 0;
-    return Math.round(st2.filter(function(y) {
-      return y.d;
-    }).length / st2.length * 100);
-  }
-  function goalTime(x) {
-    if (!x.dl) return null;
-    var tk = todayKey3(), s0 = x.s || tk, tot = Math.max(1, Math.round((parse3(x.dl) - parse3(s0)) / 864e5)), el = Math.round((parse3(tk) - parse3(s0)) / 864e5);
-    return { left: Math.round((parse3(x.dl) - parse3(tk)) / 864e5), pct: Math.max(0, Math.min(100, Math.round(el / tot * 100))) };
-  }
-  function goalStat(x) {
-    var t = goalTime(x);
-    if (!t || glowC(x)) return "";
-    var p = goalPct(x);
-    if (t.left < 0) return "عدّى الميعاد بـ " + -t.left + " يوم";
-    return "فاضل " + t.left + " يوم" + (p < t.pct - 15 ? " · متأخر عن الخطة" : " · ماشي كويس");
-  }
-  function hzTag(x) {
-    return x.hz === "m" ? '<span class="gtag">هدف الشهر</span>' : x.hz === "y" ? '<span class="gtag">هدف السنة</span>' : "";
-  }
-  function wkRev(w) {
-    return goals.wr && goals.wr[w] || null;
-  }
-  function weekPage(k) {
-    if (k !== todayKey3()) return '<div class="card"><h2>مراجعة الأسبوع</h2><div class="empty">مراجعة الأسبوع بتتلخّص في يوم النهارده. ارجع للنهارده تشوفها.</div><div style="margin-top:10px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div></div>';
-    return weekCard(k);
-  }
-  function weekCard(k) {
-    if (ui.page) return "";
-    var tk = todayKey3(), ws = weekStart2(tk), keys = [], i;
-    for (i = 0; i < 7; i++) keys.push(addDays2(ws, i));
-    var el = keys.filter(function(x) {
-      return x <= tk;
-    }), pws = addDays2(ws, -7), pel = [];
-    for (i = 0; i < el.length; i++) pel.push(addDays2(pws, i));
-    var A = agg(el), P = agg(pel), tr = [];
-    el.forEach(function(x) {
-      var m = dayM(x);
-      if (m.tracked) tr.push({ k: x, s: m.score });
-    });
-    var h = '<div class="card wk"><h2>الأسبوع ده <small class="num">' + rangeLabel2(ws, addDays2(ws, 6)) + "</small></h2>";
-    if (!A.tracked) {
-      h += '<div class="muted" style="font-size:14px;margin:6px 0">لسه مفيش تسجيل الأسبوع ده. أول مهمة أو صلاة هتبدأ الملخص.</div>';
-    } else {
-      var av = Math.round(A.scoreSum / A.tracked), dl = "";
-      if (P.tracked) {
-        var d = av - Math.round(P.scoreSum / P.tracked);
-        dl = d === 0 ? '<div class="muted" style="font-size:13px">زي نفس الفترة الأسبوع اللي فات</div>' : '<div style="font-size:13px;color:var(' + (d > 0 ? "--good" : "--danger") + ')">' + (d > 0 ? "▲ أحسن" : "▼ أقل") + " بـ " + Math.abs(d) + " نقطة من نفس الفترة الأسبوع اللي فات</div>";
-      }
-      h += '<div class="score-head"><div class="big num">' + av + '<small>%</small></div><div><div class="lvl">' + lvl(av) + '</div><div class="muted" style="font-size:13px;margin-top:2px">متوسط درجة اليوم (مهام + صلاة) · ' + A.tracked + " من " + el.length + " يوم</div>" + dl + "</div></div>";
-      if (tr.length >= 2) {
-        var b = tr.slice().sort(function(a, c) {
-          return c.s - a.s;
-        })[0], w = tr.slice().sort(function(a, c) {
-          return a.s - c.s;
-        })[0];
-        if (b.k !== w.k && Math.round(b.s) !== Math.round(w.s)) h += '<div class="rw"><span>أحسن يوم</span><b>' + WD2[wIdx2(b.k)] + ' · <span class="num">' + Math.round(b.s) + '%</span></b></div><div class="rw"><span>أضعف يوم</span><b>' + WD2[wIdx2(w.k)] + ' · <span class="num">' + Math.round(w.s) + "%</span></b></div>";
-      }
-      h += '<div class="rw"><span>الصلاة</span><b class="num">' + A.pray + " من " + (elapsedN(el) || 1) * 5 + '</b></div><div class="rw"><span>المهام</span><b class="num">' + A.done + " من " + A.total + "</b></div>";
-    }
-    var cn = carryList2().length;
-    if (cn) h += '<div class="rw"><span>مهام متراكمة</span><b class="num">' + cn + "</b></div>";
-    var gs = (goals.g || []).filter(function(x) {
-      return !glowC(x) && (x.hz || x.dl || x.st && x.st.length);
-    }).sort(function(a, c) {
-      return (a.dl || "9") < (c.dl || "9") ? -1 : 1;
-    }).slice(0, 3);
-    gs.forEach(function(x) {
-      var p = goalPct(x), st2 = goalStat(x);
-      h += '<div class="gl"><div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(x.t) + hzTag(x) + '</span><b class="num">' + p + '%</b></div><div class="track"><span style="width:' + p + '%;background:var(--glow)"></span></div>' + (st2 ? '<div class="muted" style="font-size:12px;margin-top:4px">' + st2 + "</div>" : "") + "</div>";
-    });
-    var pr = wkRev(pws);
-    if (pr && pr.n) h += '<div class="nudge">قرّرت الأسبوع اللي فات: «' + esc(pr.n) + "»</div>";
-    var cr = wkRev(ws), isFri = parse3(tk).getDay() === 5;
-    if (ui.wrOpen) {
-      h += '<label class="field-label" for="wrW">إيه اللي نجح الأسبوع ده؟</label><textarea id="wrW" maxlength="400">' + esc(ui.wrW !== void 0 ? ui.wrW : cr && cr.w || "") + '</textarea><label class="field-label" for="wrN">إيه اللي هغيّره الأسبوع الجاي؟</label><textarea id="wrN" maxlength="400">' + esc(ui.wrN !== void 0 ? ui.wrN : cr && cr.n || "") + '</textarea><div style="display:flex;gap:8px"><button class="btn primary" data-act="wrsave">حفظ المراجعة</button><button class="btn" data-act="wrcancel">إلغاء</button></div>';
-    } else {
-      if (cr && (cr.w || cr.n)) h += '<div class="rw" style="display:block">' + (cr.w ? '<div><span class="muted">نجح: </span>' + esc(cr.w) + "</div>" : "") + (cr.n ? '<div style="margin-top:4px"><span class="muted">هغيّر: </span>' + esc(cr.n) + "</div>" : "") + "</div>";
-      else if (isFri) h += '<div class="nudge">النهارده آخر يوم في الأسبوع. خد دقيقتين وراجعه.</div>';
-      h += '<div style="margin-top:10px"><button class="btn' + (isFri && !cr ? " primary" : "") + '" data-act="wropen">' + (cr ? "عدّل مراجعة الأسبوع" : "مراجعة الأسبوع") + "</button></div>";
-    }
-    return h + "</div>";
-  }
-  function wrCard(ws) {
-    var r = wkRev(ws);
-    if (!r || !r.w && !r.n) return "";
-    return '<div class="card"><h2>مراجعة الأسبوع</h2>' + (r.w ? '<div style="margin-top:6px"><span class="muted">نجح: </span>' + esc(r.w) + "</div>" : "") + (r.n ? '<div style="margin-top:6px"><span class="muted">قرّرت تغيّر: </span>' + esc(r.n) + "</div>" : "") + "</div>";
-  }
-  function glowProg(x, on) {
-    var st2 = x.st || [];
-    if (!st2.length && !x.dl) return "";
-    var p = goalPct(x), h = "";
-    if (st2.length) h += '<span class="track" style="display:block;margin-top:8px;height:6px"><span style="width:' + p + '%;background:var(--glow)"></span></span><small class="muted num" style="display:block;margin-top:3px">' + st2.filter(function(y) {
-      return y.d;
-    }).length + " من " + st2.length + " خطوات · " + p + "%</small>";
-    var sx = goalStat(x);
-    if (sx && !on) h += '<small class="muted" style="display:block;margin-top:2px">' + sx + "</small>";
-    if (st2.length && !on) h += st2.map(function(y) {
-      return '<button class="stp' + (y.d ? " on" : "") + '" data-act="togglestep" data-arg="' + x.id + "|" + y.id + '">' + (y.d ? "☑ " : "☐ ") + esc(y.t) + "</button>";
-    }).join("");
-    return h;
-  }
-  function glowView() {
-    var g = goals.g || [], pend = g.filter(function(x) {
-      return !glowC(x);
-    }), dn = g.filter(function(x) {
-      return glowC(x);
-    }).sort(function(a, b) {
-      return glowC(a) < glowC(b) ? 1 : -1;
-    });
-    function li(x, on) {
-      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="toggleglow" data-arg="' + x.id + '" aria-label="تم">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink2)"' : "") + ">" + esc(x.t) + hzTag(x) + (x.ls ? '<br><small class="muted">آخر خطوة: ' + esc(x.ls) + "</small>" : "") + (x.nx && !on ? '<br><small class="muted">الجاية: ' + esc(x.nx) + "</small>" : "") + glowProg(x, on) + "</span>" + (on ? '<span class="meta num">' + shortD(glowC(x)) + "</span>" : x.r ? '<span class="meta num">⏰ ' + esc(x.r) + "</span>" : "") + '<button class="x ed" data-act="edit" data-arg="glow:' + x.id + '" aria-label="تعديل">✎</button><button class="x" data-act="delglow" data-arg="' + x.id + '" aria-label="احذف">×</button></li>';
-    }
-    var h = '<div class="pg" style="--pc:var(--glow)"><div class="card"><h2>Glow up ✨ <small class="num">' + (g.length ? dn.length + " من " + g.length + " اتحقق" : "") + '</small></h2><div class="addmini"><input type="text" id="glTx" placeholder="اكتب هدف جديد" aria-label="الهدف" data-enter="addglow" autocomplete="off"><input type="time" id="glRm" aria-label="وقت التنبيه" title="تنبيه يومي (اختياري)"><button class="btn primary" data-act="addglow">أضف</button></div></div>';
-    if (!g.length) return h + '<div class="card"><div class="empty">مفيش أهداف لسه.</div></div></div>';
-    h += '<div class="dh">لسه مستنية <span class="num">' + pend.length + "</span></div>" + (pend.length ? '<div class="card"><ul class="list prl">' + pend.map(function(x) {
-      return li(x, false);
-    }).join("") + "</ul></div>" : '<div class="card"><div class="empty">خلّصت كل أهدافك.</div></div>');
-    if (dn.length) h += '<div class="dh">اتحققت <span class="num">' + dn.length + '</span></div><div class="card"><ul class="list prl">' + dn.map(function(x) {
-      return li(x, true);
-    }).join("") + "</ul></div>";
-    return h + "</div>";
-  }
-  function syncView() {
-    var h = '<div class="pgh"><b>الحفظ والمزامنة</b></div>';
-    h += '<div class="card"><h2>الحفظ والمزامنة</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="exportdata">تصدير نسخة احتياطية</button><button class="btn" data-act="importdata">استيراد نسخة</button><button class="btn" data-act="logout">تسجيل خروج / تبديل الحساب</button></div><input type="file" id="impF" accept=".json,application/json" hidden></div>';
-    return h;
-  }
-  function connView() {
-    var h = '<div class="pgh"><b>حالة الاتصال</b></div>';
-    h += '<div class="card"><h2>حالة الاتصال</h2><div id="cnBody">' + connBody() + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="retrynow">إعادة المحاولة الآن</button></div></div>';
-    return h;
-  }
-  function settingsView() {
-    var n = pending();
-    var h = '<div class="pgh"><b>الإعدادات</b></div>';
-    h += '<div class="card"><h2>حالة الاتصال</h2><div id="cnBody">' + connBody() + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="retrynow">إعادة المحاولة الآن</button></div></div>';
-    h += '<div class="card"><h2>الإشعارات</h2><div class="muted" style="font-size:13px;margin-top:8px">تذكيرات الصلاة والأوراد بتتجدول على الموبايل نفسه، وبتشتغل والتطبيق مقفول.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" data-act="notif">تفعيل الإشعارات</button><button class="btn" data-act="notifstatus">حالة الإشعارات</button></div></div>';
-    if (window.yawmiAlarmState) {
-      h += '<div class="card"><h2>منبه المواعيد</h2><div id="alarmBody" class="muted" style="font-size:13px;margin-top:8px">جارٍ الفحص…</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="alarmtest">جرّب التنبيه دلوقتي</button><button class="btn" data-act="alarmset">إعدادات الشاشة الكاملة</button></div></div>';
-    }
-    h += '<div class="card"><h2>الحفظ والمزامنة</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="exportdata">تصدير نسخة احتياطية</button><button class="btn" data-act="importdata">استيراد نسخة</button></div><input type="file" id="impF" accept=".json,application/json" hidden><div class="muted" style="font-size:13px;margin-top:10px">' + (n ? "مستني يرفع: " + n + " تعديل. سيب التطبيق مفتوح على النت لحد ما يخلص." : "كل حاجة متزامنة مع حسابك.") + "</div></div>";
-    h += '<div class="card"><h2>مشاركة البيانات</h2><div class="muted" style="font-size:13px;margin-top:8px">اختار كل البيانات أو أقسام معينة، وابعتها لأي مكان بنفسك.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="shareopen">مشاركة البيانات</button></div></div>';
-    h += '<div class="card"><h2>المظهر</h2><button class="btn" data-act="theme" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>المظهر</span><b id="themeL" style="font-weight:500;color:var(--accent)"></b></button></div>';
-    h += '<div class="card"><h2>الحساب</h2><div class="muted" style="font-size:13px;margin-top:8px">الخروج بيرجّعك لشاشة الدخول. بياناتك بتفضل على الجهاز زي ما هي، ومفيش حاجة بتتمسح.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="logout">تسجيل الخروج</button></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><button class="btn" data-act="wipelocal" style="color:var(--danger)">مسح بيانات الجهاز</button><div class="muted" style="font-size:12px;margin-top:6px">ده بيمسح اللي محفوظ على الموبايل بس، واللي متزامن بيرجع لما تدخل تاني.</div></div></div>';
-    return h;
-  }
-  function goalsView() {
-    return glowView();
   }
   var SHEET_DEPS = {
     gid,
@@ -9698,7 +9802,7 @@ function campActions(P) {
       ui.mM = n.getMonth();
     }
     var tl = gid("todayLabel");
-    if (tl) tl.textContent = WD2[wIdx2(nk)] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
+    if (tl) tl.textContent = WD3[wIdx2(nk)] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
     render();
   }
   document.addEventListener("visibilitychange", function() {
@@ -10562,7 +10666,7 @@ function campActions(P) {
   }
   (function() {
     var n = /* @__PURE__ */ new Date();
-    gid("todayLabel").textContent = WD2[wIdx2(key2(n))] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
+    gid("todayLabel").textContent = WD3[wIdx2(key2(n))] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
     var h = location.hash.slice(1);
     if (["day", "month", "review", "goals"].indexOf(h) >= 0) ui.tab = h;
     themeLbl();

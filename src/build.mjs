@@ -67,6 +67,7 @@ import * as FEEDSVIEWX from './screens/feedsview';
 import * as STUDY2 from './data/study';
 import * as STUDYVIEWX from './screens/studyview';
 import * as HABVIEWX from './screens/habitsview';
+import * as GOALSX2M from './screens/goalsview';
 import * as M from './screens/moments';
 import * as K from './data/calc';
 import * as CMP from './data/camp';
