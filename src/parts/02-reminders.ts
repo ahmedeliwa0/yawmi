@@ -1,10 +1,11 @@
 /* ---------- task reminders -> worker (and native local notifications) ---------- */
 var remT=null;
 /* --- reminder time helpers: fractional prayer hour -> "HH:MM", and "has this time already passed today" --- */
-function hhmm(h){h=fxm(h+0.5/60,24); var H=Math.floor(h); return p2(H)+':'+p2(Math.floor((h-H)*60))}
-function remPad(t){var a=String(t).split(':'); return p2(+a[0])+':'+p2(+a[1])}
-function remMins(t){var a=String(t).split(':'); return (+a[0])*60+(+a[1])}
-function remPassed(t){var n=new Date(); return (n.getHours()*60+n.getMinutes())-remMins(t)>3}
+/* reminder time helpers live in src/core/time.ts */
+function hhmm(h){ return TIME.hhmm(h,fxm) }
+function remPad(t){ return TIME.remPad(t) }
+function remMins(t){ return TIME.remMins(t) }
+function remPassed(t){ return TIME.remPassed(t) }
 function remItems(){
   return buildReminders(days, goals, new Date(), {
     key:key, addDays:addDays, parse:parse, getDay:getDay, ptimes:ptimes,
