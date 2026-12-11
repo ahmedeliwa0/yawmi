@@ -23,7 +23,7 @@ function campInfo(){ return CMP.campInfo(CAMP_DEPS) }
 
 function carryLink(){var n=carryList().length; return n?'<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><span>فيه <b class="num">'+n+'</b> مهمة متراكمة من أيام فاتت</span><button class="btn sm primary" data-act="gocarry">افتحها</button></div></div>':''}
 
-function carryMove(k,id,to){
+function carryMove(k,id?,to?){
   var d=editDay(k), td=editDay(to||todayKey()), n=0;
   d.tasks.forEach(function(t){
     if(t.mv||t.d||(id&&t.id!==id)) return;
@@ -70,7 +70,7 @@ function whereView(){
   var tk=todayKey(), K=function(n,off){var a=[]; for(var i=0;i<n;i++) a.push(addDays(tk,-(i+off))); return a};
   var a7=agg(K(7,0)), p7=agg(K(7,7)), a30=agg(K(30,0));
   var dd=(a7.avg!=null&&p7.avg!=null)?Math.round(a7.avg-p7.avg):null;
-  var row=function(l,v,act){return (act?'<button class="row" data-act="'+act+'" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:inherit;justify-content:space-between;padding:9px 0;cursor:pointer">':'<div class="row" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)">')+'<span class="muted">'+l+'</span><b class="num">'+v+(act?' ‹':'')+'</b>'+(act?'</button>':'</div>')};
+  var row=function(l,v?,act?){return (act?'<button class="row" data-act="'+act+'" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:inherit;justify-content:space-between;padding:9px 0;cursor:pointer">':'<div class="row" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)">')+'<span class="muted">'+l+'</span><b class="num">'+v+(act?' ‹':'')+'</b>'+(act?'</button>':'</div>')};
   var cl=carryList().length, ci=campInfo(), st=null, sa=0;
   (goals.g||[]).forEach(function(x){ if(glowC(x)) return; var a=Math.round((parse(tk)-parse(x.lt||x.s||tk))/864e5); if(a>=7&&a>sa){sa=a; st=x} });
   var stN=(goals.g||[]).filter(function(x){return !glowC(x)&&Math.round((parse(tk)-parse(x.lt||x.s||tk))/864e5)>=7}).length;
@@ -168,7 +168,7 @@ function habDone(x,k){var d=days[k]; return !!(d&&d.hb&&d.hb[x.id])&&habActive(x
 function habBest(x){var ks=Object.keys(days).filter(function(k){return habDone(x,k)}).sort(), b=0, c=0, prev=null; ks.forEach(function(k){c=(prev&&addDays(prev,1)===k)?c+1:1; if(c>b) b=c; prev=k}); return b}
 function hab30(x){var n=0, tk=todayKey(); for(var i=0;i<30;i++) if(habDone(x,addDays(tk,-i))) n++; return n}
 var TICONS=[[/شراء|اشتري|سوق/,'🛒'],[/حليب|لبن/,'🥛'],[/خبز|عيش/,'🍞'],[/خضار|خضر/,'🥦'],[/فاكه/,'🍎'],[/بيض/,'🥚'],[/شاي|قهوة/,'☕'],[/ذاكر|مذاكر|دراس|مراجع|امتحان|كتاب|قراء|اقرا/,'📚'],[/رياض|جري|تمرين|جيم|عجل|مشي/,'🏃'],[/صلا|قرآن|قران|ورد|ذكر/,'🕌'],[/نوم|نام/,'😴'],[/دفع|فاتور|حساب|فلوس|مصروف/,'💳'],[/اتصل|كلم|مكالم/,'📞'],[/ايميل|إيميل|رسال|بريد/,'✉️'],[/تنظيف|غسيل|نضف|مطبخ/,'🧹'],[/دكتور|طبيب|علاج|دواء|مستشف/,'🩺'],[/سفر|حجز|تذكر|مطار/,'✈️'],[/هدية|عيد/,'🎁'],[/حذاء|جزم/,'👟'],[/شغل|عمل|اجتماع|مشروع|تسليم/,'💼'],[/بيت|منزل|شقة/,'🏠']];
-function taskIcon(t){for(var i=0;i<TICONS.length;i++) if(TICONS[i][0].test(t)) return TICONS[i][1]; return '📝'}
+function taskIcon(t){for(var i=0;i<TICONS.length;i++) if((TICONS[i][0] as RegExp).test(t)) return TICONS[i][1]; return '📝'}
 function habCur(x){var tk=todayKey(), k=tk, n=0; if(!habDone(x,k)) k=addDays(k,-1); while(habDone(x,k)&&n<4000){n++; k=addDays(k,-1)} return n}
 function habsActive(k){return (goals.habs||[]).filter(function(x){return habActive(x,k)})}
 function habsPage(k,d){
@@ -240,7 +240,7 @@ function campCard(){
 }
 function campStats(keys): any {
   var tk=todayKey(), ks=keys.filter(function(x){return x<=tk}), hb=goals.habs||[];
-  var s={n:ks.length,e:[],m:[],f:[],best:null,worst:null,hd:0,ev:{}};
+  var s: any = {n:ks.length,e:[],m:[],f:[],best:null,worst:null,hd:0,ev:{}};
   ks.forEach(function(x){var d=days[x]; if(!d) return; var r=d.rv||{};
     if(r.e) s.e.push(r.e); if(r.m) s.m.push(r.m); if(r.f) s.f.push(r.f);
     if(r.e&&r.m&&r.f){var sc=r.e+r.m+r.f; if(!s.best||sc>s.best.sc) s.best={k:x,sc:sc}; if(!s.worst||sc<s.worst.sc) s.worst={k:x,sc:sc}}
@@ -254,7 +254,7 @@ function avgA(a){return a.length?Math.round(a.reduce(function(x,y){return x+y},0
 function campReview(keys,pkeys,mode){
   if(mode!=='week'&&mode!=='month') return '';
   var S=campStats(keys), Pv=campStats(pkeys);
-  function row(l,a,b,suf){
+  function row(l,a?,b?,suf?){
     if(a===null) return '';
     var dl=(b===null)?0:a-b, ds=(Math.abs(dl)<0.05)?'':'<small class="num" style="color:var('+(dl>0?'--pc-pray':'--danger')+')">'+(dl>0?'+':'−')+Math.abs(Math.round(dl*10)/10)+'</small>';
     return '<li><span class="tx">'+l+'</span>'+ds+'<span class="meta num" style="font-size:16px;color:var(--ink)">'+a+(suf||'')+'</span></li>';

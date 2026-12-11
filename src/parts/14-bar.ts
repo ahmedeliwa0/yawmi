@@ -29,7 +29,7 @@ function cmdChipBtn(c){ return C.cmdChipBtn(c, esc, cmdChipAdd) }
 var CMDHITS = {}, CMDHITN = 0;
 function cmdChipAdd(p){ CMDHITN++; CMDHITS['h' + CMDHITN] = p; return 'h' + CMDHITN }
 /* الدوسة على زرار بتنفذ الحاجة اللي اتخزنت معاه زي ما هي — مش بتعيد قراءة الكلام */
-function cmdRunPlan(p, lbl){
+function cmdRunPlan(p, lbl?){
   if (p && p.p && p.label !== undefined) { lbl = p.label; p = p.p }
   CMDPEND = null;
   var label = lbl || (p && p.label) || 'تمام';

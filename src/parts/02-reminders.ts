@@ -67,7 +67,7 @@ function applySnapshot(snap){
 }
 function applySnapshot2(snap){
   var before=JSON.stringify([days,goals,st,moms]), wasSynced=synced, fromCache=snap.metadata&&snap.metadata.fromCache;
-  var seen={}, behind={};
+  var seen: any = {}, behind: any = {};
   snap.docs.forEach(function(doc){
     var id=doc.id, data=JSON.parse(JSON.stringify(doc.data()||{})), u=(typeof data.u==='number')?data.u:0, k, cur, apply, mid;
     if(id==='goals'){k='goals'; cur=goals.u||0; apply=function(){goals=Object.assign({pray:5,taskRate:80},data)}}

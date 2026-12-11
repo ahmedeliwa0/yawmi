@@ -7,8 +7,8 @@ function movePill(){
   if(p) p.style.opacity=b?1:0;
   Array.prototype.forEach.call(document.querySelectorAll('#menuP button'),function(x){x.setAttribute('aria-current',String(x.getAttribute('data-arg')===ui.tab||x.getAttribute('data-act')==='go'+ui.tab))});
   if(!b||!p) return;
-  if(!pillInit){p.style.transition='none'; p.style.left=b.offsetLeft+'px'; p.style.width=b.offsetWidth+'px'; void p.offsetWidth; p.style.transition=''; pillInit=true}
-  else{p.style.left=b.offsetLeft+'px'; p.style.width=b.offsetWidth+'px'}
+  if(!pillInit){p.style.transition='none'; p.style.left=(b as any).offsetLeft+'px'; p.style.width=(b as any).offsetWidth+'px'; void (p as any).offsetWidth; p.style.transition=''; pillInit=true}
+  else{p.style.left=(b as any).offsetLeft+'px'; p.style.width=(b as any).offsetWidth+'px'}
 }
 window.addEventListener('resize',function(){var p=gid('pill'); if(p){p.style.transition='none'; pillInit=false; movePill(); void p.offsetWidth; p.style.transition=''}});
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){var p=gid('pill'); if(p){p.style.transition='none'; pillInit=false; movePill(); void p.offsetWidth; p.style.transition=''}});

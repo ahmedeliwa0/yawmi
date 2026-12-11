@@ -150,7 +150,7 @@ var CALPAGE = CALPAGE_X.calendarPage({ get CAL(){ return CAL }, MONTHS:MONTHS, W
 function calView(){ return CALPAGE.calView() }
 function calEvClose(){ return CALPAGE.calEvClose() }
 function calEvFind(a){ return CALPAGE.calEvFind(a) }
-function calEvOpen(a,dur){ return CALPAGE.calEvOpen(a,dur) }
+function calEvOpen(a,dur?){ return CALPAGE.calEvOpen(a,dur) }
 /* tapping an event opens it prefilled: saving changes that appointment, deleting removes it.
    It may be a phone-calendar event, a record يومي keeps (web too), or both. */
 var calEvUI=null;
@@ -385,7 +385,7 @@ function sqNorm(s){
 }
 function searchHits(q){
   var nq=sqNorm(q); if(nq.length<2) return [];
-  var out=[], add=function(k,kind,txt,extra,act,arg){ out.push({k:k||'',kind:kind,txt:String(txt||''),extra:extra||'',act:act||'sjump',arg:arg===undefined?(k||''):arg}) };
+  var out=[], add=function(k,kind,txt,extra?,act?,arg?){ out.push({k:k||'',kind:kind,txt:String(txt||''),extra:extra||'',act:act||'sjump',arg:arg===undefined?(k||''):arg}) };
   var hit=function(s){ return sqNorm(s).indexOf(nq)>=0 };
   Object.keys(days).forEach(function(k){
     var d=days[k]; if(!d) return;

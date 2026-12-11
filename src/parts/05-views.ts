@@ -40,7 +40,7 @@ function dayView(){
   function tkTime(t){return t.c||t.a||t.z||0}
   var tl=d.tasks.map(function(t,i){return {t:t,i:i}}).sort(function(a,b){return (tkTime(a.t)-tkTime(b.t))||(a.i-b.i)});
   var notes=d.notes.slice().sort(function(a,b){return a.at<b.at?-1:a.at>b.at?1:0});
-  function mcard(id,title,count,pv,bar){
+  function mcard(id,title,count,pv,bar?){
     return '<button class="card mcard" data-act="openpage" data-arg="'+id+'"><span class="mc-h"><span class="fold-t"><b>'+title+'</b><small class="num">'+count+'</small></span><i class="chev" aria-hidden="true">‹</i></span>'+(bar||'')+'<span class="fold-pv">'+pv+'</span></button>';
   }
   var nx=tl.filter(function(x){return !x.t.d})[0], ln=notes.length?notes[notes.length-1]:null;

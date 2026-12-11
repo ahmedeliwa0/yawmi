@@ -72,7 +72,7 @@ function tripApply(r){
   }
   TRIP.diag=r; tripReadDiag();
 }
-function tripStatus(cb){
+function tripStatus(cb?){
   if(!tripNative()||!window.YawmiTrip.status){ if(cb) cb(null); return }
   try{
     window.YawmiTrip.status().then(function(s){ TRIP.diag=s||null; tripReadDiag(); if(cb) cb(s) })
@@ -411,7 +411,7 @@ function funItems(gs){
     return {label:g.label,v:v,n:v,dec:true,big:num(v),unit:'كم',title:g.title,det:det};
   });
 }
-function cmpTxt(d,unit,W,sameWord){
+function cmpTxt(d,unit,W,sameWord?){
   if(d===0) return 'زي '+W.prev;
   return (d>0?'▲ أكتر بـ ':'▼ أقل بـ ')+num(Math.abs(d))+' '+unit+' من '+W.prev;
 }
@@ -478,7 +478,7 @@ function spendReview(A,P,mode){
     (rows?'<div class="meters" style="margin-top:14px">'+rows+'</div>':'')+'</div>';
 }
 function agg(keys): any {
-  var r={n:keys.length,tracked:0,scoreSum:0,pray:0,done:0,total:0,per:[],bikeKm:0,bikeKmT:0,bikeMin:0,rides:0,bikeDays:0,spend:0,spendBy:{}};
+  var r: any = {n:keys.length,tracked:0,scoreSum:0,pray:0,done:0,total:0,per:[],bikeKm:0,bikeKmT:0,bikeMin:0,rides:0,bikeDays:0,spend:0,spendBy:{}};
   keys.forEach(function(k){
     var m=dayM(k), d=days[k]; r.per.push({k:k,m:m,d:d});
     if(d){

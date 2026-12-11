@@ -51,8 +51,8 @@ var A_={
     var c=window.claude; if(!c||!c.use){toast('\u0627\u0644\u062a\u0635\u062f\u064a\u0631 \u0645\u0634 \u0645\u062a\u0627\u062d \u0647\u0646\u0627'); return}
     c.use('downloads').then(function(dl){
       if(!dl){toast('\u0627\u0644\u062a\u0635\u062f\u064a\u0631 \u0645\u0634 \u0645\u062a\u0627\u062d \u0647\u0646\u0627'); return}
-      var bk={app:'yawmi',exported:new Date().toISOString(),days:days,goals:goals,state:st,moments:moms}, bkBad=0; toast('جاري تجهيز النسخة مع الصور…');
-      return collectPhotos().then(function(r){bk.photos=r.p; bkBad=r.bad; return dl.save({filename:'yawmi-backup-'+todayKey()+'.json',data:JSON.stringify(bk)})}).then(function(){toast(bkBad?('اتحفظت النسخة، '+bkBad+' صورة مقدرتش أجيبها كاملة'):'اتحفظت النسخة مع الصور')});
+      var bk: any = {app:'yawmi',exported:new Date().toISOString(),days:days,goals:goals,state:st,moments:moms}, bkBad=0; toast('جاري تجهيز النسخة مع الصور…');
+      return collectPhotos().then(function(r){bk.photos=(r as any).p; bkBad=(r as any).bad; return dl.save({filename:'yawmi-backup-'+todayKey()+'.json',data:JSON.stringify(bk)})}).then(function(){toast(bkBad?('اتحفظت النسخة، '+bkBad+' صورة مقدرتش أجيبها كاملة'):'اتحفظت النسخة مع الصور')});
     }).catch(function(e){if(e&&e.code==='declined') return; toast('\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u062a\u0635\u062f\u064a\u0631')});
   },
   importdata:function(){var f=gid('impF'); if(f) f.click()},
@@ -97,7 +97,7 @@ var A_={
   },
   calask:function(){calAsk()},
   calrefresh:function(){CAL.loadedFor=''; CAL.err=''; render()},
-  caladdopen:function(){CAL.add=true; CAL.addFor=ui.cSel||todayKey(); render()},
+  caladdopen:function(){CAL.add=true; (CAL as any).addFor=ui.cSel||todayKey(); render()},
   caladdclose:function(){CAL.add=false; render()},
   caldur:function(a){CAL.dur=+a||60; render()},
   calsave:function(){
@@ -566,7 +566,7 @@ window.addEventListener('hashchange',function(){
 document.addEventListener('pointerdown',function(e){var b=tgt(e).closest&&tgt(e).closest('button,[data-act]'); if(b&&!b.disabled) hap(6)},{passive:true});
 (function(){
   var y0=null, dy=0;
-  function lbEls(){var lb=document.querySelector('.lightbox'); return lb?[lb,lb.querySelector('img')]:null}
+  function lbEls(): any {var lb=document.querySelector('.lightbox'); return lb?[lb,lb.querySelector('img')]:null}
   document.addEventListener('touchstart',function(e){y0=(tgt(e).closest&&tgt(e).closest('.lightbox')&&e.touches.length===1)?e.touches[0].clientY:null; dy=0},{passive:true});
   document.addEventListener('touchmove',function(e){
     if(y0==null) return; var l=lbEls(); if(!l) return; dy=e.touches[0].clientY-y0;
@@ -604,7 +604,7 @@ function rideCheck(km,mins){
   if(mins>0&&km/(mins/60)>80) return 'السرعة مش منطقية ('+num(km/(mins/60))+' كم/س)، راجع المسافة أو الوقت';
   return '';
 }
-(function(){var t=document.querySelector('.top'); if(!t) return; function f(){document.documentElement.style.setProperty('--topH',t.offsetHeight+'px')} f(); if(window.ResizeObserver) new ResizeObserver(f).observe(t); window.addEventListener('resize',f)})();
+(function(){var t=document.querySelector('.top') as any; if(!t) return; function f(){document.documentElement.style.setProperty('--topH',t.offsetHeight+'px')} f(); if(window.ResizeObserver) new ResizeObserver(f).observe(t); window.addEventListener('resize',f)})();
 function themeLbl(){var e=gid('themeL'); if(!e||!window.__yawmiTheme) return; var m=window.__yawmiTheme(); e.textContent=m==='light'?'فاتح':m==='dark'?'غامق':'تلقائي'}
 /* the drawer's version line on the web; inside the app native.js fills it from the installed APK */
 function addVerLine(){
