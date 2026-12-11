@@ -1,38 +1,11 @@
 /* ---------- التنفيذ ---------- */
-function cmdClockTxt(t){ return t ? ((t.h % 12 || 12) + ':' + p2(t.mi) + ' ' + (t.h >= 12 ? 'م' : 'ص')) : '' }
-var CMD_MONTH = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-function cmdDigits(x){ return String(x).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(+d) }) }
-function cmdDateTxt(k){
-  var d = new Date(k + 'T00:00:00');
-  return cmdDigits(d.getDate()) + ' ' + CMD_MONTH[d.getMonth()];
-}
-function cmdDayWord(k){
-  var t = todayKey();
-  if (k === t) return 'النهارده';
-  if (k === addDays(t, 1)) return 'بكره';
-  if (k === addDays(t, 2)) return 'بعد بكره';
-  var d = new Date(k + 'T00:00:00');
-  var diff = Math.round((d.getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000);
-  if (diff > 2 && diff < 7) return 'يوم ' + ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'][d.getDay()];
-  return '';
-}
-/* الساعة بالكلام: ٨ بالليل / ٥ الصبح / ١٢ الضهر / نص الليل */
-function cmdClockWords(t){
-  if (!t) return '';
-  var h = +t.h, mi = +t.mi || 0;
-  if (h === 0) return 'الساعة نص الليل';
-  if (h === 12) return 'الساعة ١٢ الضهر';
-  var per = h >= 12 ? 'بالليل' : 'الصبح', hh = h % 12;
-  return 'الساعة ' + cmdDigits(hh) + (mi ? ':' + cmdDigits(mi < 10 ? '0' + mi : mi) : '') + ' ' + per;
-}
-function cmdTimeFromR(r){ if (!r) return null; var q = String(r).split(':'); return { h: +q[0], mi: +q[1] } }
-function cmdTimeFromMs(ms){ var d = new Date(ms); return { h: d.getHours(), mi: d.getMinutes() } }
-function cmdWhenTxt(p){
-  var dw = cmdDayWord(p.k);
-  var out = (dw ? dw + ' ' : '') + cmdDateTxt(p.k);
-  if (p.time) out += ' ' + cmdClockWords(p.time);
-  return out;
-}
+/* the wording layer now lives in src/bar/when.ts; these wrappers keep the old call
+   sites working and hand it today's key */
+var cmdDigits = W.cmdDigits, cmdClockTxt = W.cmdClockTxt, cmdDateTxt = W.cmdDateTxt;
+function cmdDayWord(k){ return W.cmdDayWord(k, todayKey()) }
+var cmdClockWords = W.cmdClockWords, cmdTimeFromR = W.cmdTimeFromR, cmdTimeFromMs = W.cmdTimeFromMs;
+function cmdWhenTxt(p){ return W.cmdWhenTxt(p, todayKey()) }
+
 var CMDNAV = {
   tasks: function () { ui.dayKey = todayKey(); setTab('day'); A_.openpage('tasks') },
   notes: function () { ui.dayKey = todayKey(); setTab('day'); A_.openpage('notes') },
