@@ -26,7 +26,8 @@ freeze = (ROOT / 'scripts/golden-freeze.js').read_text()
 seed = (ROOT / 'scripts/golden-seed.js').read_text()
 bundle = (ROOT / 'app.js').read_text()
 hook = ("window.__plan=function(j){ var r; try{ r=cmdDoOne(JSON.parse(j)); }catch(e){ return {err:String(e)} } "
-        "return {say:(r&&r.say)||'', close:!!(r&&r.close)} };")
+        "return {say:(r&&r.say)||'', close:!!(r&&r.close)} };"
+        "window.__barHtml=function(){ cmdOpen(); var b=document.getElementById('cmdPage'); return b?b.outerHTML:'NO BAR' };")
 hooked = bundle.rstrip()[:-len('})();')] + hook + '})();'
 
 work = pathlib.Path(tempfile.mkdtemp(prefix='yawmi-golden-'))
@@ -74,6 +75,24 @@ def run(text, idx):
     }
 
 got = [run(json.dumps(p, ensure_ascii=False), i) for i, p in enumerate(plans)]
+
+def bar_html():
+    call = ('<script>setTimeout(function(){ try{ var h=window.__barHtml(); var p=document.createElement("pre");'
+            ' p.id="gold"; p.textContent=h; document.body.appendChild(p); }catch(e){ document.title="ERR "+e } },900);</script>\n')
+    f = work / 'bar.html'
+    f.write_text(page.replace('</body>', call + '</body>', 1))
+    dom = subprocess.run(['google-chrome', '--headless', '--no-sandbox', '--disable-gpu',
+                          '--virtual-time-budget=6000', '--dump-dom', 'file://' + str(f)],
+                         capture_output=True, text=True).stdout
+    m = re.search(r'<pre id="gold">(.*?)</pre>', dom, re.S)
+    if not m:
+        return {'text': 'bar render', 'say': 'NO OUTPUT', 'close': False, 'data': ''}
+    html = m.group(1).replace('&quot;', '"').replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
+    html = re.sub(r'[0-9\u0660-\u0669\u06F0-\u06F9]+', '#', html)
+    html = re.sub(r'\s+', ' ', html).strip()
+    return {'text': 'bar render', 'say': hashlib.md5(html.encode()).hexdigest()[:12], 'close': False, 'data': str(len(html))}
+
+got.append(bar_html())
 
 if RECORD:
     baseline_path.write_text(json.dumps(got, ensure_ascii=False, indent=1) + '\n')

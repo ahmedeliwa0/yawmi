@@ -21,25 +21,12 @@ function cmdLogAdd(m){
 }
 function cmdLogLast(){ return CMDLOG.length ? CMDLOG[CMDLOG.length - 1] : null }
 /* إجابات مقترحة للسؤال المعلّق، على حسب نوعه */
-function cmdOptsFor(){
-  var p = CMDPEND;
-  if (!p || !p.kind) return null;
-  if (p.kind === 'period') return ['الصبح', 'بالليل'];
-  if (p.kind === 'amount') return ['٢٥', '٥٠', '١٠٠', '٢٠٠'];
-  if (p.kind === 'time') return ['٦ الصبح', '١٢ الضهر', '٥ العصر', '٨ بالليل'];
-  if (p.kind === 'delall') return [{ t: 'الغي الكل', p: p.partial, label: 'الغي الكل' }, { t: 'سيبهم', p: { intent: 'ask', q: 'تمام، سِبتهم زي ما هم.' }, label: 'سيبهم' }];
-  if (p.kind === 'batch') return [{ t: 'أنفذ الكل', p: p.partial, label: 'أنفذ الكل' }, { t: 'سيبها', p: { intent: 'ask', q: 'تمام، مبعتش حاجة.' }, label: 'سيبها' }];
-  if (p.kind === 'amb') return ['الصبح', 'بالليل'];
-  if (p.kind === 'guess' && p.opts) return p.opts;
-  return null;
-}
+/* the chips and the pending-question options live in src/bar/chips.ts */
+function cmdOptsFor(){ return C.cmdOptsFor(CMDPEND) }
+function cmdChips(){ return C.cmdChips(CMDLOG, cmdLearnList()) }
+function cmdChipBtn(c){ return C.cmdChipBtn(c, esc, cmdChipAdd) }
 var CMDHITS = {}, CMDHITN = 0;
 function cmdChipAdd(p){ CMDHITN++; CMDHITS['h' + CMDHITN] = p; return 'h' + CMDHITN }
-function cmdChipBtn(c){
-  var label = (c && typeof c === 'object') ? String(c.t || '') : String(c == null ? '' : c);
-  var arg = (c && typeof c === 'object' && c.p) ? cmdChipAdd({ p: c.p, label: label }) : label;
-  return '<button class="chip" data-act="cmdchip" data-arg="' + esc(arg) + '">' + esc(label) + '</button>';
-}
 /* الدوسة على زرار بتنفذ الحاجة اللي اتخزنت معاه زي ما هي — مش بتعيد قراءة الكلام */
 function cmdRunPlan(p, lbl){
   if (p && p.p && p.label !== undefined) { lbl = p.label; p = p.p }
@@ -70,18 +57,6 @@ function cmdDrawLog(){
   t.innerHTML = html;
   t.scrollTop = t.scrollHeight;
   cmdDrawChips();
-}
-function cmdChips(){
-  var last = cmdLogLast(), out = [], seen = {}, i, m, l = cmdLearnList();
-  if (last && last.w === 'a' && last.opts && last.opts.length) return last.opts.slice();
-  if (!CMDLOG.length) return ['افتح المهمات', 'بكره ٥ العصر دكتور', 'صرفت خمسين جنيه أكل', 'فكرني أذاكر بعد ساعتين'];
-  for (i = CMDLOG.length - 1; i >= 0 && out.length < 3; i--) {
-    m = CMDLOG[i];
-    if (m.w !== 'u' || !m.t || seen[m.t]) continue;
-    seen[m.t] = 1; out.push(m.t);
-  }
-  for (i = 0; i < l.length && out.length < 5; i++) { if (!seen[l[i].raw]) { seen[l[i].raw] = 1; out.push(l[i].raw) } }
-  return out;
 }
 function cmdDrawChips(){
   var el = gid('cmdChips');
