@@ -959,6 +959,55 @@ function cmdVoice(D) {
   }
 }
 
+// src/screens/sheet.ts
+var edUI2 = null;
+function edClose(D) {
+  const b = D.gid("edBox");
+  if (b && b.parentNode) b.parentNode.removeChild(b);
+  edUI2 = null;
+}
+function edOpen(D, kind, id) {
+  const dayKey = D.dayKey();
+  const d = D.editDay(dayKey);
+  let it = null, h = "", ttl = "";
+  const f = (a) => (a || []).filter((x) => x.id === id)[0];
+  if (kind === "task") it = f(d.tasks);
+  else if (kind === "note") it = f(d.notes);
+  else if (kind === "spend") it = f(d.expenses);
+  else if (kind === "bike") it = f(d.bike);
+  else if (kind === "glow") it = (D.goals().g || []).filter((x) => x.id === id)[0];
+  if (!it) return;
+  edClose(D);
+  edUI2 = { kind, id, day: dayKey };
+  if (kind === "task" || kind === "note" || kind === "glow") {
+    ttl = kind === "task" ? "تعديل المهمة" : kind === "glow" ? "تعديل الهدف" : "تعديل الملاحظة";
+    h = '<textarea id="edTx" rows="3">' + D.esc(it.t || "") + "</textarea>" + (kind === "task" || kind === "glow" ? '<label class="field-label" for="edRm" style="margin-top:10px">وقت التنبيه (اختياري)</label><input type="time" id="edRm" value="' + D.esc(it.r || "") + '">' : "") + (kind === "glow" ? '<label class="field-label" for="edLs" style="margin-top:10px">آخر خطوة وصلتلها</label><input type="text" id="edLs" value="' + D.esc(it.ls || "") + '"><label class="field-label" for="edNx" style="margin-top:10px">الخطوة الجاية</label><input type="text" id="edNx" value="' + D.esc(it.nx || "") + '"><label class="field-label" for="edHz" style="margin-top:10px">نوع الهدف</label><select id="edHz"><option value="">عادي</option><option value="m"' + (it.hz === "m" ? " selected" : "") + '>هدف الشهر</option><option value="y"' + (it.hz === "y" ? " selected" : "") + '>هدف السنة</option></select><label class="field-label" for="edDl" style="margin-top:10px">آخر ميعاد (اختياري)</label><input type="date" id="edDl" value="' + D.esc(it.dl || "") + '"><label class="field-label" for="edSt" style="margin-top:10px">الخطوات (سطر لكل خطوة)</label><textarea id="edSt" rows="4" placeholder="خطوة 1&#10;خطوة 2">' + D.esc((it.st || []).map((y) => y.t).join("\n")) + "</textarea>" : "");
+  } else if (kind === "spend") {
+    ttl = "تعديل المصروف";
+    h = '<select id="edCat">' + D.SPC.map((p) => '<option value="' + p[0] + '"' + (p[0] === it.c ? " selected" : "") + ">" + p[1] + "</option>").join("") + '</select><div class="fr"><div><label class="field-label" for="edAmt">المبلغ (جنيه)</label><input type="text" id="edAmt" inputmode="decimal" value="' + D.esc(it.a) + '" data-enter="edsave" autocomplete="off"></div></div><input type="text" id="edNote" placeholder="الوصف" value="' + D.esc(it.n || "") + '" data-enter="edsave" autocomplete="off">';
+  } else {
+    ttl = "تعديل الرحلة";
+    const hh = Math.floor((it.m || 0) / 60), mm = (it.m || 0) % 60;
+    h = '<div class="fr"><div><label class="field-label" for="edKm">المسافة (كم)</label><input type="text" id="edKm" inputmode="decimal" value="' + D.esc(it.km) + '" data-enter="edsave" autocomplete="off"></div><div><label class="field-label" for="edH">ساعات</label><input type="text" id="edH" inputmode="decimal" value="' + (hh || "") + '" data-enter="edsave" autocomplete="off"></div><div><label class="field-label" for="edM">دقايق</label><input type="text" id="edM" inputmode="numeric" value="' + (mm || "") + '" data-enter="edsave" autocomplete="off"></div></div>';
+  }
+  const doc = D.doc();
+  const box = doc.createElement("div");
+  box.id = "edBox";
+  box.className = "edb";
+  box.setAttribute("data-act", "edcancel");
+  box.innerHTML = '<div class="sh" data-act="edstop" role="dialog" aria-label="' + ttl + '"><h3>' + ttl + "</h3>" + h + '<div class="acts"><button class="btn primary" data-act="edsave">حفظ</button><button class="btn" data-act="edcancel">إلغاء</button>' + (kind === "task" ? '<button class="btn" data-act="eddel" style="color:var(--danger)">احذف</button>' : "") + "</div></div>";
+  doc.body.appendChild(box);
+  const fe = box.querySelector("textarea,input");
+  if (fe) {
+    fe.focus();
+    try {
+      const n = fe.value.length;
+      fe.setSelectionRange(n, n);
+    } catch (e) {
+    }
+  }
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -3798,59 +3847,26 @@ function cmdVoice(D) {
   function goalsView() {
     return glowView();
   }
-  var edUI = null;
-  function edClose() {
-    var b = gid("edBox");
-    if (b && b.parentNode) b.parentNode.removeChild(b);
-    edUI = null;
+  var SHEET_DEPS = {
+    gid,
+    editDay: editDay2,
+    esc,
+    dayKey: function() {
+      return ui.dayKey;
+    },
+    goals: function() {
+      return goals;
+    },
+    SPC,
+    doc: function() {
+      return document;
+    }
+  };
+  function edClose2() {
+    return edClose(SHEET_DEPS);
   }
-  function edOpen(kind, id) {
-    var d = editDay2(ui.dayKey), it = null, h = "", ttl = "";
-    function f(a) {
-      return (a || []).filter(function(x) {
-        return x.id === id;
-      })[0];
-    }
-    if (kind === "task") it = f(d.tasks);
-    else if (kind === "note") it = f(d.notes);
-    else if (kind === "spend") it = f(d.expenses);
-    else if (kind === "bike") it = f(d.bike);
-    else if (kind === "glow") it = (goals.g || []).filter(function(x) {
-      return x.id === id;
-    })[0];
-    if (!it) return;
-    edClose();
-    edUI = { kind, id, day: ui.dayKey };
-    if (kind === "task" || kind === "note" || kind === "glow") {
-      ttl = kind === "task" ? "تعديل المهمة" : kind === "glow" ? "تعديل الهدف" : "تعديل الملاحظة";
-      h = '<textarea id="edTx" rows="3">' + esc(it.t || "") + "</textarea>" + (kind === "task" || kind === "glow" ? '<label class="field-label" for="edRm" style="margin-top:10px">وقت التنبيه (اختياري)</label><input type="time" id="edRm" value="' + esc(it.r || "") + '">' : "") + (kind === "glow" ? '<label class="field-label" for="edLs" style="margin-top:10px">آخر خطوة وصلتلها</label><input type="text" id="edLs" value="' + esc(it.ls || "") + '"><label class="field-label" for="edNx" style="margin-top:10px">الخطوة الجاية</label><input type="text" id="edNx" value="' + esc(it.nx || "") + '"><label class="field-label" for="edHz" style="margin-top:10px">نوع الهدف</label><select id="edHz"><option value="">عادي</option><option value="m"' + (it.hz === "m" ? " selected" : "") + '>هدف الشهر</option><option value="y"' + (it.hz === "y" ? " selected" : "") + '>هدف السنة</option></select><label class="field-label" for="edDl" style="margin-top:10px">آخر ميعاد (اختياري)</label><input type="date" id="edDl" value="' + esc(it.dl || "") + '"><label class="field-label" for="edSt" style="margin-top:10px">الخطوات (سطر لكل خطوة)</label><textarea id="edSt" rows="4" placeholder="خطوة 1&#10;خطوة 2">' + esc((it.st || []).map(function(y) {
-        return y.t;
-      }).join("\n")) + "</textarea>" : "");
-    } else if (kind === "spend") {
-      ttl = "تعديل المصروف";
-      h = '<select id="edCat">' + SPC.map(function(p) {
-        return '<option value="' + p[0] + '"' + (p[0] === it.c ? " selected" : "") + ">" + p[1] + "</option>";
-      }).join("") + '</select><div class="fr"><div><label class="field-label" for="edAmt">المبلغ (جنيه)</label><input type="text" id="edAmt" inputmode="decimal" value="' + esc(it.a) + '" data-enter="edsave" autocomplete="off"></div></div><input type="text" id="edNote" placeholder="الوصف" value="' + esc(it.n || "") + '" data-enter="edsave" autocomplete="off">';
-    } else {
-      ttl = "تعديل الرحلة";
-      var hh = Math.floor((it.m || 0) / 60), mm = (it.m || 0) % 60;
-      h = '<div class="fr"><div><label class="field-label" for="edKm">المسافة (كم)</label><input type="text" id="edKm" inputmode="decimal" value="' + esc(it.km) + '" data-enter="edsave" autocomplete="off"></div><div><label class="field-label" for="edH">ساعات</label><input type="text" id="edH" inputmode="decimal" value="' + (hh || "") + '" data-enter="edsave" autocomplete="off"></div><div><label class="field-label" for="edM">دقايق</label><input type="text" id="edM" inputmode="numeric" value="' + (mm || "") + '" data-enter="edsave" autocomplete="off"></div></div>';
-    }
-    var box = document.createElement("div");
-    box.id = "edBox";
-    box.className = "edb";
-    box.setAttribute("data-act", "edcancel");
-    box.innerHTML = '<div class="sh" data-act="edstop" role="dialog" aria-label="' + ttl + '"><h3>' + ttl + "</h3>" + h + '<div class="acts"><button class="btn primary" data-act="edsave">حفظ</button><button class="btn" data-act="edcancel">إلغاء</button>' + (kind === "task" ? '<button class="btn" data-act="eddel" style="color:var(--danger)">احذف</button>' : "") + "</div></div>";
-    document.body.appendChild(box);
-    var fe = box.querySelector("textarea,input");
-    if (fe) {
-      fe.focus();
-      try {
-        var n = fe.value.length;
-        fe.setSelectionRange(n, n);
-      } catch (e) {
-      }
-    }
+  function edOpen2(kind, id) {
+    return edOpen(SHEET_DEPS, kind, id);
   }
   var CAL_KEY = "yawmi.cal";
   var CAL = { granted: null, canWrite: false, cals: [], primary: "", ev: [], err: "", busy: false, loadedFor: "", asked: false, add: false, saving: false, dur: 60, pick: "", wEv: null, wState: "", wAt: 0 };
@@ -6283,7 +6299,7 @@ function cmdVoice(D) {
     },
     edit: function(a) {
       var i = String(a).indexOf(":");
-      if (i > 0) edOpen(a.slice(0, i), a.slice(i + 1));
+      if (i > 0) edOpen2(a.slice(0, i), a.slice(i + 1));
     },
     eddel: function() {
       if (!edUI || edUI.kind !== "task") return;
@@ -6294,7 +6310,7 @@ function cmdVoice(D) {
       d.tasks = (d.tasks || []).filter(function(x) {
         return x.id !== edUI.id;
       });
-      edClose();
+      edClose2();
       commit(dk);
       undoDay(dk, sn);
     },
@@ -6525,7 +6541,7 @@ function cmdVoice(D) {
     edstop: function() {
     },
     edcancel: function() {
-      edClose();
+      edClose2();
     },
     edsave: function() {
       if (!edUI) return;
@@ -6597,7 +6613,7 @@ function cmdVoice(D) {
           b.m = Math.max(0, Math.min(tot, 1440));
         }
       }
-      edClose();
+      edClose2();
       commit(k === "glow" ? "goals" : dk);
     },
     emback: function() {
