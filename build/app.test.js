@@ -1865,6 +1865,155 @@ function sleep(P) {
   return { openSleep, slTxt, sleepBox, sleepTot, sleepReview };
 }
 
+// src/screens/campview.ts
+var campview_exports = {};
+__export(campview_exports, {
+  campView: () => campView
+});
+function campView(P) {
+  function campStatsCard(Z, len) {
+    var row = function(l, v) {
+      return v == null ? "" : '<li><span class="tx">' + l + '</span><span class="meta num" style="font-size:16px;color:var(--ink)">' + v + "</span></li>";
+    };
+    var evs = "";
+    var gr = Z.g && Z.g.length ? row("أهداف المعسكر (نسبة التنفيذ)", Z.gp + "%") + Z.g.map(function(g) {
+      return row("· " + P.esc(g.t), g.x + " من " + g.n + " يوم");
+    }).join("") : "";
+    var rows = row("الأيام المسجلة", Z.tr + " من " + len) + row("متوسط درجة اليوم", Z.avg == null ? null : Z.avg + "%") + row("المهام", Z.total ? Z.done + " من " + Z.total : null) + row("الصلوات", Z.pray + " (" + Math.round(Z.pray / len * 10) / 10 + " في اليوم)") + gr + row("متوسط الطاقة", Z.e == null ? null : Z.e + " / 5") + row("متوسط المزاج", Z.m == null ? null : Z.m + " / 5") + row("متوسط التركيز", Z.f == null ? null : Z.f + " / 5") + row("التزام العادات", Z.hp == null ? null : Z.hp + "%") + row("المصروفات", Z.spend ? Z.spend + " ج" : null) + row("الرحلات", Z.bikeKm ? Z.bikeKm + " كم" : null) + row("أحسن يوم", Z.best ? P.longDate(Z.best) : null) + row("أضعف يوم", Z.worst && Z.worst !== Z.best ? P.longDate(Z.worst) : null);
+    return '<div class="card"><h2>إحصائيات المعسكر</h2><div class="muted" style="font-size:13px;margin-bottom:6px">كل اللي حصل في أيام المعسكر: المهام والصلاة والعادات والمراجعة والصرف وغيرهم.</div><ul class="list">' + rows + "</ul>" + (evs ? '<div class="subj-sum" style="margin-top:12px">' + evs + "</div>" : "") + "</div>";
+  }
+  function campView2() {
+    var ci = P.campInfo(), c = P.goals.camp, h = '<div class="pg" style="--pc:var(--camp)">' + campCard();
+    if (ci) {
+      var len = Math.min(ci.n, +c.d);
+      h += campStatsCard(P.campSum(c, len), len);
+      if (ci.n > c.d) h += '<div class="card"><div class="muted">مدة المعسكر خلّصت. اضغط "إنهاء المعسكر" عشان نتيجته تتحفظ في السجل.</div></div>';
+    }
+    var hist = P.goals.camps || [];
+    h += '<div class="card"><h2>معسكرات فاتت <small class="num">' + hist.length + "</small></h2>";
+    if (!hist.length) h += '<div class="empty">لما تنهي معسكر هتتحفظ نتيجته هنا.</div>';
+    else h += '<ul class="list">' + hist.map(function(x, i) {
+      return { x, i };
+    }).reverse().map(function(o) {
+      var x = o.x;
+      return '<li style="display:block"><div class="row" style="justify-content:space-between"><b>' + P.esc(x.n || "معسكر") + '</b><button class="x" data-act="delcamp" data-arg="' + o.i + '" aria-label="احذف">×</button></div><div class="muted num" style="font-size:13px">' + P.shortD(x.s) + " ← " + P.shortD(x.e) + " · " + x.len + " من " + x.d + " يوم · تقدّم الهدف " + (x.p || 0) + "%</div>" + (x.t ? '<div style="font-size:14px">' + P.esc(x.t) + "</div>" : "") + (x.z && x.z.g && x.z.g.length ? '<div class="muted" style="font-size:13px;margin-top:4px">' + x.z.g.map(function(g) {
+        return P.esc(g.t) + " " + g.x + "/" + g.n;
+      }).join(" · ") + "</div>" : "") + '<div class="muted num" style="font-size:13px;margin-top:4px">' + P.campSumLine(x.z, x.len) + "</div></li>";
+    }).join("") + "</ul>";
+    return h + "</div></div>";
+  }
+  function campCard() {
+    var ci = P.campInfo(), c = P.goals.camp || {};
+    if (!ci) return '<div class="card"><h2>معسكر مغلق</h2><label class="field-label" for="cmN">اسم المعسكر</label><input type="text" id="cmN" value="' + P.esc(P.dr().n) + '" placeholder="اسم المعسكر" autocomplete="off"><label class="field-label" for="cmD" style="margin-top:10px;display:block">عدد الأيام</label><input type="text" id="cmD" inputmode="numeric" value="' + P.esc(P.dr().d) + '" placeholder="90" autocomplete="off"><label class="field-label" for="cmT" style="margin-top:10px;display:block">الهدف الكبير</label><input type="text" id="cmT" value="' + P.esc(P.dr().t) + '" placeholder="الهدف اللي داخل عشانه" autocomplete="off">' + P.cmDraftGoals() + '<label class="field-label" for="cmR" style="margin-top:10px;display:block">تذكير يومي (اختياري)</label><input type="time" id="cmR" value="' + P.esc(P.dr().r) + '"><div style="margin-top:12px"><button class="btn primary" data-act="campstart">ابدأ المعسكر</button></div></div>';
+    var pct = Math.min(100, Math.round(ci.n / c.d * 100)), pr = P.campProg(c);
+    function bar(v, col) {
+      return '<span class="track" style="display:block;margin:6px 0 14px"><span style="width:' + v + "%;background:" + col + '"></span></span>';
+    }
+    return '<div class="card"><h2>' + P.esc(c.n || "المعسكر") + ' <small class="num">يوم ' + Math.min(ci.n, c.d) + " من " + c.d + "</small></h2>" + (c.t ? '<div style="font-size:16px;margin-bottom:12px">' + P.esc(c.t) + "</div>" : "") + '<div class="muted num" style="font-size:13px">الوقت ' + pct + "% · فاضل " + ci.left + " يوم</div>" + bar(pct, "var(--camp)") + '<div class="muted num" style="font-size:13px">تقدم الهدف ' + pr + "%</div>" + bar(pr, "var(--pc-pray)") + '<div class="row" style="gap:8px;align-items:center;margin-bottom:12px"><label class="field-label" for="cmRt" style="margin:0">⏰ تذكير يومي</label><input type="time" id="cmRt" value="' + P.esc(c.r || "") + '" style="flex:0 0 110px"></div>' + (function() {
+      var g = c.gs || [], td = P.days[P.todayKey()] || {};
+      return '<div class="field-label" style="margin:4px 0 6px">أهداف المعسكر (لكل يوم)' + (g.length ? ' <small class="num">' + pr + "%</small>" : "") + "</div>" + (g.length ? '<ul class="list tk">' + g.map(function(x) {
+        var q = P.campGStat(c, x), on = !!(td.cg && td.cg[x.id]);
+        return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="campgt" data-arg="' + x.id + '" aria-label="تم النهارده">' + (on ? "✓" : "") + '</button><span class="tx">' + P.esc(x.t) + '<small class="num muted"> ' + q.t + " من " + q.n + ' يوم</small></span><button class="x" data-act="campgx" data-arg="' + x.id + '" aria-label="احذف">×</button></li>';
+      }).join("") + '</ul><div class="muted" style="font-size:12px;margin-bottom:6px">العلامة بتعلّم النهارده بس. باقي الأيام من تاب اليوم ← أهداف المعسكر.</div>' : '<div class="muted" style="font-size:13px;margin-bottom:6px">ضيف أهداف، وكل يوم من أيام المعسكر هتعلّمها من تاب اليوم.</div>') + '<div class="addmini" style="margin-bottom:12px"><input type="text" id="cmGn" placeholder="هدف جديد في المعسكر" aria-label="هدف المعسكر" data-enter="campgadd" autocomplete="off"><button class="btn primary" data-act="campgadd">أضف</button></div>';
+    })() + '<div class="row" style="gap:8px">' + (c.gs && c.gs.length ? "" : '<button class="btn sm" data-act="campp" data-arg="-10">−10%</button><button class="btn sm" data-act="campp" data-arg="10">+10%</button>') + '<button class="btn sm" data-act="campend">إنهاء المعسكر</button></div></div>';
+  }
+  return { campStatsCard, campView: campView2, campCard };
+}
+
+// src/data/habits.ts
+var habits_exports = {};
+__export(habits_exports, {
+  habits: () => habits
+});
+function habits(P) {
+  function habLv(x) {
+    return (x.lv || []).map(function(l) {
+      return typeof l === "string" ? { n: l, d: 14 } : { n: l.n, d: Math.max(1, +l.d || 14) };
+    });
+  }
+  function habStage(x) {
+    var L = habLv(x);
+    if (!L.length) return null;
+    var T = habStreak(x.id), cum = 0, i;
+    for (i = 0; i < L.length; i++) {
+      if (T < cum + L[i].d) return { i, L, T, in: T - cum, left: cum + L[i].d - T, done: false, total: L.reduce(function(a, b) {
+        return a + b.d;
+      }, 0) };
+      cum += L[i].d;
+    }
+    return { i: L.length - 1, L, T, in: L[L.length - 1].d, left: 0, done: true, total: cum };
+  }
+  function hfCap() {
+    ui.hf = ui.hf || { perm: true, n: 30, lv: false, t: "", lvs: [], q: false };
+    var t = gid("hbTx");
+    if (t) ui.hf.t = t.value;
+    var n = gid("hbN");
+    if (n) {
+      var v = parseInt(digits(n.value), 10);
+      if (v > 0) ui.hf.n = v;
+    }
+    var rr = gid("hbR");
+    if (rr) ui.hf.r = rr.value;
+    if (ui.hf.lvs) ui.hf.lvs.forEach(function(l, i) {
+      var a = gid("hbLn" + i), b = gid("hbLd" + i);
+      if (a) l.n = a.value;
+      if (b) {
+        var d = parseInt(digits(b.value), 10);
+        l.d = d > 0 ? d : "";
+      }
+    });
+  }
+  function habStreak(id) {
+    var x = (P.goals.habs || []).filter(function(h) {
+      return h.id === id;
+    })[0];
+    if (!x) return 0;
+    var n = 0;
+    Object.keys(P.days).forEach(function(k) {
+      if (habDone(x, k)) n++;
+    });
+    return n;
+  }
+  function habEnd(x) {
+    return !x.perm && x.s && x.n ? P.addDays(x.s, x.n - 1) : null;
+  }
+  function habActive(x, k) {
+    if (x.s && k < x.s) return false;
+    var e = habEnd(x);
+    return !(e && k > e);
+  }
+  function habDone(x, k) {
+    var d = P.days[k];
+    return !!(d && d.hb && d.hb[x.id]) && habActive(x, k);
+  }
+  function habBest(x) {
+    var ks = Object.keys(P.days).filter(function(k) {
+      return habDone(x, k);
+    }).sort(), b = 0, c = 0, prev = null;
+    ks.forEach(function(k) {
+      c = prev && P.addDays(prev, 1) === k ? c + 1 : 1;
+      if (c > b) b = c;
+      prev = k;
+    });
+    return b;
+  }
+  function hab30(x) {
+    var n = 0, tk = P.todayKey();
+    for (var i = 0; i < 30; i++) if (habDone(x, P.addDays(tk, -i))) n++;
+    return n;
+  }
+  function habCur(x) {
+    var tk = P.todayKey(), k = tk, n = 0;
+    if (!habDone(x, k)) k = P.addDays(k, -1);
+    while (habDone(x, k) && n < 4e3) {
+      n++;
+      k = P.addDays(k, -1);
+    }
+    return n;
+  }
+  return { habLv, habStage, hfCap, habStreak, habEnd, habActive, habDone, habBest, hab30, habCur };
+}
+
 // src/data/calc.ts
 var calc_exports = {};
 __export(calc_exports, {
@@ -2859,14 +3008,14 @@ function calendarPage(P) {
 // <stdin>
 (function() {
   "use strict";
-  function gid(id) {
+  function gid2(id) {
     return document.getElementById(id);
   }
   function tgt(e) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.73" };
+  var APP_VER = { name: "0.1.75" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -2908,7 +3057,7 @@ function calendarPage(P) {
     return monthWeeks(y, m);
   }
   var gone = {};
-  var ui = {
+  var ui2 = {
     tab: "day",
     dayKey: todayKey3(),
     mY: (/* @__PURE__ */ new Date()).getFullYear(),
@@ -2928,7 +3077,7 @@ function calendarPage(P) {
   function uid() {
     return Math.random().toString(36).slice(2, 9);
   }
-  function digits(t) {
+  function digits2(t) {
     return String(t).replace(/[\u0660-\u0669]/g, function(c) {
       return "" + (c.charCodeAt(0) - 1632);
     }).replace(/[\u06F0-\u06F9]/g, function(c) {
@@ -2936,8 +3085,8 @@ function calendarPage(P) {
     }).replace(/[\u066B\u060C]/g, ".");
   }
   function numval(id) {
-    var el = gid(id);
-    return el ? parseFloat(digits(el.value)) : NaN;
+    var el = gid2(id);
+    return el ? parseFloat(digits2(el.value)) : NaN;
   }
   function r2(x) {
     return Math.round(x * 100) / 100;
@@ -2964,7 +3113,7 @@ function calendarPage(P) {
     });
   }
   function toast(msg, undo) {
-    var el = gid("toast");
+    var el = gid2("toast");
     if (!el) {
       el = document.createElement("div");
       el.id = "toast";
@@ -3037,7 +3186,7 @@ function calendarPage(P) {
     conn.s = s;
     conn.t = t;
     conn.at = Date.now();
-    var el = gid("sync");
+    var el = gid2("sync");
     if (el) {
       el.setAttribute("data-s", s);
       el.setAttribute("aria-label", t);
@@ -3065,7 +3214,7 @@ function calendarPage(P) {
     return h;
   }
   function paintConn() {
-    var b = gid("cnBody");
+    var b = gid2("cnBody");
     if (b) b.innerHTML = connBody();
   }
   setInterval(paintConn, 5e3);
@@ -3260,5 +3409,5 @@ function calendarPage(P) {
   function cmdMultiAsk(...a) {
     return PLANW.cmdMultiAsk(...a);
   }
-  globalThis.__yawmi = { p2: p23, key: key2, parse: parse3, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, CHART: chart_exports, REVIEWX: review_exports, PRAYX: pray_exports, SPENDX: spend_exports, DAYPANELX: daypanel_exports, DAYVIEWX: dayview_exports, MONTHVIEWX: monthview_exports, CARRYX: carry_exports, SLEEPX: sleep_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p23, key: key2, parse: parse3, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits: digits2, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, FINDX: find_exports, PLANWORDS: planwords_exports, CHART: chart_exports, REVIEWX: review_exports, PRAYX: pray_exports, SPENDX: spend_exports, DAYPANELX: daypanel_exports, DAYVIEWX: dayview_exports, MONTHVIEWX: monthview_exports, CARRYX: carry_exports, SLEEPX: sleep_exports, CAMPVIEWX: campview_exports, HABITSX: habits_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();
