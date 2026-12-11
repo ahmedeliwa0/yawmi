@@ -97,7 +97,7 @@ function feedDrop(fid){
   Object.keys(touched).forEach(function(k){ P.commit(k) });
   P.commit('goals');
 }
-function feedNew(url,name){
+function feedNew(url,name?){
   var id='f'+h32(String(url||name||'')+Date.now());
   P.feeds().push({id:id,name:name||P.feedHost(url),url:url||'',at:0,n:0,err:'',empty:false});
   P.commit('goals');

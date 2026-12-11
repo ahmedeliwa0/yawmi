@@ -46,7 +46,7 @@ export function shareLine(D: ShareDeps, f, it) {
   return JSON.stringify(it);
 }
 export function shareBuild(D: ShareDeps) {
-  var chosen = SHARE_SEC.filter(function (x) { return D.on[x[0]] }), tk = D.todayKey(), out = { app: 'يومي', exportedAt: new Date().toISOString(), upTo: tk, sections: chosen.map(function (x) { return x[0] }), days: {} };
+  var chosen = SHARE_SEC.filter(function (x) { return D.on[x[0]] }), tk = D.todayKey(), out: any = { app: 'يومي', exportedAt: new Date().toISOString(), upTo: tk, sections: chosen.map(function (x) { return x[0] }), days: {} };
   var fields = {}, lines = [], keys = Object.keys(D.days).filter(function (k) { return k <= tk }).sort(), i, j, c;
   chosen.forEach(function (x) { x[2].forEach(function (f) { fields[f] = x[0] }) });
   lines.push('بيانات يومي لحد ' + tk, 'اتصدّرت: ' + new Date().toLocaleString('ar-EG'), 'الأقسام: ' + chosen.map(function (x) { return x[1] }).join('، '), '');
@@ -83,16 +83,16 @@ export function shareDraw(D: ShareDeps) {
   e.innerHTML = h;
 }
 export function shareOpen(D: ShareDeps) {
-  shareClose(); SHARE_SEC.forEach(function (x) { D.on[x[0]] = true });
-  var e = document.createElement('div'); e.id = 'shareSheet'; document.body.appendChild(e); shareDraw();
+  shareClose(D); SHARE_SEC.forEach(function (x) { D.on[x[0]] = true });
+  var e = document.createElement('div'); e.id = 'shareSheet'; document.body.appendChild(e); shareDraw(D);
 }
 export function shareGo(D: ShareDeps) {
-  var b = shareBuild(), tk = D.todayKey(), nm = 'yawmi-' + tk;
+  var b = shareBuild(D), tk = D.todayKey(), nm = 'yawmi-' + tk;
   var files = [new File([b.text], nm + '.txt', { type: 'text/plain' }), new File([b.json], nm + '.json', { type: 'application/json' })];
-  var done = function () { D.toast('تمت المشاركة'); shareClose() };
+  var done = function () { D.toast('تمت المشاركة'); shareClose(D) };
   var dl = function () {
     files.forEach(function (f, i) { setTimeout(function () { var u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u) }, 4000) }, i * 400) });
-    D.toast('نزّلت الملفين'); shareClose();
+    D.toast('نزّلت الملفين'); shareClose(D);
   };
   try {
     if (navigator.canShare && navigator.canShare({ files: files })) { navigator.share({ files: files, title: 'بيانات يومي لحد ' + tk }).then(done).catch(function (er) { if (er && er.name === 'AbortError') return; dl() }); return }

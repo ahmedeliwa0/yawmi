@@ -1281,7 +1281,7 @@ var CMDNO = /^(لا|لاء|سيب|سيبها|سيبهم|سيبيه|بلاش|مش
 function guards(P) {
   function cmdLatin(x) {
     return String(x || "").replace(/[٠-٩]/g, function(d) {
-      return "٠١٢٣٤٥٦٧٨٩".indexOf(d);
+      return String("٠١٢٣٤٥٦٧٨٩".indexOf(d));
     });
   }
   function cmdDayNorm(x) {
@@ -1889,21 +1889,21 @@ function shareDraw(D) {
   e.innerHTML = h;
 }
 function shareOpen(D) {
-  shareClose();
+  shareClose(D);
   SHARE_SEC.forEach(function(x) {
     D.on[x[0]] = true;
   });
   var e = document.createElement("div");
   e.id = "shareSheet";
   document.body.appendChild(e);
-  shareDraw();
+  shareDraw(D);
 }
 function shareGo(D) {
-  var b = shareBuild(), tk = D.todayKey(), nm = "yawmi-" + tk;
+  var b = shareBuild(D), tk = D.todayKey(), nm = "yawmi-" + tk;
   var files = [new File([b.text], nm + ".txt", { type: "text/plain" }), new File([b.json], nm + ".json", { type: "application/json" })];
   var done = function() {
     D.toast("تمت المشاركة");
-    shareClose();
+    shareClose(D);
   };
   var dl = function() {
     files.forEach(function(f, i) {
@@ -1920,7 +1920,7 @@ function shareGo(D) {
       }, i * 400);
     });
     D.toast("نزّلت الملفين");
-    shareClose();
+    shareClose(D);
   };
   try {
     if (navigator.canShare && navigator.canShare({ files })) {
@@ -3024,8 +3024,8 @@ function calcFxm(D, a, b) {
 var PT_C = {};
 function calcPtimes(D, k) {
   if (PT_C[k]) return PT_C[k];
-  var p = k.split("-"), Y = +p[0], M = +p[1], D = +p[2], la = 28.4167, lo = 30.7833, R = Math.PI / 180;
-  var tz = -new Date(Y, M - 1, D, 12).getTimezoneOffset() / 60, jd = Date.UTC(Y, M - 1, D) / 864e5 + 24405875e-1 - lo / 360;
+  var p = k.split("-"), Y = +p[0], M = +p[1], DD = +p[2], la = 28.4167, lo = 30.7833, R = Math.PI / 180;
+  var tz = -new Date(Y, M - 1, DD, 12).getTimezoneOffset() / 60, jd = Date.UTC(Y, M - 1, DD) / 864e5 + 24405875e-1 - lo / 360;
   function sp(t) {
     var d = jd + t - 2451545, g = calcFxm(D, 357.529 + 0.98560028 * d, 360), q = calcFxm(D, 280.459 + 0.98564736 * d, 360), L = calcFxm(D, q + 1.915 * Math.sin(g * R) + 0.02 * Math.sin(2 * g * R), 360), e = 23.439 - 36e-8 * d, ra = calcFxm(D, Math.atan2(Math.cos(e * R) * Math.sin(L * R), Math.cos(L * R)) / R / 15, 24);
     return { dec: Math.asin(Math.sin(e * R) * Math.sin(L * R)) / R, eq: q / 15 - ra };
@@ -4103,7 +4103,7 @@ function tWatch(D, fresh) {
         tApply(D, r);
         tPull(D);
         setTimeout(function() {
-          tStatus(function(s) {
+          tStatus(D, function(s) {
             if (D.TRIP.warn) D.toast(D.TRIP.warn);
             else if (D.TRIP.hint && fresh !== false) D.toast(D.TRIP.hint);
             if (D.ui().tab === "fun") D.render();
@@ -6039,7 +6039,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.91" };
+  var APP_VER = { name: "0.1.92" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);

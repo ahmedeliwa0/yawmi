@@ -5,7 +5,7 @@
 /* what counts as a title lives in src/bar/titles.ts */
 var TITLES = TITLEX.titles({ cmdNorm:cmdNorm, cmdFind:cmdFind, cmdStripRaw:cmdStripRaw, get CMDSENT(){ return CMDSENT } });
 var CMD_VERB_SET = TITLES.CMD_VERB_SET;
-function cmdFindLoose(kind,ti,k){ return TITLES.cmdFindLoose(kind,ti,k) }
+function cmdFindLoose(kind,ti,k?){ return TITLES.cmdFindLoose(kind,ti,k) }
 function cmdTitleFix(t){ return TITLES.cmdTitleFix(t) }
 function cmdTitleOk(t,sent){ return TITLES.cmdTitleOk(t,sent) }
 /* the plan path lives in src/bar/plans.ts */

@@ -45,7 +45,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
     return { say: p.q };
   }
   if (p.intent === 'batch') {
-    var bplans = (p.plans || []).slice(), bres = D.cmdDo({ intent: 'multi', plans: bplans });
+    var bplans = (p.plans || []).slice(), bres = D.cmdDo({ intent: 'multi', plans: bplans } as any);
     var outl = [], bi, bw;
     for (bi = 0; bi < bplans.length; bi++) {
       bw = D.cmdDoneWords(bplans[bi]);
@@ -82,7 +82,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
     D.evSave(p.k, { id: id, t: p.title, s: ms, e: ms + 30 * 60000, cal: '', pid: '', loc: '', w: 'app' });
     D.last = { op: 'add', kind: 'event', k: p.k, id: id, name: p.title, time: p.time || null };
     var whenE = D.cmdWhenTxt(p);
-    var un2 = function () { D.evDrop(p.k, id); D.render() };
+    var un2: any = function () { D.evDrop(p.k, id); D.render() };
     un2.say = 'شلت موعد «' + p.title + '» من ' + whenE + '.';
     return {
       say: 'حجزتلك موعد «' + p.title + '» ' + whenE + '، وهينبهك في ميعاده.',
@@ -137,7 +137,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
     var whenD = kindD === 'event' && oldRec && oldRec.s ? D.cmdWhenTxt({ k: kd, time: D.cmdTimeFromMs(oldRec.s) })
       : kindD === 'task' && oldRec && oldRec.r ? D.cmdWhenTxt({ k: kd, time: D.cmdTimeFromR(oldRec.r) })
       : D.cmdDayPhrase(kd);
-    var un6 = function () {
+    var un6: any = function () {
         if (!oldRec) return;
         if (kindD === 'task') { D.editDay(kd).tasks.push(oldRec); D.commit(kd) }
         else if (kindD === 'event') { D.evSave(kd, oldRec) }
@@ -168,7 +168,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
       return { say: 'مفيش حاجة ألغيها — يمكن اتلغت خلاص.' };
     }
     var nounA = kdA === 'event' ? 'مواعيد' : kdA === 'task' ? 'مهام' : 'مصاريف';
-    var unA = function () {
+    var unA: any = function () {
       for (var z = 0; z < gone.length; z++) {
         var g = gone[z];
         if (kdA === 'event') D.evSave(ka, g);
@@ -190,7 +190,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
     (dt.tasks || []).forEach(function (x) { if (x.id === idk) { task = x; x.d = true } });
     D.commit(kk);
     if (!task) return { say: 'مش لاقي المهمة دي.' };
-    var un7 = function () { var dx2 = D.editDay(kk); (dx2.tasks || []).forEach(function (x) { if (x.id === idk) x.d = false }); D.commit(kk); D.render() };
+    var un7: any = function () { var dx2 = D.editDay(kk); (dx2.tasks || []).forEach(function (x) { if (x.id === idk) x.d = false }); D.commit(kk); D.render() };
     un7.say = 'رجعت «' + task.t + '» مش خلصانة.';
     return {
       say: 'علّمت «' + task.t + '» خلصت ✓' + (p.others ? ' (فيه ' + p.others + ' بنفس الاسم)' : ''),
@@ -211,7 +211,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
       var dsrc = D.editDay(oldK); dsrc.tasks = dsrc.tasks.filter(function (x) { return x.id !== idm }); D.commit(oldK);
       found.r = p.time ? D.p2(p.time.h) + ':' + D.p2(p.time.mi) : null;
       var ddst = D.editDay(km); ddst.tasks.push(found); D.commit(km);
-      var un3 = function () { var a = D.editDay(km); a.tasks = a.tasks.filter(function (x) { return x.id !== idm }); D.commit(km); found.r = oldR; D.editDay(oldK).tasks.push(found); D.commit(oldK); D.render() };
+      var un3: any = function () { var a = D.editDay(km); a.tasks = a.tasks.filter(function (x) { return x.id !== idm }); D.commit(km); found.r = oldR; D.editDay(oldK).tasks.push(found); D.commit(oldK); D.render() };
       un3.say = 'رجعت مهمة «' + oldT + '» لـ' + D.cmdWhenTxt({ k: oldK, time: D.cmdTimeFromR(oldR) }) + '.';
       return {
         say: 'غيّرت مهمة «' + oldT + '» لـ' + D.cmdWhenTxt(p) + '.',
@@ -233,7 +233,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
     var ns = new Date(targetK + 'T00:00:00').getTime() + (p.time.h * 60 + p.time.mi) * 60000;
     if (srcK2 !== targetK) D.evDrop(srcK2, idm);
     ev.s = ns; ev.e = ns + dur2; D.evSave(targetK, ev);
-    var un4 = function () {
+    var un4: any = function () {
       var cur = (D.getDay(targetK).evs || []).filter(function (x) { return x.id === idm })[0];
       if (!cur) return;
       if (srcK2 !== targetK) D.evDrop(targetK, idm);
@@ -258,7 +258,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
     if (p.intent === 'extend') ev3.e = (ev3.e || ev3.s) + p.ms;
     else { ev3.s = (ev3.s || 0) + p.ms; ev3.e = (ev3.e || 0) + p.ms }
     D.evSave(ke, ev3);
-    var un5 = function () { var e3 = (D.getDay(ke).evs || []).filter(function (x) { return x.id === ide })[0]; if (e3) { e3.s = os; e3.e = oe; D.evSave(ke, e3) } D.render() };
+    var un5: any = function () { var e3 = (D.getDay(ke).evs || []).filter(function (x) { return x.id === ide })[0]; if (e3) { e3.s = os; e3.e = oe; D.evSave(ke, e3) } D.render() };
     un5.say = 'رجعت «' + nm2 + '» لميعاده: ' + D.cmdWhenTxt({ k: ke, time: D.cmdTimeFromMs(os) }) + '.';
     return {
       say: (p.intent === 'extend' ? 'مدّيت «' + nm2 + '» ' + p.txt + '.' : (p.sign < 0 ? 'قدّمت «' : 'أجّلت «') + nm2 + '» ' + p.txt + '.') + ' بقى ' + D.cmdClockWords(D.cmdTimeFromMs(ev3.s)) + '.',

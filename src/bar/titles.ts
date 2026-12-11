@@ -15,7 +15,7 @@ export interface TitleDeps {
 }
 
 export function titles(P: TitleDeps) {
-function cmdFindLoose(kind, ti, k) {
+function cmdFindLoose(kind, ti, k?) {
   var hit = P.cmdFind(kind, ti, k), s2, toks, i, out = [];
   if (hit.length) return hit;
   s2 = P.cmdStripRaw(ti);
