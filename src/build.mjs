@@ -32,6 +32,7 @@ const head = `import { store, norm as storeNorm, getDay as storeGet, editDay as 
 import { buildReminders } from './data/reminders';
 import * as P from './bar/parse';
 import * as W from './bar/when';
+import * as X from './bar/exec';
 `;
 
 const scope = testMode
