@@ -11,3 +11,38 @@ declare var storeEdit: any;
 declare var storeSave: any;
 declare var storeLoad: any;
 declare var buildReminders: any;
+
+/* The build drops these module namespaces into the same page scope (src/build.mjs).
+   They are typed loosely on purpose: a part that still calls into them is either on its
+   way into a module or is glue, and each step tightens its own part. */
+declare var P: any;
+declare var W: any;
+declare var X: any;
+declare var C: any;
+declare var T: any;
+declare var G: any;
+declare var S: any;
+declare var V: any;
+declare var SH: any;
+declare var SHX: any;
+declare var B: any;
+declare var M: any;
+declare var K: any;
+declare var CMP: any;
+declare var ICS: any;
+declare var FEED: any;
+declare var CALG: any;
+declare var APPT: any;
+declare var PHONECALX: any;
+declare var CALPAGE_X: any;
+declare var GUARDX: any;
+declare var TITLEX: any;
+declare var PLANX: any;
+declare var LRN: any;
+declare var MET: any;
+/* platform bridges the parts reach for */
+declare var YawmiNative: any;
+declare var YAWMI: any;
+declare var edUI: any;
+declare var CAMPX: any;
+declare var DAYX: any;

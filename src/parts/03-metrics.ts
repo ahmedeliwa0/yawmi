@@ -252,7 +252,7 @@ function finishRide(km){
   var s=st.rideStart, e=st.rideEnd||Date.now(), sd=new Date(s), ed=new Date(e), tk=key(sd);
   var mins=Math.max(1,Math.min(Math.round((e-s)/60000),1440));
   var bad=rideCheck(km,mins); if(bad){toast(bad); commit('state'); return}
-  var rec={id:uid(),km:r2(Math.min(km,1000)),m:mins,s:p2(sd.getHours())+':'+p2(sd.getMinutes()),e:p2(ed.getHours())+':'+p2(ed.getMinutes())};
+  var rec: any = {id:uid(),km:r2(Math.min(km,1000)),m:mins,s:p2(sd.getHours())+':'+p2(sd.getMinutes()),e:p2(ed.getHours())+':'+p2(ed.getMinutes())};
   if(TRIP.path&&TRIP.path.length>1&&window.YawmiMap){try{rec.p=YawmiMap.enc(TRIP.path)}catch(e){}}
   editDay(tk).bike.push(rec);
   st.rideStart=null; st.rideEnd=null; TRIP.path=[];
@@ -477,7 +477,7 @@ function spendReview(A,P,mode){
     proChart('spend',items,{max:maxY,ticks:[0,maxY/2,maxY],fmt:function(t){return num(t)},color:'--spend',aria:'المصروفات',h:190,sel:defSel(gs,items,mode,ui.eAnchor),legend:'<span><i class="dot" style="background:var(--spend)"></i>'+(mode==='year'?'مصروفات كل شهر (جنيه)':'مصروفات كل يوم (جنيه)')+'</span>'})+
     (rows?'<div class="meters" style="margin-top:14px">'+rows+'</div>':'')+'</div>';
 }
-function agg(keys){
+function agg(keys): any {
   var r={n:keys.length,tracked:0,scoreSum:0,pray:0,done:0,total:0,per:[],bikeKm:0,bikeKmT:0,bikeMin:0,rides:0,bikeDays:0,spend:0,spendBy:{}};
   keys.forEach(function(k){
     var m=dayM(k), d=days[k]; r.per.push({k:k,m:m,d:d});
