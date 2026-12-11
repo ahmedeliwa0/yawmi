@@ -89,26 +89,14 @@ function campView(){
   return h+'</div></div>';
 }
 
-function openSleep(){
-  var tk=todayKey(), last=null;
-  [addDays(tk,-2),addDays(tk,-1),tk].forEach(function(k){var d=days[k]; if(!d) return; (d.ev||[]).forEach(function(e){if((e.k==='sleep'||e.k==='wake')&&(!last||e.at>last.at)) last=e})});
-  return (last&&last.k==='sleep')?{e:last}:null;
-}
-function slTxt(o){var st=o.e.at+36e5, n=Date.now(); return n<st?'الحساب يبدأ بعد '+dur(st-n):dur(n-st)}
-function sleepBox(){
-  var o=openSleep();
-  if(o) return '<div class="card slp"><div class="slr"><div><b>نهاية اليوم</b><small class="num">نايم · ضغطت '+clock(o.e.at)+' · الحساب من '+clock(o.e.at+36e5)+'</small></div><span class="num" id="slT">'+slTxt(o)+'</span></div><button class="btn sm primary" data-act="wakeup">صحيت</button></div>';
-  return '<div class="card slp"><div class="slr"><div><b>نهاية اليوم</b></div></div><button class="btn sm primary" data-act="sleepgo">هنام</button></div>';
-}
+/* the sleep marker lives in src/screens/sleep.ts */
+var SLEEP = SLEEPX.sleep({ addDays:addDays, clock:clock, get days(){ return days }, dur:dur, todayKey:todayKey });
+function openSleep(){ return SLEEP.openSleep() }
+function slTxt(o){ return SLEEP.slTxt(o) }
+function sleepBox(){ return SLEEP.sleepBox() }
+function sleepTot(...a:any[]){ return (SLEEP.sleepTot as any)(...a) }
+function sleepReview(...a:any[]){ return (SLEEP.sleepReview as any)(...a) }
 setInterval(function(){var e=gid('slT'), o=openSleep(); if(e&&o) e.textContent=slTxt(o)},30000);
-function sleepTot(keys){var tk=todayKey(), t=0, n=0; keys.forEach(function(k){if(k>tk) return; var d=days[k]; if(!d) return; (d.ev||[]).forEach(function(e){if(e.k==='wake'&&e.dur>0){t+=e.dur; n++}})}); return {t:t,n:n}}
-function sleepReview(keys,pkeys,mode){
-  var S=sleepTot(keys), P=sleepTot(pkeys);
-  if(!S.n) return '<div class="card"><h2>النوم</h2><div class="empty">مفيش نوم متسجل في الفترة دي.</div></div>';
-  var av=S.t/S.n, d='';
-  if(P.n&&mode!=='day'){var df=av-P.t/P.n; if(Math.abs(df)>=6e4) d='<small class="num" style="color:var('+(df>0?'--pc-pray':'--danger')+')">'+(df>0?'+':'−')+dur(Math.abs(df))+'</small>'}
-  return '<div class="card"><h2>النوم</h2><ul class="list"><li><span class="tx">إجمالي النوم</span><span class="meta num" style="font-size:16px;color:var(--ink)">'+dur(S.t)+'</span></li>'+(mode==='day'?'':'<li><span class="tx">متوسط الليلة <small class="num">'+S.n+' ليلة</small></span>'+d+'<span class="meta num" style="font-size:16px;color:var(--ink)">'+dur(av)+'</span></li>')+'</ul></div>';
-}
 function habLv(x){return (x.lv||[]).map(function(l){return (typeof l==='string')?{n:l,d:14}:{n:l.n,d:Math.max(1,+l.d||14)}})}
 function habStage(x){
   var L=habLv(x); if(!L.length) return null;

@@ -2311,6 +2311,56 @@ function carry(P) {
   return { carryLink, carryMove, carryPage, carryReview };
 }
 
+// src/screens/sleep.ts
+function sleep(P) {
+  function openSleep() {
+    var tk = P.todayKey(), last = null;
+    [P.addDays(tk, -2), P.addDays(tk, -1), tk].forEach(function(k) {
+      var d = P.days[k];
+      if (!d) return;
+      (d.ev || []).forEach(function(e) {
+        if ((e.k === "sleep" || e.k === "wake") && (!last || e.at > last.at)) last = e;
+      });
+    });
+    return last && last.k === "sleep" ? { e: last } : null;
+  }
+  function slTxt(o) {
+    var st = o.e.at + 36e5, n = Date.now();
+    return n < st ? "الحساب يبدأ بعد " + P.dur(st - n) : P.dur(n - st);
+  }
+  function sleepBox() {
+    var o = openSleep();
+    if (o) return '<div class="card slp"><div class="slr"><div><b>نهاية اليوم</b><small class="num">نايم · ضغطت ' + P.clock(o.e.at) + " · الحساب من " + P.clock(o.e.at + 36e5) + '</small></div><span class="num" id="slT">' + slTxt(o) + '</span></div><button class="btn sm primary" data-act="wakeup">صحيت</button></div>';
+    return '<div class="card slp"><div class="slr"><div><b>نهاية اليوم</b></div></div><button class="btn sm primary" data-act="sleepgo">هنام</button></div>';
+  }
+  function sleepTot(keys) {
+    var tk = P.todayKey(), t = 0, n = 0;
+    keys.forEach(function(k) {
+      if (k > tk) return;
+      var d = P.days[k];
+      if (!d) return;
+      (d.ev || []).forEach(function(e) {
+        if (e.k === "wake" && e.dur > 0) {
+          t += e.dur;
+          n++;
+        }
+      });
+    });
+    return { t, n };
+  }
+  function sleepReview(keys, pkeys, mode) {
+    var S = sleepTot(keys), P2 = sleepTot(pkeys);
+    if (!S.n) return '<div class="card"><h2>النوم</h2><div class="empty">مفيش نوم متسجل في الفترة دي.</div></div>';
+    var av = S.t / S.n, d = "";
+    if (P2.n && mode !== "day") {
+      var df = av - P2.t / P2.n;
+      if (Math.abs(df) >= 6e4) d = '<small class="num" style="color:var(' + (df > 0 ? "--pc-pray" : "--danger") + ')">' + (df > 0 ? "+" : "−") + P2.dur(Math.abs(df)) + "</small>";
+    }
+    return '<div class="card"><h2>النوم</h2><ul class="list"><li><span class="tx">إجمالي النوم</span><span class="meta num" style="font-size:16px;color:var(--ink)">' + P2.dur(S.t) + "</span></li>" + (mode === "day" ? "" : '<li><span class="tx">متوسط الليلة <small class="num">' + S.n + " ليلة</small></span>" + d + '<span class="meta num" style="font-size:16px;color:var(--ink)">' + P2.dur(av) + "</span></li>") + "</ul></div>";
+  }
+  return { openSleep, slTxt, sleepBox, sleepTot, sleepReview };
+}
+
 // src/screens/moments.ts
 function normMom(D, d, id) {
   d = d || {};
@@ -3668,7 +3718,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.73" };
+  var APP_VER = { name: "0.1.74" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -5688,55 +5738,28 @@ function campActions(P) {
     }).join("") + "</ul>";
     return h + "</div></div>";
   }
+  var SLEEP = sleep({ addDays: addDays2, clock, get days() {
+    return days;
+  }, dur, todayKey: todayKey3 });
   function openSleep() {
-    var tk = todayKey3(), last = null;
-    [addDays2(tk, -2), addDays2(tk, -1), tk].forEach(function(k) {
-      var d = days[k];
-      if (!d) return;
-      (d.ev || []).forEach(function(e) {
-        if ((e.k === "sleep" || e.k === "wake") && (!last || e.at > last.at)) last = e;
-      });
-    });
-    return last && last.k === "sleep" ? { e: last } : null;
+    return SLEEP.openSleep();
   }
   function slTxt(o) {
-    var st2 = o.e.at + 36e5, n = Date.now();
-    return n < st2 ? "الحساب يبدأ بعد " + dur(st2 - n) : dur(n - st2);
+    return SLEEP.slTxt(o);
   }
   function sleepBox() {
-    var o = openSleep();
-    if (o) return '<div class="card slp"><div class="slr"><div><b>نهاية اليوم</b><small class="num">نايم · ضغطت ' + clock(o.e.at) + " · الحساب من " + clock(o.e.at + 36e5) + '</small></div><span class="num" id="slT">' + slTxt(o) + '</span></div><button class="btn sm primary" data-act="wakeup">صحيت</button></div>';
-    return '<div class="card slp"><div class="slr"><div><b>نهاية اليوم</b></div></div><button class="btn sm primary" data-act="sleepgo">هنام</button></div>';
+    return SLEEP.sleepBox();
+  }
+  function sleepTot(...a) {
+    return SLEEP.sleepTot(...a);
+  }
+  function sleepReview(...a) {
+    return SLEEP.sleepReview(...a);
   }
   setInterval(function() {
     var e = gid("slT"), o = openSleep();
     if (e && o) e.textContent = slTxt(o);
   }, 3e4);
-  function sleepTot(keys) {
-    var tk = todayKey3(), t = 0, n = 0;
-    keys.forEach(function(k) {
-      if (k > tk) return;
-      var d = days[k];
-      if (!d) return;
-      (d.ev || []).forEach(function(e) {
-        if (e.k === "wake" && e.dur > 0) {
-          t += e.dur;
-          n++;
-        }
-      });
-    });
-    return { t, n };
-  }
-  function sleepReview(keys, pkeys, mode) {
-    var S = sleepTot(keys), P = sleepTot(pkeys);
-    if (!S.n) return '<div class="card"><h2>النوم</h2><div class="empty">مفيش نوم متسجل في الفترة دي.</div></div>';
-    var av = S.t / S.n, d = "";
-    if (P.n && mode !== "day") {
-      var df = av - P.t / P.n;
-      if (Math.abs(df) >= 6e4) d = '<small class="num" style="color:var(' + (df > 0 ? "--pc-pray" : "--danger") + ')">' + (df > 0 ? "+" : "−") + dur(Math.abs(df)) + "</small>";
-    }
-    return '<div class="card"><h2>النوم</h2><ul class="list"><li><span class="tx">إجمالي النوم</span><span class="meta num" style="font-size:16px;color:var(--ink)">' + dur(S.t) + "</span></li>" + (mode === "day" ? "" : '<li><span class="tx">متوسط الليلة <small class="num">' + S.n + " ليلة</small></span>" + d + '<span class="meta num" style="font-size:16px;color:var(--ink)">' + dur(av) + "</span></li>") + "</ul></div>";
-  }
   function habLv(x) {
     return (x.lv || []).map(function(l) {
       return typeof l === "string" ? { n: l, d: 14 } : { n: l.n, d: Math.max(1, +l.d || 14) };
