@@ -78,8 +78,8 @@ function loadLocal(normMom2) {
 
 // src/data/reminders.ts
 var TIME = /^\d{1,2}:\d{2}$/;
-function passed(t, now, remMins) {
-  return now.getHours() * 60 + now.getMinutes() - remMins(t) > 3;
+function passed(t, now, remMins2) {
+  return now.getHours() * 60 + now.getMinutes() - remMins2(t) > 3;
 }
 function buildReminders(days2, goals, now, d) {
   const out = [];
@@ -206,6 +206,31 @@ function monthWeeks(y, m) {
     s = addDays(s, 7);
   }
   return out;
+}
+
+// src/core/time.ts
+var time_exports = {};
+__export(time_exports, {
+  hhmm: () => hhmm,
+  remMins: () => remMins,
+  remPad: () => remPad,
+  remPassed: () => remPassed
+});
+function hhmm(h, fxm) {
+  var v = fxm(h + 0.5 / 60, 24), H = Math.floor(v);
+  return p22(H) + ":" + p22(Math.floor((v - H) * 60));
+}
+function remPad(t) {
+  var a = String(t).split(":");
+  return p22(+a[0]) + ":" + p22(+a[1]);
+}
+function remMins(t) {
+  var a = String(t).split(":");
+  return +a[0] * 60 + +a[1];
+}
+function remPassed(t) {
+  var n = /* @__PURE__ */ new Date();
+  return n.getHours() * 60 + n.getMinutes() - remMins(t) > 3;
 }
 
 // src/bar/parse.ts
@@ -2135,7 +2160,7 @@ function calendarPage(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.60" };
+  var APP_VER = { name: "0.1.61" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -2665,5 +2690,5 @@ function calendarPage(P) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();

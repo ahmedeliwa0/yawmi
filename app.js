@@ -72,8 +72,8 @@ function loadLocal(normMom2) {
 
 // src/data/reminders.ts
 var TIME = /^\d{1,2}:\d{2}$/;
-function passed(t, now, remMins) {
-  return now.getHours() * 60 + now.getMinutes() - remMins(t) > 3;
+function passed(t, now, remMins2) {
+  return now.getHours() * 60 + now.getMinutes() - remMins2(t) > 3;
 }
 function buildReminders(days, goals, now, d) {
   const out = [];
@@ -181,6 +181,24 @@ function monthWeeks(y, m) {
     s = addDays(s, 7);
   }
   return out;
+}
+
+// src/core/time.ts
+function hhmm(h, fxm) {
+  var v = fxm(h + 0.5 / 60, 24), H = Math.floor(v);
+  return p22(H) + ":" + p22(Math.floor((v - H) * 60));
+}
+function remPad(t) {
+  var a = String(t).split(":");
+  return p22(+a[0]) + ":" + p22(+a[1]);
+}
+function remMins(t) {
+  var a = String(t).split(":");
+  return +a[0] * 60 + +a[1];
+}
+function remPassed(t) {
+  var n = /* @__PURE__ */ new Date();
+  return n.getHours() * 60 + n.getMinutes() - remMins(t) > 3;
 }
 
 // src/bar/parse.ts
@@ -3043,7 +3061,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.61" };
+  var APP_VER = { name: "0.1.62" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -3288,22 +3306,17 @@ function campActions(P) {
     else setStatus("ok", "متزامن");
   }
   var remT = null;
-  function hhmm(h) {
-    h = fxm(h + 0.5 / 60, 24);
-    var H = Math.floor(h);
-    return p23(H) + ":" + p23(Math.floor((h - H) * 60));
+  function hhmm2(h) {
+    return hhmm(h, fxm);
   }
-  function remPad(t) {
-    var a = String(t).split(":");
-    return p23(+a[0]) + ":" + p23(+a[1]);
+  function remPad2(t) {
+    return remPad(t);
   }
-  function remMins(t) {
-    var a = String(t).split(":");
-    return +a[0] * 60 + +a[1];
+  function remMins2(t) {
+    return remMins(t);
   }
-  function remPassed(t) {
-    var n = /* @__PURE__ */ new Date();
-    return n.getHours() * 60 + n.getMinutes() - remMins(t) > 3;
+  function remPassed2(t) {
+    return remPassed(t);
   }
   function remItems() {
     return buildReminders(days, goals, /* @__PURE__ */ new Date(), {
@@ -3316,9 +3329,9 @@ function campActions(P) {
       WRD: WRD2,
       glowC,
       habEnd,
-      hhmm,
-      remPad,
-      remMins
+      hhmm: hhmm2,
+      remPad: remPad2,
+      remMins: remMins2
     });
   }
   function syncRem() {
@@ -8304,7 +8317,7 @@ function campActions(P) {
     if (!t || !t.getAttribute || t.getAttribute("data-wr") === null) return;
     var key3 = t.getAttribute("data-wr"), v = String(t.value || "").trim();
     if (!goals.wr || typeof goals.wr !== "object") goals.wr = {};
-    if (/^\d{1,2}:\d{2}$/.test(v)) goals.wr[key3] = remPad(v);
+    if (/^\d{1,2}:\d{2}$/.test(v)) goals.wr[key3] = remPad2(v);
     else delete goals.wr[key3];
     goals.u = Date.now();
     saveLocal2();
@@ -8454,7 +8467,7 @@ function campActions(P) {
     if (d.getAttribute("data-native") === "1" || d.textContent) return;
     d.textContent = "الإصدار " + APP_VER.name;
   }
-  window.YawmiApp = { remItems, ptimes, getDay: getDay3, addDays: addDays2, todayKey: todayKey2, hhmm, remPad, remPassed, PR: PR2, WRD: WRD2, goals: function() {
+  window.YawmiApp = { remItems, ptimes, getDay: getDay3, addDays: addDays2, todayKey: todayKey2, hhmm: hhmm2, remPad: remPad2, remPassed: remPassed2, PR: PR2, WRD: WRD2, goals: function() {
     return goals;
   }, days: function() {
     return days;

@@ -47,3 +47,4 @@ declare var edUI: any;
 declare var CAMPX: any;
 declare var DAYX: any;
 declare var CORE: any;
+declare var TIME: any;
