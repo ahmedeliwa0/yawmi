@@ -1008,6 +1008,177 @@ function edOpen(D, kind, id) {
   }
 }
 
+// src/screens/share.ts
+var SHARE_SEC = [
+  ["cal", "التقويم والمهام", ["evs", "tasks"]],
+  ["spend", "المصاريف", ["expenses", "cash"]],
+  ["trips", "الرحلات", ["bike"]],
+  ["pray", "الصلاة والأذكار", ["pray", "wd"]],
+  ["habits", "العادات والأهداف", ["hb", "glow", "cg"]],
+  ["study", "الدراسة", ["study"]],
+  ["notes", "الملاحظات واللحظات", ["notes"]],
+  ["perf", "الأداء والمراجعة", ["rv"]],
+  ["events", "الأحداث (نوم وأكل وغيره)", ["ev"]]
+];
+var SHARE_ON = {};
+function shareEmpty(v) {
+  return v == null || v === "" || v instanceof Array && !v.length || typeof v === "object" && !(v instanceof Array) && !Object.keys(v).length;
+}
+function shareClock(D, ms) {
+  var d = new Date(ms);
+  return D.p2(d.getHours()) + ":" + D.p2(d.getMinutes());
+}
+function shareLine(D, f, it) {
+  if (f === "evs") return it.del ? "" : "موعد " + shareClock(D, it.s) + " " + (it.t || "");
+  if (f === "tasks") return "مهمة " + (it.d ? "[تمت] " : "") + (it.t || "") + (it.r ? " " + it.r : "");
+  if (f === "expenses") return "مصروف " + (it.a || 0) + " جنيه " + (it.n || it.c || "") + (it.at ? " " + it.at : "");
+  if (f === "bike") return "رحلة " + (it.km || 0) + " كم في " + (it.m || 0) + " دقيقة" + (it.s ? " من " + it.s + " لـ " + (it.e || "") : "");
+  if (f === "notes") return "ملاحظة " + (it.at ? it.at + " " : "") + (it.t || "");
+  if (f === "study") return "دراسة " + Object.keys(it || {}).filter(function(x) {
+    return x !== "id" && it[x] !== "" && it[x] != null;
+  }).map(function(x) {
+    return x + ": " + it[x];
+  }).join("، ");
+  if (f === "ev") return "حدث " + (it.k || "") + (it.at ? " " + shareClock(D, it.at) : "");
+  return JSON.stringify(it);
+}
+function shareBuild(D) {
+  var chosen = SHARE_SEC.filter(function(x) {
+    return D.on[x[0]];
+  }), tk = D.todayKey(), out = { app: "يومي", exportedAt: (/* @__PURE__ */ new Date()).toISOString(), upTo: tk, sections: chosen.map(function(x) {
+    return x[0];
+  }), days: {} };
+  var fields = {}, lines = [], keys = Object.keys(D.days).filter(function(k) {
+    return k <= tk;
+  }).sort(), i, j, c;
+  chosen.forEach(function(x) {
+    x[2].forEach(function(f) {
+      fields[f] = x[0];
+    });
+  });
+  lines.push("بيانات يومي لحد " + tk, "اتصدّرت: " + (/* @__PURE__ */ new Date()).toLocaleString("ar-EG"), "الأقسام: " + chosen.map(function(x) {
+    return x[1];
+  }).join("، "), "");
+  keys.forEach(function(k) {
+    var d = D.days[k] || {}, rec = {}, ls = [];
+    Object.keys(fields).forEach(function(f) {
+      var v = d[f];
+      if (shareEmpty(v)) return;
+      if (f === "bike") v = v.map(function(b) {
+        var o = {};
+        Object.keys(b).forEach(function(q) {
+          if (q !== "p") o[q] = b[q];
+        });
+        return o;
+      });
+      rec[f] = v;
+      if (v instanceof Array) v.forEach(function(it) {
+        var l = shareLine(D, f, it);
+        if (l) ls.push(l);
+      });
+      else if (f === "cash") ls.push("الكاش " + v);
+      else if (f === "pray") ls.push("الصلاة: " + D.PR.filter(function(x) {
+        return v[x[0]];
+      }).map(function(x) {
+        return x[1];
+      }).join("، "));
+      else if (f === "wd") ls.push("الأذكار والورد: " + D.WRD.filter(function(x) {
+        return v[x[0]];
+      }).map(function(x) {
+        return x[1];
+      }).join("، "));
+      else if (f === "rv") ls.push("المراجعة: الطاقة " + (v.e || "-") + "/5، المزاج " + (v.m || "-") + "/5، التركيز " + (v.f || "-") + "/5" + (v.l ? " · " + v.l : ""));
+      else ls.push(f + ": " + Object.keys(v).map(function(q) {
+        return q + "=" + (typeof v[q] === "object" ? JSON.stringify(v[q]) : v[q]);
+      }).join("، "));
+    });
+    if (Object.keys(rec).length) {
+      out.days[k] = rec;
+      lines.push("== " + k + " ==", ls.join("\n"), "");
+    }
+  });
+  if (D.on.habits) out.goals = D.goals;
+  if (D.on.notes) {
+    out.moments = Object.keys(D.moms).map(function(i2) {
+      var m = D.moms[i2];
+      return { k: m.k, at: m.at, t: m.t };
+    }).filter(function(m) {
+      return m.k <= tk;
+    });
+    out.moments.forEach(function(m) {
+      lines.push("لحظة " + m.k + " " + (m.at || "") + ": " + (m.t || ""));
+    });
+  }
+  var n = Object.keys(out.days).length;
+  lines.splice(3, 0, "عدد الأيام: " + n);
+  return { json: JSON.stringify(out, null, 1), text: lines.join("\n"), days: n };
+}
+function shareClose(D) {
+  var e = D.gid("shareSheet");
+  if (e) e.remove();
+}
+function shareDraw(D) {
+  var e = D.gid("shareSheet");
+  if (!e) return;
+  var all = SHARE_SEC.every(function(x) {
+    return D.on[x[0]];
+  });
+  var h = '<div class="shp" role="dialog" aria-label="مشاركة البيانات"><div class="shh"><b>مشاركة البيانات</b><button type="button" data-act="shareclose" aria-label="إغلاق">✕</button></div><div class="shd">كل اللي اتسجل لحد النهارده ' + D.cmdDigits((/* @__PURE__ */ new Date()).getDate()) + " " + D.MONTHS[(/* @__PURE__ */ new Date()).getMonth()] + '. بتختار تبعته فين بنفسك.</div><button type="button" class="shi" data-act="shareall" aria-pressed="' + all + '"><span class="shk">' + (all ? "✓" : "") + '</span>كل البيانات</button><div class="shs">';
+  SHARE_SEC.forEach(function(x) {
+    h += '<button type="button" class="shi" data-act="sharetog" data-arg="' + x[0] + '" aria-pressed="' + !!D.on[x[0]] + '"><span class="shk">' + (D.on[x[0]] ? "✓" : "") + "</span>" + x[1] + "</button>";
+  });
+  h += '</div><button type="button" class="shg" data-act="sharego"' + (SHARE_SEC.some(function(x) {
+    return D.on[x[0]];
+  }) ? "" : " disabled") + ">مشاركة</button></div>";
+  e.innerHTML = h;
+}
+function shareOpen(D) {
+  shareClose();
+  SHARE_SEC.forEach(function(x) {
+    D.on[x[0]] = true;
+  });
+  var e = document.createElement("div");
+  e.id = "shareSheet";
+  document.body.appendChild(e);
+  shareDraw();
+}
+function shareGo(D) {
+  var b = shareBuild(), tk = D.todayKey(), nm = "yawmi-" + tk;
+  var files = [new File([b.text], nm + ".txt", { type: "text/plain" }), new File([b.json], nm + ".json", { type: "application/json" })];
+  var done = function() {
+    D.toast("تمت المشاركة");
+    shareClose();
+  };
+  var dl = function() {
+    files.forEach(function(f, i) {
+      setTimeout(function() {
+        var u = URL.createObjectURL(f), a = document.createElement("a");
+        a.href = u;
+        a.download = f.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function() {
+          URL.revokeObjectURL(u);
+        }, 4e3);
+      }, i * 400);
+    });
+    D.toast("نزّلت الملفين");
+    shareClose();
+  };
+  try {
+    if (navigator.canShare && navigator.canShare({ files })) {
+      navigator.share({ files, title: "بيانات يومي لحد " + tk }).then(done).catch(function(er) {
+        if (er && er.name === "AbortError") return;
+        dl();
+      });
+      return;
+    }
+  } catch (er) {
+  }
+  dl();
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -5946,26 +6117,26 @@ function edOpen(D, kind, id) {
       setTab("moments");
     },
     shareopen: function() {
-      shareOpen();
+      shareOpen2();
     },
     shareclose: function() {
-      shareClose();
+      shareClose2();
     },
     sharetog: function(a) {
-      SHARE_ON[a] = !SHARE_ON[a];
-      shareDraw();
+      SHARE_ON2[a] = !SHARE_ON2[a];
+      shareDraw2();
     },
     shareall: function() {
-      var on = !SHARE_SEC.every(function(x) {
-        return SHARE_ON[x[0]];
+      var on = !SHARE_SEC2.every(function(x) {
+        return SHARE_ON2[x[0]];
       });
-      SHARE_SEC.forEach(function(x) {
-        SHARE_ON[x[0]] = on;
+      SHARE_SEC2.forEach(function(x) {
+        SHARE_ON2[x[0]] = on;
       });
-      shareDraw();
+      shareDraw2();
     },
     sharego: function() {
-      shareGo();
+      shareGo2();
     },
     gocarry: function() {
       ui.dsub = "carry";
@@ -8552,174 +8723,61 @@ function edOpen(D, kind, id) {
       cmdDone(raw, res);
     });
   }
-  var SHARE_SEC = [
-    ["cal", "التقويم والمهام", ["evs", "tasks"]],
-    ["spend", "المصاريف", ["expenses", "cash"]],
-    ["trips", "الرحلات", ["bike"]],
-    ["pray", "الصلاة والأذكار", ["pray", "wd"]],
-    ["habits", "العادات والأهداف", ["hb", "glow", "cg"]],
-    ["study", "الدراسة", ["study"]],
-    ["notes", "الملاحظات واللحظات", ["notes"]],
-    ["perf", "الأداء والمراجعة", ["rv"]],
-    ["events", "الأحداث (نوم وأكل وغيره)", ["ev"]]
-  ];
-  var SHARE_ON = {};
-  function shareEmpty(v) {
-    return v == null || v === "" || v instanceof Array && !v.length || typeof v === "object" && !(v instanceof Array) && !Object.keys(v).length;
-  }
-  function shareClock(ms) {
-    var d = new Date(ms);
-    return p2(d.getHours()) + ":" + p2(d.getMinutes());
-  }
-  function shareLine(f, it) {
-    if (f === "evs") return it.del ? "" : "موعد " + shareClock(it.s) + " " + (it.t || "");
-    if (f === "tasks") return "مهمة " + (it.d ? "[تمت] " : "") + (it.t || "") + (it.r ? " " + it.r : "");
-    if (f === "expenses") return "مصروف " + (it.a || 0) + " جنيه " + (it.n || it.c || "") + (it.at ? " " + it.at : "");
-    if (f === "bike") return "رحلة " + (it.km || 0) + " كم في " + (it.m || 0) + " دقيقة" + (it.s ? " من " + it.s + " لـ " + (it.e || "") : "");
-    if (f === "notes") return "ملاحظة " + (it.at ? it.at + " " : "") + (it.t || "");
-    if (f === "study") return "دراسة " + Object.keys(it || {}).filter(function(x) {
-      return x !== "id" && it[x] !== "" && it[x] != null;
-    }).map(function(x) {
-      return x + ": " + it[x];
-    }).join("، ");
-    if (f === "ev") return "حدث " + (it.k || "") + (it.at ? " " + shareClock(it.at) : "");
-    return JSON.stringify(it);
-  }
-  function shareBuild() {
-    var chosen = SHARE_SEC.filter(function(x) {
-      return SHARE_ON[x[0]];
-    }), tk = todayKey(), out = { app: "يومي", exportedAt: (/* @__PURE__ */ new Date()).toISOString(), upTo: tk, sections: chosen.map(function(x) {
-      return x[0];
-    }), days: {} };
-    var fields = {}, lines = [], keys = Object.keys(days).filter(function(k) {
-      return k <= tk;
-    }).sort(), i, j, c;
-    chosen.forEach(function(x) {
-      x[2].forEach(function(f) {
-        fields[f] = x[0];
-      });
-    });
-    lines.push("بيانات يومي لحد " + tk, "اتصدّرت: " + (/* @__PURE__ */ new Date()).toLocaleString("ar-EG"), "الأقسام: " + chosen.map(function(x) {
-      return x[1];
-    }).join("، "), "");
-    keys.forEach(function(k) {
-      var d = days[k] || {}, rec = {}, ls = [];
-      Object.keys(fields).forEach(function(f) {
-        var v = d[f];
-        if (shareEmpty(v)) return;
-        if (f === "bike") v = v.map(function(b) {
-          var o = {};
-          Object.keys(b).forEach(function(q) {
-            if (q !== "p") o[q] = b[q];
-          });
-          return o;
-        });
-        rec[f] = v;
-        if (v instanceof Array) v.forEach(function(it) {
-          var l = shareLine(f, it);
-          if (l) ls.push(l);
-        });
-        else if (f === "cash") ls.push("الكاش " + v);
-        else if (f === "pray") ls.push("الصلاة: " + PR.filter(function(x) {
-          return v[x[0]];
-        }).map(function(x) {
-          return x[1];
-        }).join("، "));
-        else if (f === "wd") ls.push("الأذكار والورد: " + WRD.filter(function(x) {
-          return v[x[0]];
-        }).map(function(x) {
-          return x[1];
-        }).join("، "));
-        else if (f === "rv") ls.push("المراجعة: الطاقة " + (v.e || "-") + "/5، المزاج " + (v.m || "-") + "/5، التركيز " + (v.f || "-") + "/5" + (v.l ? " · " + v.l : ""));
-        else ls.push(f + ": " + Object.keys(v).map(function(q) {
-          return q + "=" + (typeof v[q] === "object" ? JSON.stringify(v[q]) : v[q]);
-        }).join("، "));
-      });
-      if (Object.keys(rec).length) {
-        out.days[k] = rec;
-        lines.push("== " + k + " ==", ls.join("\n"), "");
-      }
-    });
-    if (SHARE_ON.habits) out.goals = goals;
-    if (SHARE_ON.notes) {
-      out.moments = Object.keys(moms).map(function(i2) {
-        var m = moms[i2];
-        return { k: m.k, at: m.at, t: m.t };
-      }).filter(function(m) {
-        return m.k <= tk;
-      });
-      out.moments.forEach(function(m) {
-        lines.push("لحظة " + m.k + " " + (m.at || "") + ": " + (m.t || ""));
-      });
+  var SHARE_DEPS = {
+    p2,
+    todayKey,
+    cmdDigits: cmdDigits2,
+    gid,
+    toast,
+    MONTHS,
+    PR,
+    WRD,
+    days: function() {
+      return days;
+    },
+    goals: function() {
+      return goals;
+    },
+    moms: function() {
+      return moms;
+    },
+    get on() {
+      return SHARE_ON2;
+    },
+    set on(v) {
+      SHARE_ON2 = v;
+    },
+    doc: function() {
+      return document;
+    },
+    nav: function() {
+      return navigator;
     }
-    var n = Object.keys(out.days).length;
-    lines.splice(3, 0, "عدد الأيام: " + n);
-    return { json: JSON.stringify(out, null, 1), text: lines.join("\n"), days: n };
+  };
+  var SHARE_SEC2 = SHARE_SEC, SHARE_ON2 = SHARE_ON;
+  function shareEmpty2(v) {
+    return shareEmpty(v);
   }
-  function shareClose() {
-    var e = gid("shareSheet");
-    if (e) e.remove();
+  function shareClock2(ms) {
+    return shareClock(SHARE_DEPS, ms);
   }
-  function shareDraw() {
-    var e = gid("shareSheet");
-    if (!e) return;
-    var all = SHARE_SEC.every(function(x) {
-      return SHARE_ON[x[0]];
-    });
-    var h = '<div class="shp" role="dialog" aria-label="مشاركة البيانات"><div class="shh"><b>مشاركة البيانات</b><button type="button" data-act="shareclose" aria-label="إغلاق">✕</button></div><div class="shd">كل اللي اتسجل لحد النهارده ' + cmdDigits2((/* @__PURE__ */ new Date()).getDate()) + " " + MONTHS[(/* @__PURE__ */ new Date()).getMonth()] + '. بتختار تبعته فين بنفسك.</div><button type="button" class="shi" data-act="shareall" aria-pressed="' + all + '"><span class="shk">' + (all ? "✓" : "") + '</span>كل البيانات</button><div class="shs">';
-    SHARE_SEC.forEach(function(x) {
-      h += '<button type="button" class="shi" data-act="sharetog" data-arg="' + x[0] + '" aria-pressed="' + !!SHARE_ON[x[0]] + '"><span class="shk">' + (SHARE_ON[x[0]] ? "✓" : "") + "</span>" + x[1] + "</button>";
-    });
-    h += '</div><button type="button" class="shg" data-act="sharego"' + (SHARE_SEC.some(function(x) {
-      return SHARE_ON[x[0]];
-    }) ? "" : " disabled") + ">مشاركة</button></div>";
-    e.innerHTML = h;
+  function shareLine2(f, it) {
+    return shareLine(SHARE_DEPS, f, it);
   }
-  function shareOpen() {
-    shareClose();
-    SHARE_SEC.forEach(function(x) {
-      SHARE_ON[x[0]] = true;
-    });
-    var e = document.createElement("div");
-    e.id = "shareSheet";
-    document.body.appendChild(e);
-    shareDraw();
+  function shareBuild2() {
+    return shareBuild(SHARE_DEPS);
   }
-  function shareGo() {
-    var b = shareBuild(), tk = todayKey(), nm = "yawmi-" + tk;
-    var files = [new File([b.text], nm + ".txt", { type: "text/plain" }), new File([b.json], nm + ".json", { type: "application/json" })];
-    var done = function() {
-      toast("تمت المشاركة");
-      shareClose();
-    };
-    var dl = function() {
-      files.forEach(function(f, i) {
-        setTimeout(function() {
-          var u = URL.createObjectURL(f), a = document.createElement("a");
-          a.href = u;
-          a.download = f.name;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(function() {
-            URL.revokeObjectURL(u);
-          }, 4e3);
-        }, i * 400);
-      });
-      toast("نزّلت الملفين");
-      shareClose();
-    };
-    try {
-      if (navigator.canShare && navigator.canShare({ files })) {
-        navigator.share({ files, title: "بيانات يومي لحد " + tk }).then(done).catch(function(er) {
-          if (er && er.name === "AbortError") return;
-          dl();
-        });
-        return;
-      }
-    } catch (er) {
-    }
-    dl();
+  function shareClose2() {
+    return shareClose(SHARE_DEPS);
+  }
+  function shareDraw2() {
+    return shareDraw(SHARE_DEPS);
+  }
+  function shareOpen2() {
+    return shareOpen(SHARE_DEPS);
+  }
+  function shareGo2() {
+    return shareGo(SHARE_DEPS);
   }
   (function() {
     var n = /* @__PURE__ */ new Date();
