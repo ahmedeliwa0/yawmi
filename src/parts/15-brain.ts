@@ -20,7 +20,7 @@ function aiRetry(raw,retried,withIndex){ return PLANS.aiRetry(raw,retried,withIn
 function cmdPlanOk(p,sent){ return PLANS.cmdPlanOk(p,sent) }
 function cmdStraight(p){ return PLANS.cmdStraight(p) }
 function cmdPreview(p){ return PLANS.cmdPreview(p) }
-function cmdSend(txt){ return PLANS.cmdSend(txt) }
+function cmdSend(txt?){ return PLANS.cmdSend(txt) }
 
 /* Send a compact index only when the model asks for it. */
 /* Time period guard: the model may misread «مش الصبح» or guess a bare hour. */

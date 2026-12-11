@@ -77,7 +77,7 @@ var norm:any = storeNorm, getDay:any = storeGet, editDay:any = storeEdit;
 function saveLocal(){ storeSave(lsFull) }
 function loadLocal(){ storeLoad(normMom) }
 /* ---------- storage ---------- */
-function lsFull(){ if(saveLocal.w) return; saveLocal.w=1; setTimeout(function(){saveLocal.w=0},60000); setTimeout(function(){toast('مساحة الجهاز امتلأت')},0) }
+function lsFull(){ if((saveLocal as any).w) return; (saveLocal as any).w=1; setTimeout(function(){(saveLocal as any).w=0},60000); setTimeout(function(){toast('مساحة الجهاز امتلأت')},0) }
 var conn:any={s:'wait',t:'جاري الاتصال',at:0,lastUp:0};
 function agoTxt(ts){
   if(!ts) return 'لسه';

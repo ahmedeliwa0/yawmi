@@ -7,7 +7,7 @@ var MOM_DEPS:any = {
   growMom:function(){ growMom() }, raf:function(fn){ requestAnimationFrame(fn) }
 };
 function meter(a,b,c,d){ return B.meter(a,b,c,d) }
-function dayMeters(m,d,k){ return B.dayMeters(BIT_DEPS,m,d,k) }
+function dayMeters(m,d,k?){ return B.dayMeters(BIT_DEPS,m,d,k) }
 function normMom(d,id){ return M.normMom(MOM_DEPS,d,id) }
 function momsIn(keys){ return M.momsIn(MOM_DEPS,keys) }
 function momItem(m,del){ return M.momItem(MOM_DEPS,m,del) }
@@ -32,7 +32,7 @@ function readImg(file,cb){
         cb(u);
       }catch(e){cb(null)}
     };
-    im.src=fr.result;
+    im.src=fr.result as string;
   };
   fr.readAsDataURL(file);
 }
