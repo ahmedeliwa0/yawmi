@@ -58,3 +58,4 @@ declare var SPENDX: any;
 declare var DAYPANELX: any;
 declare var DAYVIEWX: any;
 declare var MONTHVIEWX: any;
+declare var CARRYX: any;
