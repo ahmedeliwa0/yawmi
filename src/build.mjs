@@ -88,6 +88,13 @@ import * as NAVACT from './screens/actions-nav';
 import * as STUDYACT from './screens/actions-study';
 import * as SLEEPACT from './screens/actions-sleep';
 import * as CALEVACT from './screens/actions-calev';
+import * as MOMACT from './screens/actions-moments';
+import * as SETACT from './screens/actions-settings';
+import * as FEEDACT from './screens/actions-feeds';
+import * as WIRDACT from './screens/actions-wird';
+import * as PERACT from './screens/actions-periods';
+import * as SHEETACT from './screens/actions-sheet';
+import * as CMDACT from './screens/actions-cmd';
 import * as CAMPX from './screens/actions-camp';
 `;
 

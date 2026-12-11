@@ -17,6 +17,8 @@ export interface SheetDeps {
 
 let edUI: any = null;
 
+export function edState(): any { return edUI }
+
 export function edClose(D: SheetDeps): void {
   const b = D.gid('edBox');
   if (b && b.parentNode) b.parentNode.removeChild(b);
