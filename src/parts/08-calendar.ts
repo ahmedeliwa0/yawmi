@@ -133,54 +133,20 @@ var calEvUI=null;
    سقفه 1 ميجا وكتاب مادة أكبر من كده بكتير. يعني القايمة في كل حتة، والملف في
    المكان اللي رفعته منه. */
 var STUDY_SEED=LS+'.study.seed';
-function studyData(){
-  if(!goals.study||typeof goals.study!=='object') goals.study={};
-  var s=goals.study;
-  if(!Array.isArray(s.subs)) s.subs=[];
-  if(!Array.isArray(s.files)) s.files=[];
-  s.subs=s.subs.filter(function(x){return x&&x.id}).map(function(x){return {id:String(x.id),name:String(x.name||'مادة'),exam:/^\d{4}-\d{2}-\d{2}$/.test(String(x.exam||''))?x.exam:'',note:String(x.note||'')}});
-  s.files=s.files.filter(function(x){return x&&x.id&&x.sub}).map(function(x){return {id:String(x.id),sub:String(x.sub),name:String(x.name||'ملف'),size:+x.size||0,added:+x.added||0}});
-  return s;
-}
-function stSub(id){return studyData().subs.filter(function(x){return x.id===String(id)})[0]||null}
-function stFileRec(id){return studyData().files.filter(function(x){return x.id===String(id)})[0]||null}
-function stFilesOf(sub){return studyData().files.filter(function(x){return x.sub===String(sub)}).sort(function(a,b){return b.added-a.added})}
-function stLeft(k){ if(!k) return null; return Math.round((parse(k)-parse(todayKey()))/864e5) }
-function stDays(n){
-  if(n===1) return 'يوم واحد';
-  if(n===2) return 'يومين';
-  if(n>=3&&n<=10) return n+' أيام';
-  return n+' يوم';
-}
-function stLeftTxt(n){
-  if(n===null) return 'من غير يوم';
-  if(n===0) return 'النهارده';
-  if(n===1) return 'بكرة';
-  if(n===2) return 'بعد بكرة';
-  if(n>0) return 'باقي '+stDays(n);
-  if(n===-1) return 'كان امبارح';
-  return 'عدّى من '+stDays(Math.abs(n));
-}
+/* the study data lives in src/data/study.ts */
+var STUDY = STUDY2.study({ get goals(){ return goals }, parse:parse, todayKey:todayKey });
+function studyData(...a:any[]){ return (STUDY.studyData as any)(...a) }
+function stSub(...a:any[]){ return (STUDY.stSub as any)(...a) }
+function stFileRec(...a:any[]){ return (STUDY.stFileRec as any)(...a) }
+function stFilesOf(...a:any[]){ return (STUDY.stFilesOf as any)(...a) }
+function stLeft(...a:any[]){ return (STUDY.stLeft as any)(...a) }
+function stDays(...a:any[]){ return (STUDY.stDays as any)(...a) }
+function stLeftTxt(...a:any[]){ return (STUDY.stLeftTxt as any)(...a) }
+function stDisp(...a:any[]){ return (STUDY.stDisp as any)(...a) }
+function stSorted(...a:any[]){ return (STUDY.stSorted as any)(...a) }
+function stNearest(...a:any[]){ return (STUDY.stNearest as any)(...a) }
+function stSize(...a:any[]){ return (STUDY.stSize as any)(...a) }
 /* the badge already says PDF, so the row shows the name without the extension */
-function stDisp(n){ return String(n||'').replace(/\.pdf$/i,'') }
-function stSorted(){
-  return studyData().subs.slice().sort(function(a,b){
-    if(!a.exam&&!b.exam) return a.name<b.name?-1:1;
-    if(!a.exam) return 1;
-    if(!b.exam) return -1;
-    return a.exam<b.exam?-1:a.exam>b.exam?1:0;
-  });
-}
-function stNearest(){
-  var tk=todayKey(), best=null;
-  stSorted().forEach(function(s){ if(!s.exam||s.exam<tk) return; if(!best||s.exam<best.exam) best=s });
-  return best;
-}
-function stSize(n){
-  if(!n) return '';
-  if(n<1048576) return Math.max(1,Math.round(n/1024))+' كيلو';
-  return (Math.round(n/1048576*10)/10)+' ميجا';
-}
 /* مواد الفرقة الأولى وأيام امتحانها من جدول العملي والشفوي اللي بعته يوم 6 ديسمبر.
    بتتحط مرة واحدة، ويقدر يغيّر اسمها أو تاريخها أو يشيلها. */
 function stSeed(){
