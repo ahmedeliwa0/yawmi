@@ -1961,6 +1961,51 @@ function frame(W, H, pt, pb, pr, pl, max, ticks, fmt) {
   return s;
 }
 
+// src/screens/review.ts
+function review(P) {
+  function heatReview() {
+    var tk = P.todayKey(), st = P.addDays(P.weekStart(tk), -119), c = "", n = 0;
+    for (var i = 0; i < 126; i++) {
+      var k = P.addDays(st, i);
+      if (k > tk) {
+        c += '<i style="visibility:hidden"></i>';
+        continue;
+      }
+      var s = P.dsc(k), l = s <= 0 ? 0 : s < 0.34 ? 1 : s < 0.67 ? 2 : s < 1 ? 3 : 4;
+      if (l) n++;
+      c += '<i title="' + k + '" style="border-radius:3px;background:' + (l ? "color-mix(in srgb,var(--accent) " + l * 25 + "%,transparent)" : "var(--grid)") + (k === tk ? ";outline:1px solid var(--ink2)" : "") + '"></i>';
+    }
+    return '<div class="card"><h2>خريطة الالتزام <small class="num">' + n + ' يوم نشط في 18 أسبوع</small></h2><div style="overflow-x:auto;direction:ltr"><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);grid-auto-columns:14px;gap:3px;width:max-content">' + c + '</div></div><div class="muted" style="font-size:12px;margin-top:8px">الصلاة + الورد والأذكار + العادات</div></div>';
+  }
+  function moodReview() {
+    var tk = P.todayKey(), S = [["e", "الطاقة", "--score"], ["m", "المزاج", "--pc"], ["f", "التركيز", "--glow"]], cnt = 0, sv = "";
+    var ks = [];
+    for (var i = 29; i >= 0; i--) ks.push(P.addDays(tk, -i));
+    S.forEach(function(s) {
+      var pth = "", pen = false, sum = 0, c = 0;
+      ks.forEach(function(k, i2) {
+        var v = P.days[k] && P.days[k].rv ? P.days[k].rv[s[0]] : 0;
+        if (v >= 1 && v <= 5) {
+          pth += (pen ? "L" : "M") + (5 + i2 / 29 * 290).toFixed(1) + " " + (110 - (v - 1) * 25) + " ";
+          pen = true;
+          sum += v;
+          c++;
+          cnt++;
+        } else pen = false;
+      });
+      s.push(c ? (sum / c).toFixed(1) : "-");
+      sv += '<path d="' + pth + '" fill="none" stroke="var(' + s[2] + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+    });
+    if (!cnt) return '<div class="card"><h2>الطاقة والمزاج والتركيز</h2><div class="empty">سجّل مراجعة يومك وهيظهر الرسم هنا.</div></div>';
+    var g = "";
+    for (var j = 1; j <= 5; j++) g += '<line x1="5" x2="295" y1="' + (110 - (j - 1) * 25) + '" y2="' + (110 - (j - 1) * 25) + '" stroke="var(--grid)"/>';
+    return '<div class="card"><h2>الطاقة والمزاج والتركيز <small class="num">آخر 30 يوم · التقييم من 1 لـ 5</small></h2><div style="direction:ltr"><svg viewBox="0 0 300 120" width="100%" role="img" aria-label="الطاقة والمزاج والتركيز">' + g + sv + '</svg></div><div class="row" style="gap:14px;margin-top:8px;font-size:13px">' + S.map(function(s) {
+      return '<span><i class="dot" style="background:var(' + s[2] + ')"></i> ' + s[1] + ' <b class="num">' + s[3] + "</b></span>";
+    }).join("") + "</div></div>";
+  }
+  return { heatReview, moodReview };
+}
+
 // src/screens/moments.ts
 function normMom(D, d, id) {
   d = d || {};
@@ -3318,7 +3363,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.66" };
+  var APP_VER = { name: "0.1.67" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -5075,45 +5120,16 @@ function campActions(P) {
     }).join("");
     return '<div class="card"><h2>الورد والأذكار <small class="num">' + n + " من " + WRD2.length + '</small></h2><div class="track" style="margin-bottom:4px"><span style="width:' + n / WRD2.length * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
   }
+  var REVIEW = review({ todayKey: todayKey3, addDays: addDays2, weekStart: weekStart2, dsc: function(k) {
+    return dsc(k);
+  }, get days() {
+    return days;
+  } });
   function heatReview() {
-    var tk = todayKey3(), st2 = addDays2(weekStart2(tk), -119), c = "", n = 0;
-    for (var i = 0; i < 126; i++) {
-      var k = addDays2(st2, i);
-      if (k > tk) {
-        c += '<i style="visibility:hidden"></i>';
-        continue;
-      }
-      var s = dsc(k), l = s <= 0 ? 0 : s < 0.34 ? 1 : s < 0.67 ? 2 : s < 1 ? 3 : 4;
-      if (l) n++;
-      c += '<i title="' + k + '" style="border-radius:3px;background:' + (l ? "color-mix(in srgb,var(--accent) " + l * 25 + "%,transparent)" : "var(--grid)") + (k === tk ? ";outline:1px solid var(--ink2)" : "") + '"></i>';
-    }
-    return '<div class="card"><h2>خريطة الالتزام <small class="num">' + n + ' يوم نشط في 18 أسبوع</small></h2><div style="overflow-x:auto;direction:ltr"><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);grid-auto-columns:14px;gap:3px;width:max-content">' + c + '</div></div><div class="muted" style="font-size:12px;margin-top:8px">الصلاة + الورد والأذكار + العادات</div></div>';
+    return REVIEW.heatReview();
   }
   function moodReview() {
-    var tk = todayKey3(), S = [["e", "الطاقة", "--score"], ["m", "المزاج", "--pc"], ["f", "التركيز", "--glow"]], cnt = 0, sv = "";
-    var ks = [];
-    for (var i = 29; i >= 0; i--) ks.push(addDays2(tk, -i));
-    S.forEach(function(s) {
-      var pth = "", pen = false, sum = 0, c = 0;
-      ks.forEach(function(k, i2) {
-        var v = days[k] && days[k].rv ? days[k].rv[s[0]] : 0;
-        if (v >= 1 && v <= 5) {
-          pth += (pen ? "L" : "M") + (5 + i2 / 29 * 290).toFixed(1) + " " + (110 - (v - 1) * 25) + " ";
-          pen = true;
-          sum += v;
-          c++;
-          cnt++;
-        } else pen = false;
-      });
-      s.push(c ? (sum / c).toFixed(1) : "-");
-      sv += '<path d="' + pth + '" fill="none" stroke="var(' + s[2] + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
-    });
-    if (!cnt) return '<div class="card"><h2>الطاقة والمزاج والتركيز</h2><div class="empty">سجّل مراجعة يومك وهيظهر الرسم هنا.</div></div>';
-    var g = "";
-    for (var j = 1; j <= 5; j++) g += '<line x1="5" x2="295" y1="' + (110 - (j - 1) * 25) + '" y2="' + (110 - (j - 1) * 25) + '" stroke="var(--grid)"/>';
-    return '<div class="card"><h2>الطاقة والمزاج والتركيز <small class="num">آخر 30 يوم · التقييم من 1 لـ 5</small></h2><div style="direction:ltr"><svg viewBox="0 0 300 120" width="100%" role="img" aria-label="الطاقة والمزاج والتركيز">' + g + sv + '</svg></div><div class="row" style="gap:14px;margin-top:8px;font-size:13px">' + S.map(function(s) {
-      return '<span><i class="dot" style="background:var(' + s[2] + ')"></i> ' + s[1] + ' <b class="num">' + s[3] + "</b></span>";
-    }).join("") + "</div></div>";
+    return REVIEW.moodReview();
   }
   function prayPage(k, d) {
     return prayPage0(k, d) + (k === todayKey3() ? sleepBox() : "");
