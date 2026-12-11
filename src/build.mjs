@@ -38,6 +38,7 @@ import * as T from './bar/thread';
 import * as G from './bar/gear';
 import * as S from './bar/sanitize';
 import * as V from './bar/voice';
+import * as SH from './screens/sheet';
 `;
 
 const scope = testMode
