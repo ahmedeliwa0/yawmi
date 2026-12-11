@@ -4,59 +4,22 @@ var CAL={granted:null, canWrite:false, cals:[], primary:'', ev:[], err:'', busy:
 try{CAL.pick=localStorage.getItem(CAL_KEY)||''}catch(e){}
 function calNative(){return !!(window.YawmiCal)}
 function calPickSave(v){CAL.pick=v||''; try{if(v) localStorage.setItem(CAL_KEY,v); else localStorage.removeItem(CAL_KEY)}catch(e){}}
-function calMs(k,hh,mm){var d=parse(k); d.setHours(hh||0,mm||0,0,0); return d.getTime()}
-function calCells(){
-  var out=[], w=monthWeeks(ui.cY,ui.cM);
-  w.forEach(function(s){for(var i=0;i<7;i++) out.push(addDays(s,i))});
-  return out;
-}
+/* the calendar grid lives in src/data/calgrid.ts */
+var CAL_GRID = CALG.calGrid({ parse:parse, key:key, addDays:addDays, monthWeeks:monthWeeks, get ui(){ return ui }, hm:hm, p2:p2, esc:esc, feedLabel:feedLabel, get CAL(){ return CAL } });
+function calMs(k,hh,mm){ return CAL_GRID.calMs(k,hh,mm) }
+function calCells(){ return CAL_GRID.calCells() }
+function calSpan(e){ return CAL_GRID.calSpan(e) }
+function calFor(k){ return CAL_GRID.calFor(k) }
+function calTime(e){ return CAL_GRID.calTime(e) }
+function calSub(e){ return CAL_GRID.calSub(e) }
+function calMeta(e){ return CAL_GRID.calMeta(e) }
+function calIsShared(c){ return CAL_GRID.calIsShared(c) }
+function calLabel(c){ return CAL_GRID.calLabel(c) }
 /* every date key an event covers (all-day events use the phone's own day numbers) */
-function calSpan(e){
-  var out=[], k, end, g=0;
-  if(e.allDay&&e.d0){k=e.d0; end=e.d1||e.d0}
-  else{k=key(new Date(+e.begin)); end=key(new Date(Math.max(+e.begin,+e.end-1)))}
-  while(k<=end&&g<40){out.push(k); k=addDays(k,1); g++}
-  return out;
-}
-function calFor(k){
-  var out=[];
-  CAL.ev.forEach(function(e){if(calSpan(e).indexOf(k)>=0) out.push(e)});
-  return out;
-}
-function calTime(e){
-  if(e.allDay) return 'طوال اليوم';
-  var d=new Date(+e.begin);
-  return hm(p2(d.getHours())+':'+p2(d.getMinutes()));
-}
 /* what sits under an event title: the time, then the calendar it came from, then the place.
    A calendar that has never been renamed is displayed by its account address, which is not a
    name and must never show up here, so anything address-shaped is dropped. */
-function calSub(e){
-  var out=[calTime(e)], nm=String(e.calName||'').trim();
-  if(nm&&nm.indexOf('@')<0) out.push(esc(nm));
-  if(e.loc) out.push(esc(e.loc));
-  return out.join(' · ');
-}
 /* the second line of an appointment row: which calendar, and where */
-function calMeta(e){
-  var out=[], nm=String(e.calName||'').trim();
-  if(nm&&nm.indexOf('@')<0) out.push(esc(nm));
-  if(e.cat) out.push(esc(e.cat));
-  if(e.feed) out.push('من '+esc(feedLabel(e.feed)||'تقويم مستورد'));
-  if(e.loc) out.push(esc(e.loc));
-  return out.join(' · ');
-}
-function calIsShared(c){return !!(c&&c.owner&&c.account&&String(c.owner).toLowerCase()!==String(c.account).toLowerCase())}
-function calLabel(c){
-  if(!c) return '';
-  var nm=String(c.name||'').trim()||'تقويم', bits=[];
-  if(calIsShared(c)) bits.push('مشترك');
-  else if(nm.indexOf('@')>=0) bits.push('حسابك');
-  else if(/^Holidays in /i.test(nm)||/^Birthday calendar$/i.test(nm)) bits.push('جاهز من جوجل');
-  bits.push(nm);
-  if(!c.writable) bits.push('للقراءة بس');
-  return bits.join(' · ');
-}
 /* Events added in the app are also kept in يومي's own day record, next to the tasks, so they
    sync the same way and show on the web. Each record keeps the id of the phone-calendar event
    it created (pid); that id is how one appointment is shown once instead of twice. */
