@@ -930,6 +930,50 @@ function icsParse(text) {
   return out;
 }
 
+// src/data/feeds.ts
+var feeds_exports = {};
+__export(feeds_exports, {
+  feedErr: () => feedErr,
+  feedEvId: () => feedEvId,
+  feedFetch: () => feedFetch,
+  feedHost: () => feedHost,
+  feedMoodleFix: () => feedMoodleFix,
+  h32: () => h32
+});
+function h32(s) {
+  var h = 5381, i = 0;
+  s = String(s == null ? "" : s);
+  for (i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function feedEvId(fid, uid, start) {
+  return "ics-" + fid + "-" + h32(String(uid || "") + "@" + start);
+}
+function feedHost(url) {
+  var m = /^https?:\/\/([^\/?#]+)/i.exec(String(url || ""));
+  return m ? m[1] : "تقويم مستورد";
+}
+function feedMoodleFix(url) {
+  var u = String(url || "");
+  if (!/[?&]preset_/.test(u)) return u;
+  return u.replace(/([?&])preset_what=[^&]*/, "$1preset_what=all").replace(/([?&])preset_time=[^&]*/, "$1preset_time=recentupcoming");
+}
+function feedErr(e) {
+  var m = e && (e.message || e.name) || String(e || "");
+  if (/Failed to fetch|NetworkError|Load failed|CORS|TypeError/i.test(m)) return "المتصفح مش بيسمح بقراءة الرابط من برّه — نزّل الملف والزقه، أو استخدم التطبيق";
+  return m || "مقدرتش أجيبه";
+}
+function feedFetch(url) {
+  var w = window;
+  if (w.YawmiFeed && w.YawmiFeed.fetch) return w.YawmiFeed.fetch(url);
+  if (!/^https?:\/\//i.test(url)) return Promise.reject(new Error("الرابط لازم يبدأ بـ http"));
+  if (!w.fetch) return Promise.reject(new Error("المتصفح ده مش بيعرف يقرا الروابط"));
+  return w.fetch(url, { cache: "no-store" }).then(function(r) {
+    if (!r.ok) throw new Error("السيرفر رد " + r.status);
+    return r.text();
+  });
+}
+
 // src/data/learn.ts
 var learn_exports = {};
 __export(learn_exports, {
@@ -976,7 +1020,7 @@ function cmdForgetAll(D) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.50" };
+  var APP_VER = { name: "0.1.51" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -1517,5 +1561,5 @@ function cmdForgetAll(D) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();

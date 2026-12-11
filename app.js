@@ -1531,6 +1531,41 @@ function icsParse(text) {
   return out;
 }
 
+// src/data/feeds.ts
+function h32(s) {
+  var h = 5381, i = 0;
+  s = String(s == null ? "" : s);
+  for (i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function feedEvId(fid, uid, start) {
+  return "ics-" + fid + "-" + h32(String(uid || "") + "@" + start);
+}
+function feedHost(url) {
+  var m = /^https?:\/\/([^\/?#]+)/i.exec(String(url || ""));
+  return m ? m[1] : "تقويم مستورد";
+}
+function feedMoodleFix(url) {
+  var u = String(url || "");
+  if (!/[?&]preset_/.test(u)) return u;
+  return u.replace(/([?&])preset_what=[^&]*/, "$1preset_what=all").replace(/([?&])preset_time=[^&]*/, "$1preset_time=recentupcoming");
+}
+function feedErr(e) {
+  var m = e && (e.message || e.name) || String(e || "");
+  if (/Failed to fetch|NetworkError|Load failed|CORS|TypeError/i.test(m)) return "المتصفح مش بيسمح بقراءة الرابط من برّه — نزّل الملف والزقه، أو استخدم التطبيق";
+  return m || "مقدرتش أجيبه";
+}
+function feedFetch(url) {
+  var w = window;
+  if (w.YawmiFeed && w.YawmiFeed.fetch) return w.YawmiFeed.fetch(url);
+  if (!/^https?:\/\//i.test(url)) return Promise.reject(new Error("الرابط لازم يبدأ بـ http"));
+  if (!w.fetch) return Promise.reject(new Error("المتصفح ده مش بيعرف يقرا الروابط"));
+  return w.fetch(url, { cache: "no-store" }).then(function(r) {
+    if (!r.ok) throw new Error("السيرفر رد " + r.status);
+    return r.text();
+  });
+}
+
 // src/data/metrics.ts
 var M_DEF = { pray: 5, taskRate: 80 };
 function mGBase(D) {
@@ -1941,7 +1976,7 @@ function campActions(P) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.51" };
+  var APP_VER = { name: "0.1.52" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -4828,11 +4863,23 @@ function campActions(P) {
   function icsParse2(t) {
     return icsParse(t);
   }
-  function h32(s) {
-    var h = 5381, i = 0;
-    s = String(s == null ? "" : s);
-    for (i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
-    return h.toString(36);
+  function h322(s) {
+    return h32(s);
+  }
+  function feedEvId2(fid, uid2, start) {
+    return feedEvId(fid, uid2, start);
+  }
+  function feedHost2(url) {
+    return feedHost(url);
+  }
+  function feedMoodleFix2(url) {
+    return feedMoodleFix(url);
+  }
+  function feedErr2(e) {
+    return feedErr(e);
+  }
+  function feedFetch2(url) {
+    return feedFetch(url);
   }
   function feeds() {
     if (!Array.isArray(goals.feeds)) goals.feeds = [];
@@ -4847,30 +4894,13 @@ function campActions(P) {
     var f = feedById(id);
     return f ? f.name || "تقويم" : "";
   }
-  function feedEvId(fid, uid2, start) {
-    return "ics-" + fid + "-" + h32(String(uid2 || "") + "@" + start);
-  }
-  function feedHost(url) {
-    var m = /^https?:\/\/([^\/?#]+)/i.exec(String(url || ""));
-    return m ? m[1] : "تقويم مستورد";
-  }
-  function feedMoodleFix(url) {
-    var u = String(url || "");
-    if (!/[?&]preset_/.test(u)) return u;
-    return u.replace(/([?&])preset_what=[^&]*/, "$1preset_what=all").replace(/([?&])preset_time=[^&]*/, "$1preset_time=recentupcoming");
-  }
-  function feedErr(e) {
-    var m = e && (e.message || e.name) || String(e || "");
-    if (/Failed to fetch|NetworkError|Load failed|CORS|TypeError/i.test(m)) return "المتصفح مش بيسمح بقراءة الرابط من برّه — نزّل الملف والزقه، أو استخدم التطبيق";
-    return m || "مقدرتش أجيبه";
-  }
   function feedApply(fid, list) {
     var f = feedById(fid);
     if (!f) return 0;
     var seen = {}, touched = {}, n = 0;
     (list || []).forEach(function(x) {
       if (!x || !x.s) return;
-      var id = feedEvId(fid, x.uid, x.s);
+      var id = feedEvId2(fid, x.uid, x.s);
       if (seen[id]) return;
       seen[id] = 1;
       var k = key(new Date(x.s)), d = editDay2(k), hit = false;
@@ -4930,19 +4960,10 @@ function campActions(P) {
     commit("goals");
   }
   function feedNew(url, name) {
-    var id = "f" + h32(String(url || name || "") + Date.now());
-    feeds().push({ id, name: name || feedHost(url), url: url || "", at: 0, n: 0, err: "", empty: false });
+    var id = "f" + h322(String(url || name || "") + Date.now());
+    feeds().push({ id, name: name || feedHost2(url), url: url || "", at: 0, n: 0, err: "", empty: false });
     commit("goals");
     return id;
-  }
-  function feedFetch(url) {
-    if (window.YawmiFeed && window.YawmiFeed.fetch) return window.YawmiFeed.fetch(url);
-    if (!/^https?:\/\//i.test(url)) return Promise.reject(new Error("الرابط لازم يبدأ بـ http"));
-    if (!window.fetch) return Promise.reject(new Error("المتصفح ده مش بيعرف يقرا الروابط"));
-    return fetch(url, { cache: "no-store" }).then(function(r) {
-      if (!r.ok) throw new Error("السيرفر رد " + r.status);
-      return r.text();
-    });
   }
   function feedRefresh(fid, manual) {
     var f = feedById(fid);
@@ -4956,11 +4977,11 @@ function campActions(P) {
       render();
     }
     var url = f.url;
-    return feedFetch(url).then(function(txt) {
+    return feedFetch2(url).then(function(txt) {
       var list = icsParse2(txt);
       if (!list.length && /[?&]preset_/.test(url)) {
-        var alt = feedMoodleFix(url);
-        if (alt !== url) return feedFetch(alt).then(function(t2) {
+        var alt = feedMoodleFix2(url);
+        if (alt !== url) return feedFetch2(alt).then(function(t2) {
           var l2 = icsParse2(t2);
           if (l2.length) {
             f.url = alt;
@@ -4977,7 +4998,7 @@ function campActions(P) {
       else toast(n === 1 ? "اتستورد موعد واحد" : n + " موعد اتستوردوا");
       if (manual || ui.page === "feeds") render();
     }).catch(function(e) {
-      f.err = feedErr(e);
+      f.err = feedErr2(e);
       f.at = Date.now();
       commit("goals");
       if (manual || ui.page === "feeds") {
