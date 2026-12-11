@@ -1585,6 +1585,25 @@ function mSpeed(D, km, mn) {
   return mn > 0 ? mNum(D, km / (mn / 60)) : "—";
 }
 
+// src/data/learn.ts
+function cmdNorm(s) {
+  s = String(s == null ? "" : s);
+  s = s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "");
+  s = s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+  s = s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+  s = s.replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ة/g, "ه");
+  s = s.replace(/(^|\s)لل/g, "$1ال");
+  s = s.replace(/[،,؛;!؟?"«»]/g, " ").replace(/\s+/g, " ").trim();
+  return s;
+}
+function cmdLearnGet(D, s) {
+  const k = cmdNorm(s);
+  return k ? D.learn[k] || null : null;
+}
+function cmdLearnList(D) {
+  return Object.keys(D.learn).map((k) => ({ k, raw: D.learn[k].raw || k, t: D.learn[k].t || 0 })).sort((a, b) => b.t - a.t);
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -1599,7 +1618,7 @@ function mSpeed(D, km, mn) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.46" };
+  var APP_VER = { name: "0.1.47" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -7763,19 +7782,35 @@ function mSpeed(D, km, mn) {
     CMDLEARN = {};
   }
   var CMDLEARN_ON = false;
+  var LEARN_DEPS = {
+    get learn() {
+      return CMDLEARN;
+    },
+    set learn(v) {
+      CMDLEARN = v;
+    },
+    get on() {
+      return CMDLEARN_ON;
+    }
+  };
+  function cmdNorm2(s) {
+    return cmdNorm(s);
+  }
+  function cmdLearnGet2(s) {
+    return cmdLearnGet(LEARN_DEPS, s);
+  }
+  function cmdLearnList2() {
+    return cmdLearnList(LEARN_DEPS);
+  }
   function cmdLearnSave() {
     try {
       localStorage.setItem("yawmi.cmdlearn", JSON.stringify(CMDLEARN));
     } catch (e) {
     }
   }
-  function cmdLearnGet(s) {
-    var k = cmdNorm(s);
-    return k ? CMDLEARN[k] || null : null;
-  }
   function cmdLearnSet(s, kind, value, label) {
     if (!CMDLEARN_ON) return;
-    var key2 = cmdNorm(s);
+    var key2 = cmdNorm2(s);
     if (!key2 || !kind || value == null || value === "") return;
     CMDLEARN[key2] = { kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
     var keys = Object.keys(CMDLEARN);
@@ -7792,27 +7827,6 @@ function mSpeed(D, km, mn) {
       delete CMDLEARN[key2];
       cmdLearnSave();
     }
-  }
-  function cmdLearnList() {
-    return Object.keys(CMDLEARN).map(function(k) {
-      return { k, raw: CMDLEARN[k].raw || k, t: CMDLEARN[k].t || 0 };
-    }).sort(function(a, b) {
-      return b.t - a.t;
-    });
-  }
-  function cmdNorm(s) {
-    s = String(s == null ? "" : s);
-    s = s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "");
-    s = s.replace(/[٠-٩]/g, function(d) {
-      return String(d.charCodeAt(0) - 1632);
-    });
-    s = s.replace(/[۰-۹]/g, function(d) {
-      return String(d.charCodeAt(0) - 1776);
-    });
-    s = s.replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ة/g, "ه");
-    s = s.replace(/(^|\s)لل/g, "$1ال");
-    s = s.replace(/[،,؛;!؟?"«»]/g, " ").replace(/\s+/g, " ").trim();
-    return s;
   }
   function cmdHas(s, words) {
     return new RegExp("(^|\\s)(?:" + words + ")(?=\\s|$)").test(s);
@@ -7925,7 +7939,7 @@ function mSpeed(D, km, mn) {
         var it = arr[j];
         if (!it || !it.id) continue;
         if (kind === "event" && it.del) continue;
-        var txt = cmdNorm(kind === "expense" ? (it.n || "") + " " + (it.c || "") : it.t || "");
+        var txt = cmdNorm2(kind === "expense" ? (it.n || "") + " " + (it.c || "") : it.t || "");
         var hit = true, x, y;
         for (x = 0; x < toks.length && hit; x++) {
           var vars = [toks[x], toks[x].replace(/^ال/, ""), toks[x].replace(/^[لبك]/, "")], found = false;
@@ -8317,7 +8331,7 @@ function mSpeed(D, km, mn) {
     return cmdOptsFor(CMDPEND);
   }
   function cmdChips2() {
-    return cmdChips(CMDLOG, cmdLearnList());
+    return cmdChips(CMDLOG, cmdLearnList2());
   }
   function cmdChipBtn2(c) {
     return cmdChipBtn(c, esc, cmdChipAdd);
@@ -8383,7 +8397,7 @@ function mSpeed(D, km, mn) {
   var GEAR_DEPS = {
     gid,
     esc,
-    cmdLearnList,
+    cmdLearnList: cmdLearnList2,
     cmdHourList,
     cmdHourName,
     cmdPerWord,
@@ -8545,7 +8559,7 @@ function mSpeed(D, km, mn) {
   function cmdTitleFix(t) {
     var s = String(t || "").replace(/\s+/g, " ").trim(), i;
     if (s.split(" ").length > 8) return "";
-    if (s && CMDSENT && cmdNorm(s) === cmdNorm(CMDSENT)) return "";
+    if (s && CMDSENT && cmdNorm2(s) === cmdNorm2(CMDSENT)) return "";
     for (i = 0; i < 3; i++) s = s.replace(/^(انه|إنه|ان|أن|إن|في|على|علي|بقى|كمان)\s+/, "");
     if (/^(ان|أن|إن|في|ده|دي|هو|هي|حاجه|حاجة|على|علي)$/.test(s)) return "";
     return s;
@@ -8805,7 +8819,7 @@ function mSpeed(D, km, mn) {
   var CMDYES = /^(تمام|تم|ايوه|ايوا|ايوة|ماشي|يلا|نفذ|انفذ|اكد|اوك|موافق|الكل|كلهم|الغي الكل|الغيهم|امسحهم|شيلهم|امسح الكل|ok|yes)$/;
   var CMDNO = /^(لا|لاء|سيب|سيبها|سيبهم|سيبيه|بلاش|مش|استني|استنى|كنسل|الغيه)$/;
   function cmdYesNo(raw) {
-    var s = cmdNorm(String(raw || "").replace(/[.!،,؟?]+$/, "")).trim();
+    var s = cmdNorm2(String(raw || "").replace(/[.!،,؟?]+$/, "")).trim();
     if (!s || s.split(" ").length > 2) return "";
     if (CMDYES.test(s)) return "yes";
     if (CMDNO.test(s)) return "no";
@@ -8817,8 +8831,8 @@ function mSpeed(D, km, mn) {
     for (var i = 0; i < w.length; i++) CMD_VERB_SET[w[i]] = 1;
   })();
   function cmdTitleOk(t, sent) {
-    var tt = cmdNorm(String(t || "")).split(" ").filter(Boolean);
-    var ss = cmdNorm(String(sent || "")).split(" ").filter(Boolean), i, w, tstr;
+    var tt = cmdNorm2(String(t || "")).split(" ").filter(Boolean);
+    var ss = cmdNorm2(String(sent || "")).split(" ").filter(Boolean), i, w, tstr;
     if (!tt.length || tt.length > 4) return false;
     for (i = 0; i < tt.length; i++) {
       w = tt[i].replace(/^و/, "").replace(/^ال/, "");

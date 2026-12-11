@@ -848,6 +848,39 @@ function hl(D, h) {
   return (h % 12 || 12) + " " + (h >= 12 ? "م" : "ص");
 }
 
+// src/data/learn.ts
+var learn_exports = {};
+__export(learn_exports, {
+  cmdForget: () => cmdForget,
+  cmdForgetAll: () => cmdForgetAll,
+  cmdLearnGet: () => cmdLearnGet,
+  cmdLearnList: () => cmdLearnList,
+  cmdNorm: () => cmdNorm2
+});
+function cmdNorm2(s) {
+  s = String(s == null ? "" : s);
+  s = s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "");
+  s = s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+  s = s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+  s = s.replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ة/g, "ه");
+  s = s.replace(/(^|\s)لل/g, "$1ال");
+  s = s.replace(/[،,؛;!؟?"«»]/g, " ").replace(/\s+/g, " ").trim();
+  return s;
+}
+function cmdLearnGet(D, s) {
+  const k = cmdNorm2(s);
+  return k ? D.learn[k] || null : null;
+}
+function cmdLearnList(D) {
+  return Object.keys(D.learn).map((k) => ({ k, raw: D.learn[k].raw || k, t: D.learn[k].t || 0 })).sort((a, b) => b.t - a.t);
+}
+function cmdForget(D, k) {
+  delete D.learn[k];
+}
+function cmdForgetAll(D) {
+  D.learn = {};
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -861,7 +894,7 @@ function hl(D, h) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.46" };
+  var APP_VER = { name: "0.1.47" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -1402,5 +1435,5 @@ function hl(D, h) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();

@@ -661,8 +661,17 @@ try { CMDLEARN = JSON.parse(localStorage.getItem('yawmi.cmdlearn') || '{}') || {
 /* وقفنا نحفظ نص جمله. المحفوظ القديم لسه مقروء عشان لو حب يمسحه، بس مفيش
    حاجة جديدة بتتحفظ: الفهم من المخ في كل مرة، ومش بنخزّن كلامه. */
 var CMDLEARN_ON = false;
+/* the normaliser and the learned sentences live in src/data/learn.ts */
+var LEARN_DEPS:any = {
+  get learn(){ return CMDLEARN }, set learn(v){ CMDLEARN = v },
+  get on(){ return CMDLEARN_ON }
+};
+function cmdNorm(s){ return LRN.cmdNorm(s) }
+function cmdLearnGet(s){ return LRN.cmdLearnGet(LEARN_DEPS,s) }
+function cmdLearnList(){ return LRN.cmdLearnList(LEARN_DEPS) }
+
 function cmdLearnSave(){ try { localStorage.setItem('yawmi.cmdlearn', JSON.stringify(CMDLEARN)) } catch (e) {} }
-function cmdLearnGet(s){ var k = cmdNorm(s); return k ? (CMDLEARN[k] || null) : null }
+
 function cmdLearnSet(s, kind, value, label){
   if (!CMDLEARN_ON) return;
   var key = cmdNorm(s);
@@ -676,20 +685,5 @@ function cmdLearnSet(s, kind, value, label){
   cmdLearnSave();
 }
 function cmdLearnDel(key){ if (CMDLEARN[key]) { delete CMDLEARN[key]; cmdLearnSave() } }
-function cmdLearnList(){
-  return Object.keys(CMDLEARN).map(function (k) { return { k: k, raw: CMDLEARN[k].raw || k, t: CMDLEARN[k].t || 0 } })
-    .sort(function (a, b) { return b.t - a.t });
-}
 
-/* الحروف والأرقام: تشكيل وتطويل وأرقام عربية وهندية وألف ويا وتاء مربوطة */
-function cmdNorm(s){
-  s = String(s == null ? '' : s);
-  s = s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
-  s = s.replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660) });
-  s = s.replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0) });
-  s = s.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه');
-  s = s.replace(/(^|\s)لل/g, '$1ال');
-  s = s.replace(/[،,؛;!؟?"«»]/g, ' ').replace(/\s+/g, ' ').trim();
-  return s;
-}
 function cmdHas(s, words){ return new RegExp('(^|\\s)(?:' + words + ')(?=\\s|$)').test(s) }
