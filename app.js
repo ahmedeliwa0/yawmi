@@ -1642,6 +1642,218 @@ function actionsFor(D) {
   };
 }
 
+// src/screens/actions-camp.ts
+function campActions(P) {
+  return {
+    addhab: function() {
+      var t = P.val("hbTx").trim();
+      if (!t) {
+        var e = P.gid("hbTx");
+        if (e) e.focus();
+        return;
+      }
+      P.goals.habs = P.goals.habs || [];
+      P.goals.habs.push({ id: P.uid(), t });
+      P.commit("goals");
+      var e2 = P.gid("hbTx");
+      if (e2) e2.focus();
+    },
+    hfset: function(a) {
+      P.hfCap();
+      var q = a.split(":");
+      if (q[0] === "perm") P.ui.hf.perm = q[1] === "1";
+      else if (q[0] === "lv") {
+        P.ui.hf.lv = q[1] === "1";
+        if (P.ui.hf.lv && !(P.ui.hf.lvs || []).length) P.ui.hf.lvs = [{ n: "", d: 7 }, { n: "", d: 14 }];
+      } else if (q[0] === "q") P.ui.hf.q = q[1] === "1";
+      else if (q[0] === "n") P.ui.hf.n = +q[1];
+      P.render();
+    },
+    hfaddlv: function() {
+      P.hfCap();
+      P.ui.hf.lvs = P.ui.hf.lvs || [];
+      if (P.ui.hf.lvs.length < 6) P.ui.hf.lvs.push({ n: "", d: 14 });
+      P.render();
+    },
+    hfdellv: function(a) {
+      P.hfCap();
+      P.ui.hf.lvs.splice(+a, 1);
+      P.render();
+    },
+    hfcancel: function() {
+      P.ui.hedit = null;
+      P.ui.hf = null;
+      P.render();
+    },
+    hfedit: function(a) {
+      var x = (P.goals.habs || []).filter(function(h) {
+        return h.id === a;
+      })[0];
+      if (!x) return;
+      P.ui.hedit = a;
+      P.ui.hf = { q: !!x.q, perm: !!x.perm || !x.n, n: x.n || 30, lv: !!(x.lv && x.lv.length), t: x.t, r: x.r || "", lvs: P.habLv(x).map(function(l) {
+        return { n: l.n, d: l.d };
+      }) };
+      P.render();
+      window.scrollTo(0, 0);
+    },
+    hfsave: function() {
+      P.hfCap();
+      var f = P.ui.hf, t = (f.t || "").trim();
+      if (!t) {
+        var e = P.gid("hbTx");
+        if (e) e.focus();
+        P.toast(f.q ? "اكتب اسم العادة اللي هتبطلها" : "اكتب اسم العادة");
+        return;
+      }
+      var lv = null;
+      if (f.lv) {
+        lv = (f.lvs || []).filter(function(l) {
+          return String(l.n || "").trim();
+        }).map(function(l) {
+          return { n: String(l.n).trim(), d: Math.max(1, Math.min(3650, +l.d || 14)) };
+        }).slice(0, 6);
+        if (lv.length < 2) {
+          P.toast("اكتب مستويين على الأقل");
+          return;
+        }
+      }
+      var n = Math.max(1, Math.min(3650, Math.round(+f.n) || 30));
+      P.goals.habs = P.goals.habs || [];
+      if (P.ui.hedit) {
+        P.goals.habs.forEach(function(x) {
+          if (x.id === P.ui.hedit) {
+            x.t = t;
+            if (f.q) x.q = 1;
+            else delete x.q;
+            x.perm = !!f.perm;
+            if (f.r) x.r = f.r;
+            else delete x.r;
+            if (f.perm) {
+              delete x.n;
+            } else {
+              x.n = n;
+              x.s = x.s || P.todayKey();
+            }
+            if (lv) x.lv = lv;
+            else delete x.lv;
+          }
+        });
+      } else {
+        var o = { id: P.uid(), t, perm: !!f.perm, s: P.todayKey() };
+        if (f.q) o.q = 1;
+        if (f.r) o.r = f.r;
+        if (!f.perm) o.n = n;
+        if (lv) o.lv = lv;
+        P.goals.habs.push(o);
+      }
+      P.ui.hedit = null;
+      P.ui.hf = null;
+      P.commit("goals");
+      P.toast("اتحفظت");
+    },
+    delhab: function(a) {
+      var sn = JSON.stringify(P.goals.habs || []), sd = {};
+      Object.keys(P.days).forEach(function(k) {
+        var d = P.days[k];
+        if (d && d.hb && d.hb[a] !== void 0) {
+          sd[k] = d.hb[a];
+          delete d.hb[a];
+          d.u = Date.now();
+          P.queue(k);
+        }
+      });
+      P.goals.habs = (P.goals.habs || []).filter(function(x) {
+        return x.id !== a;
+      });
+      P.commit("goals");
+      P.toast("", function() {
+        P.goals.habs = JSON.parse(sn);
+        Object.keys(sd).forEach(function(k) {
+          if (P.days[k]) {
+            P.days[k].hb[a] = sd[k];
+            P.days[k].u = Date.now();
+            P.queue(k);
+          }
+        });
+        P.commit("goals");
+      });
+    },
+    campstart: function() {
+      var dd = Math.round(P.numval("cmD"));
+      if (!(dd > 0)) {
+        P.toast("اكتب عدد الأيام");
+        return;
+      }
+      P.goals.camp = { n: P.val("cmN").trim(), s: P.todayKey(), d: Math.min(dd, 3650), t: P.val("cmT").trim(), p: 0, r: P.val("cmR") || null, gs: P.dr().gs.concat([P.val("cmGn0")]).map(function(x) {
+        return x.trim();
+      }).filter(Boolean).slice(0, 30).map(function(x) {
+        return { id: P.uid(), t: x, s: P.todayKey() };
+      }) };
+      P.ui.cmDraft = null;
+      P.commit("goals");
+    },
+    campp: function(a) {
+      if (!P.goals.camp) return;
+      P.goals.camp.p = Math.max(0, Math.min(100, (+P.goals.camp.p || 0) + +a));
+      P.commit("goals");
+    },
+    campend: function() {
+      var c = P.goals.camp;
+      if (!c) return;
+      var ci = P.campInfo(), len = ci ? Math.min(ci.n, +c.d) : 0, sn = JSON.stringify(c), hl2 = (P.goals.camps || []).length;
+      P.goals.camps = (P.goals.camps || []).concat([{ n: c.n, s: c.s, e: P.todayKey(), d: c.d, len, t: c.t, p: P.campProg(c), z: P.campSum(c, len) }]);
+      P.goals.camp = null;
+      P.commit("goals");
+      P.toast("", function() {
+        P.goals.camp = JSON.parse(sn);
+        P.goals.camps = (P.goals.camps || []).slice(0, hl2);
+        P.commit("goals");
+      });
+    },
+    cmgadd: function() {
+      var D = P.dr();
+      P.cmSave();
+      var t = P.val("cmGn0").trim();
+      if (t && P.gs.length < 30) P.gs.push(t);
+      P.render();
+      setTimeout(function() {
+        var e = P.gid("cmGn0");
+        if (e) e.focus();
+      }, 30);
+    },
+    cmgdel: function(a) {
+      P.cmSave();
+      P.dr().gs.splice(+a, 1);
+      P.render();
+    },
+    campgadd: function() {
+      var el = P.gid("cmGn"), t = (el && el.value || "").trim();
+      if (!t || !P.goals.camp) return;
+      (P.goals.camp.gs = P.goals.camp.gs || []).push({ id: P.uid(), t, s: P.todayKey() });
+      P.commit("goals");
+    },
+    campgx: function(a) {
+      if (!P.goals.camp) return;
+      P.goals.camp.gs = (P.goals.camp.gs || []).filter(function(x) {
+        return x.id !== a;
+      });
+      P.commit("goals");
+    },
+    delcamp: function(a) {
+      var i = +a, sn = JSON.stringify(P.goals.camps || []);
+      P.goals.camps = (P.goals.camps || []).filter(function(_, j) {
+        return j !== i;
+      });
+      P.commit("goals");
+      P.toast("", function() {
+        P.goals.camps = JSON.parse(sn);
+        P.commit("goals");
+      });
+    }
+  };
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -1656,7 +1868,7 @@ function actionsFor(D) {
   var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
   var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.49" };
+  var APP_VER = { name: "0.1.50" };
   function p2(n) {
     return n < 10 ? "0" + n : "" + n;
   }
@@ -5722,6 +5934,13 @@ function actionsFor(D) {
     });
   }
   window.yawmiAlarmPaint = alarmPaint;
+  var CAMP_ACTIONS = campActions({ campInfo: campInfo2, campProg: campProg2, campSum: campSum2, cmSave, commit, get days() {
+    return days;
+  }, dr, gid, get goals() {
+    return goals;
+  }, habLv, hfCap, numval, queue, render, toast, todayKey, get ui() {
+    return ui;
+  }, uid, val });
   var DAY_ACTIONS = actionsFor({ editDay: editDay2, commit, todayKey, get ui() {
     return ui;
   } });
@@ -5821,218 +6040,12 @@ function actionsFor(D) {
       commit(k);
       undoDay(k, sn);
     },
-    addhab: function() {
-      var t = val("hbTx").trim();
-      if (!t) {
-        var e = gid("hbTx");
-        if (e) e.focus();
-        return;
-      }
-      goals.habs = goals.habs || [];
-      goals.habs.push({ id: uid(), t });
-      commit("goals");
-      var e2 = gid("hbTx");
-      if (e2) e2.focus();
-    },
-    hfset: function(a) {
-      hfCap();
-      var q = a.split(":");
-      if (q[0] === "perm") ui.hf.perm = q[1] === "1";
-      else if (q[0] === "lv") {
-        ui.hf.lv = q[1] === "1";
-        if (ui.hf.lv && !(ui.hf.lvs || []).length) ui.hf.lvs = [{ n: "", d: 7 }, { n: "", d: 14 }];
-      } else if (q[0] === "q") ui.hf.q = q[1] === "1";
-      else if (q[0] === "n") ui.hf.n = +q[1];
-      render();
-    },
-    hfaddlv: function() {
-      hfCap();
-      ui.hf.lvs = ui.hf.lvs || [];
-      if (ui.hf.lvs.length < 6) ui.hf.lvs.push({ n: "", d: 14 });
-      render();
-    },
-    hfdellv: function(a) {
-      hfCap();
-      ui.hf.lvs.splice(+a, 1);
-      render();
-    },
-    hfcancel: function() {
-      ui.hedit = null;
-      ui.hf = null;
-      render();
-    },
-    hfedit: function(a) {
-      var x = (goals.habs || []).filter(function(h) {
-        return h.id === a;
-      })[0];
-      if (!x) return;
-      ui.hedit = a;
-      ui.hf = { q: !!x.q, perm: !!x.perm || !x.n, n: x.n || 30, lv: !!(x.lv && x.lv.length), t: x.t, r: x.r || "", lvs: habLv(x).map(function(l) {
-        return { n: l.n, d: l.d };
-      }) };
-      render();
-      window.scrollTo(0, 0);
-    },
-    hfsave: function() {
-      hfCap();
-      var f = ui.hf, t = (f.t || "").trim();
-      if (!t) {
-        var e = gid("hbTx");
-        if (e) e.focus();
-        toast(f.q ? "اكتب اسم العادة اللي هتبطلها" : "اكتب اسم العادة");
-        return;
-      }
-      var lv = null;
-      if (f.lv) {
-        lv = (f.lvs || []).filter(function(l) {
-          return String(l.n || "").trim();
-        }).map(function(l) {
-          return { n: String(l.n).trim(), d: Math.max(1, Math.min(3650, +l.d || 14)) };
-        }).slice(0, 6);
-        if (lv.length < 2) {
-          toast("اكتب مستويين على الأقل");
-          return;
-        }
-      }
-      var n = Math.max(1, Math.min(3650, Math.round(+f.n) || 30));
-      goals.habs = goals.habs || [];
-      if (ui.hedit) {
-        goals.habs.forEach(function(x) {
-          if (x.id === ui.hedit) {
-            x.t = t;
-            if (f.q) x.q = 1;
-            else delete x.q;
-            x.perm = !!f.perm;
-            if (f.r) x.r = f.r;
-            else delete x.r;
-            if (f.perm) {
-              delete x.n;
-            } else {
-              x.n = n;
-              x.s = x.s || todayKey();
-            }
-            if (lv) x.lv = lv;
-            else delete x.lv;
-          }
-        });
-      } else {
-        var o = { id: uid(), t, perm: !!f.perm, s: todayKey() };
-        if (f.q) o.q = 1;
-        if (f.r) o.r = f.r;
-        if (!f.perm) o.n = n;
-        if (lv) o.lv = lv;
-        goals.habs.push(o);
-      }
-      ui.hedit = null;
-      ui.hf = null;
-      commit("goals");
-      toast("اتحفظت");
-    },
-    delhab: function(a) {
-      var sn = JSON.stringify(goals.habs || []), sd = {};
-      Object.keys(days).forEach(function(k) {
-        var d = days[k];
-        if (d && d.hb && d.hb[a] !== void 0) {
-          sd[k] = d.hb[a];
-          delete d.hb[a];
-          d.u = Date.now();
-          queue(k);
-        }
-      });
-      goals.habs = (goals.habs || []).filter(function(x) {
-        return x.id !== a;
-      });
-      commit("goals");
-      toast("", function() {
-        goals.habs = JSON.parse(sn);
-        Object.keys(sd).forEach(function(k) {
-          if (days[k]) {
-            days[k].hb[a] = sd[k];
-            days[k].u = Date.now();
-            queue(k);
-          }
-        });
-        commit("goals");
-      });
-    },
     rvsave: function() {
       var k = ui.dayKey, d = editDay2(k);
       if (!d.rv) d.rv = {};
       d.rv.l = val("rvL" + k.replace(/-/g, "")).trim();
       commit(k);
       toast("اتحفظت المراجعة");
-    },
-    campstart: function() {
-      var dd = Math.round(numval("cmD"));
-      if (!(dd > 0)) {
-        toast("اكتب عدد الأيام");
-        return;
-      }
-      goals.camp = { n: val("cmN").trim(), s: todayKey(), d: Math.min(dd, 3650), t: val("cmT").trim(), p: 0, r: val("cmR") || null, gs: dr().gs.concat([val("cmGn0")]).map(function(x) {
-        return x.trim();
-      }).filter(Boolean).slice(0, 30).map(function(x) {
-        return { id: uid(), t: x, s: todayKey() };
-      }) };
-      ui.cmDraft = null;
-      commit("goals");
-    },
-    campp: function(a) {
-      if (!goals.camp) return;
-      goals.camp.p = Math.max(0, Math.min(100, (+goals.camp.p || 0) + +a));
-      commit("goals");
-    },
-    campend: function() {
-      var c = goals.camp;
-      if (!c) return;
-      var ci = campInfo2(), len = ci ? Math.min(ci.n, +c.d) : 0, sn = JSON.stringify(c), hl3 = (goals.camps || []).length;
-      goals.camps = (goals.camps || []).concat([{ n: c.n, s: c.s, e: todayKey(), d: c.d, len, t: c.t, p: campProg2(c), z: campSum2(c, len) }]);
-      goals.camp = null;
-      commit("goals");
-      toast("", function() {
-        goals.camp = JSON.parse(sn);
-        goals.camps = (goals.camps || []).slice(0, hl3);
-        commit("goals");
-      });
-    },
-    cmgadd: function() {
-      var D = dr();
-      cmSave();
-      var t = val("cmGn0").trim();
-      if (t && D.gs.length < 30) D.gs.push(t);
-      render();
-      setTimeout(function() {
-        var e = gid("cmGn0");
-        if (e) e.focus();
-      }, 30);
-    },
-    cmgdel: function(a) {
-      cmSave();
-      dr().gs.splice(+a, 1);
-      render();
-    },
-    campgadd: function() {
-      var el = gid("cmGn"), t = (el && el.value || "").trim();
-      if (!t || !goals.camp) return;
-      (goals.camp.gs = goals.camp.gs || []).push({ id: uid(), t, s: todayKey() });
-      commit("goals");
-    },
-    campgx: function(a) {
-      if (!goals.camp) return;
-      goals.camp.gs = (goals.camp.gs || []).filter(function(x) {
-        return x.id !== a;
-      });
-      commit("goals");
-    },
-    delcamp: function(a) {
-      var i = +a, sn = JSON.stringify(goals.camps || []);
-      goals.camps = (goals.camps || []).filter(function(_, j) {
-        return j !== i;
-      });
-      commit("goals");
-      toast("", function() {
-        goals.camps = JSON.parse(sn);
-        commit("goals");
-      });
     },
     addglow: function() {
       var t = val("glTx").trim();
@@ -7296,6 +7309,9 @@ function actionsFor(D) {
   };
   Object.keys(DAY_ACTIONS).forEach(function(k) {
     A_[k] = DAY_ACTIONS[k];
+  });
+  Object.keys(CAMP_ACTIONS).forEach(function(k) {
+    A_[k] = CAMP_ACTIONS[k];
   });
   function importBackup(txt) {
     var o;
