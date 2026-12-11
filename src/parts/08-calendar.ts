@@ -23,82 +23,24 @@ function calLabel(c){ return CAL_GRID.calLabel(c) }
 /* Events added in the app are also kept in يومي's own day record, next to the tasks, so they
    sync the same way and show on the web. Each record keeps the id of the phone-calendar event
    it created (pid); that id is how one appointment is shown once instead of twice. */
-function evRec(k,id){return ((days[k]&&days[k].evs)||[]).filter(function(x){return x.id===id})[0]||null}
-function evKey(x){return key(new Date(+x.s))}
-function ownEvs(k){return ((days[k]&&days[k].evs)||[]).filter(function(x){return !x.del&&evKey(x)===k})}
-function evMarkDel(k,id){
-  var d=days[k]; if(!d||!d.evs) return;
-  d.evs.forEach(function(x){ if(x.id===id){ x.del=true; x.w='web' } });
-  commit(k);
-}
+/* the appointment records live in src/data/appts.ts */
+var APPTS = APPT.appointments({ get days(){ return days }, key:key, commit:commit, editDay:editDay, calNative:calNative, get CAL(){ return CAL }, get ui(){ return ui }, render:render, toast:toast, setTab:setTab, calEvOpen:calEvOpen });
+function evRec(k,id){ return APPTS.evRec(k,id) }
+function evKey(x){ return APPTS.evKey(x) }
+function ownEvs(k){ return APPTS.ownEvs(k) }
+function evMarkDel(k,id){ return APPTS.evMarkDel(k,id) }
+function evReconcile(){ return APPTS.evReconcile() }
+function evSave(k,rec){ return APPTS.evSave(k,rec) }
+function evDrop(k,id){ return APPTS.evDrop(k,id) }
+function apptNotify(){ return APPTS.apptNotify() }
+function evOpenById(id){ return APPTS.evOpenById(id) }
 /* A change made on the web touches only يومي's record. The next time the app opens it brings the
    phone calendar in line with that record (or removes the phone event the web deleted), so both
    surfaces show the same appointment. */
-function evReconcile(){
-  if(!calNative()||!CAL.granted||!window.YawmiCal) return;
-  var jobs=[];
-  Object.keys(days).forEach(function(k){
-    ((days[k]&&days[k].evs)||[]).forEach(function(x){ if(x.pid&&(x.del||x.w==='web')) jobs.push({k:k,x:x}) });
-  });
-  if(!jobs.length) return;
-  var work=jobs.slice(0,20).map(function(j){
-    var x=j.x;
-    if(x.del){
-      return window.YawmiCal.del({eventId:x.pid}).then(function(){ evDrop(j.k,x.id) }).catch(function(){});
-    }
-    return window.YawmiCal.update({eventId:x.pid,title:x.t,begin:+x.s,end:+x.e}).then(function(){
-      var d=editDay(j.k);
-      (d.evs||[]).forEach(function(y){ if(y.id===x.id) y.w='app' });
-      commit(j.k);
-    }).catch(function(){});
-  });
-  Promise.all(work).then(function(){ CAL.loadedFor=''; if(ui.tab==='cal') render() });
-}
-function evSave(k,rec){
-  var d=editDay(k); d.evs=d.evs||[];
-  var hit=false;
-  d.evs.forEach(function(x,i){if(x.id===rec.id){d.evs[i]=rec; hit=true}});
-  if(!hit) d.evs.push(rec);
-  commit(k);
-}
-function evDrop(k,id){
-  if(!days[k]||!days[k].evs) return;
-  days[k].evs=days[k].evs.filter(function(x){return x.id!==id}); commit(k);
-}
 /* كل موعد في يومي بينبّه في ميعاده بالظبط. الجدولة نفسها بتحصل مع كل حفظ، لأن commit بينده
    syncRem، فالتعديل والحذف بيتبعوا الموعد من غير أي خطوة زيادة. اللي هنا هو السؤال: أول موعد
    بيسأل عن إذن الإشعارات والمنبّه الدقيق بدل ما التنبيه يفشل في السكوت. */
-function apptNotify(){
-  if(!window.YawmiNotify) return;
-  var first=false;
-  try{ first=!localStorage.getItem('yawmi.appt.asked') }catch(e){}
-  window.YawmiNotify.ensure().then(function(s){
-    s=s||{};
-    if(first){ try{ localStorage.setItem('yawmi.appt.asked','1') }catch(e){} }
-    if(s.notif===false){
-      toast('الإشعارات مقفولة ليومي — الموعد مش هينبّهك. الإعدادات › التطبيقات › يومي › الإشعارات');
-      return;
-    }
-    if(s.exact===false){
-      if(first&&confirm('عشان التنبيه يجي في ميعاد الموعد بالظبط، لازم تسمح لـ يومي بـ«المنبهات والتذكيرات». أفتحلك الإعدادات؟'))
-        window.YawmiNotify.openSettings();
-      else if(!first) toast('المنبّه الدقيق مقفول — التنبيه ممكن يتأخر شوية');
-    }
-  }).catch(function(){});
-}
 /* من التنبيه للموعد: يفتح يوم الموعد في التقويم، وبعده ورقة الموعد نفسه */
-function evOpenById(id){
-  if(!id) return false;
-  var k='', rec=null;
-  Object.keys(days).forEach(function(x){
-    ((days[x]&&days[x].evs)||[]).forEach(function(y){ if(y&&y.id===id&&!y.del){ rec=y; k=x } });
-  });
-  if(!rec) return false;
-  ui.cY=+k.slice(0,4); ui.cM=+k.slice(5,7)-1; ui.cSel=k; CAL.add=false;
-  setTab('cal');
-  calEvOpen('|'+(+rec.s)+'|'+rec.id+'|'+k);
-  return true;
-}
 
 /* ================= استيراد تقويم =================
    Moodle (وأي حد تاني) بيصدّر تقويمه كملف ics. الصفحة بتاخد رابط أو ملف أو نص ملزوق،

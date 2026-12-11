@@ -1,0 +1,11 @@
+import '/home/sandbox/android/tests/stub.mjs';
+await import('/home/sandbox/android/build/app.test.js');
+const Y = globalThis.__yawmi;
+const days = {};
+const P = { get days(){ return days }, key:Y.key, commit:()=>{}, editDay:(k)=>(days[k]=days[k]||{evs:[]}), calNative:()=>false, get CAL(){return {}}, get ui(){return {}}, render:()=>{}, toast:()=>{}, setTab:()=>{}, calEvOpen:()=>{} };
+const a = Y.APPT.appointments(P);
+const ev = { id:'e1', t:'دكتور', s:new Date(2026,11,5,9,0,0).getTime(), e:new Date(2026,11,5,10,0,0).getTime() };
+a.evSave('2026-12-05', ev);
+console.log('days', JSON.stringify(days));
+console.log('ownEvs', a.ownEvs('2026-12-05'));
+console.log('evKey', a.evKey(ev), 'key of s', Y.key(new Date(ev.s)));
