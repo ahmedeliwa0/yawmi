@@ -393,6 +393,102 @@ function cmdStripRaw(raw, keepNouns) {
   return out.replace(/\s+/g, " ").trim();
 }
 
+// src/bar/hours.ts
+var hours_exports = {};
+__export(hours_exports, {
+  hours: () => hours
+});
+var CMDHOUR = {};
+try {
+  CMDHOUR = JSON.parse(localStorage.getItem("yawmi.hours") || "{}") || {};
+} catch (e) {
+  CMDHOUR = {};
+}
+function hours(P) {
+  function cmdHourSave() {
+    try {
+      localStorage.setItem("yawmi.hours", JSON.stringify(CMDHOUR));
+    } catch (e) {
+    }
+  }
+  function cmdHourList() {
+    var o = [], k;
+    for (k in CMDHOUR) if (CMDHOUR[k] === "am" || CMDHOUR[k] === "pm") o.push({ h: +k, per: CMDHOUR[k] });
+    o.sort(function(a, b) {
+      return a.h - b.h;
+    });
+    return o;
+  }
+  function cmdHourDel(h) {
+    delete CMDHOUR[String(h)];
+    cmdHourSave();
+  }
+  function cmdHourClear() {
+    CMDHOUR = {};
+    cmdHourSave();
+  }
+  function cmdHourName(h) {
+    var n = Math.abs(+h) % 12;
+    if (n === 0) n = 12;
+    return String(n).replace(/[0-9]/g, function(d) {
+      return "٠١٢٣٤٥٦٧٨٩".charAt(+d);
+    });
+  }
+  function cmdPerWord(per) {
+    return per === "am" ? "الصبح" : "بالليل";
+  }
+  function cmdHourLearn(h, per) {
+    if (per !== "am" && per !== "pm") return false;
+    var hh = Math.abs(+h) % 12;
+    if (hh === 0) hh = 12;
+    if (hh === 12) return false;
+    if (CMDHOUR[String(hh)] === per) return false;
+    var first = CMDHOUR[String(hh)] === void 0;
+    CMDHOUR[String(hh)] = per;
+    cmdHourSave();
+    return first ? "new" : "changed";
+  }
+  function cmdHourFix(tm, k, noRoll) {
+    if (!tm || !tm.amb) return { tm, k };
+    var now = Date.now(), hh = tm.h % 12, mi = tm.mi || 0;
+    if (hh === 0) hh = 12;
+    function at(h, key2) {
+      return (/* @__PURE__ */ new Date(key2 + "T00:00:00")).getTime() + (h * 60 + mi) * 6e4;
+    }
+    var per = CMDHOUR[String(hh)];
+    if (per === "am" || per === "pm") {
+      var hp = per === "am" ? hh === 12 ? 0 : hh : hh === 12 ? 12 : hh + 12;
+      if (at(hp, k) < now - 6e4 && !noRoll) k = P.addDays(k, 1);
+      return { tm: { h: hp, mi }, k };
+    }
+    var a = hh === 12 ? 0 : hh, b = hh === 12 ? 12 : hh + 12;
+    var keys = noRoll ? [k] : [k, P.addDays(k, 1)], best = null, i, j, hh2, t;
+    for (i = 0; i < keys.length; i++) {
+      for (j = 0; j < 2; j++) {
+        hh2 = j ? b : a;
+        t = at(hh2, keys[i]);
+        if (t > now + 6e4 && (best === null || t < best.t)) best = { t, h: hh2, k: keys[i] };
+      }
+    }
+    if (!best) return { tm: { h: a, mi }, k };
+    return { tm: { h: best.h, mi }, k: best.k };
+  }
+  function cmdNoteOnce(act) {
+    if (act && act.kind === "once") {
+      var h = String(act.h), i;
+      if (act.prev === "am" || act.prev === "pm") CMDHOUR[h] = act.prev;
+      else delete CMDHOUR[h];
+      cmdHourSave();
+      for (i = 0; i < P.CMDLOG.length; i++) {
+        if (P.CMDLOG[i].act && P.CMDLOG[i].act.kind === "once" && String(P.CMDLOG[i].act.h) === h) P.CMDLOG[i].act = null;
+      }
+      P.cmdSaveLog();
+    }
+    return "تمام، مش هحفظها — الجملة دي بس كانت كده.";
+  }
+  return { cmdHourSave, cmdHourList, cmdHourDel, cmdHourClear, cmdHourName, cmdPerWord, cmdHourLearn, cmdHourFix, cmdNoteOnce };
+}
+
 // src/bar/when.ts
 var when_exports = {};
 __export(when_exports, {
@@ -2160,7 +2256,7 @@ function calendarPage(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.61" };
+  var APP_VER = { name: "0.1.62" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -2406,92 +2502,37 @@ function calendarPage(P) {
   }
   var CMD_NUMW2 = CMD_NUMW, CMD_SECS2 = CMD_SECS, CMD_SECNAME2 = CMD_SECNAME, CMD_WDS2 = CMD_WDS;
   var cmdNumConvert2 = cmdNumConvert, cmdLoose2 = cmdLoose, cmdRe2 = cmdRe, cmdCat2 = cmdCat, cmdStripRaw2 = cmdStripRaw;
-  var CMDHOUR = {};
-  try {
-    CMDHOUR = JSON.parse(localStorage.getItem("yawmi.hours") || "{}") || {};
-  } catch (e) {
-    CMDHOUR = {};
+  var HOURS = hours({ get CMDLOG() {
+    return typeof CMDLOG !== "undefined" ? CMDLOG : [];
+  }, cmdSaveLog: function() {
+    if (typeof cmdSaveLog === "function") cmdSaveLog();
+  }, addDays: addDays2 });
+  function cmdHourSave(...a) {
+    return HOURS.cmdHourSave(...a);
   }
-  function cmdHourSave() {
-    try {
-      localStorage.setItem("yawmi.hours", JSON.stringify(CMDHOUR));
-    } catch (e) {
-    }
+  function cmdHourList(...a) {
+    return HOURS.cmdHourList(...a);
   }
-  function cmdHourList() {
-    var o = [], k;
-    for (k in CMDHOUR) if (CMDHOUR[k] === "am" || CMDHOUR[k] === "pm") o.push({ h: +k, per: CMDHOUR[k] });
-    o.sort(function(a, b) {
-      return a.h - b.h;
-    });
-    return o;
+  function cmdHourDel(...a) {
+    return HOURS.cmdHourDel(...a);
   }
-  function cmdHourDel(h) {
-    delete CMDHOUR[String(h)];
-    cmdHourSave();
+  function cmdHourClear(...a) {
+    return HOURS.cmdHourClear(...a);
   }
-  function cmdNoteOnce(act) {
-    if (act && act.kind === "once") {
-      var h = String(act.h), i;
-      if (act.prev === "am" || act.prev === "pm") CMDHOUR[h] = act.prev;
-      else delete CMDHOUR[h];
-      cmdHourSave();
-      for (i = 0; i < CMDLOG.length; i++) {
-        if (CMDLOG[i].act && CMDLOG[i].act.kind === "once" && String(CMDLOG[i].act.h) === h) CMDLOG[i].act = null;
-      }
-      cmdSaveLog();
-    }
-    return "تمام، مش هحفظها — الجملة دي بس كانت كده.";
+  function cmdHourName(...a) {
+    return HOURS.cmdHourName(...a);
   }
-  function cmdHourClear() {
-    CMDHOUR = {};
-    cmdHourSave();
+  function cmdPerWord(...a) {
+    return HOURS.cmdPerWord(...a);
   }
-  function cmdHourName(h) {
-    var n = Math.abs(+h) % 12;
-    if (n === 0) n = 12;
-    return String(n).replace(/[0-9]/g, function(d) {
-      return "٠١٢٣٤٥٦٧٨٩".charAt(+d);
-    });
+  function cmdHourLearn(...a) {
+    return HOURS.cmdHourLearn(...a);
   }
-  function cmdPerWord(per) {
-    return per === "am" ? "الصبح" : "بالليل";
+  function cmdHourFix(...a) {
+    return HOURS.cmdHourFix(...a);
   }
-  function cmdHourLearn(h, per) {
-    if (per !== "am" && per !== "pm") return false;
-    var hh = Math.abs(+h) % 12;
-    if (hh === 0) hh = 12;
-    if (hh === 12) return false;
-    if (CMDHOUR[String(hh)] === per) return false;
-    var first = CMDHOUR[String(hh)] === void 0;
-    CMDHOUR[String(hh)] = per;
-    cmdHourSave();
-    return first ? "new" : "changed";
-  }
-  function cmdHourFix(tm, k, noRoll) {
-    if (!tm || !tm.amb) return { tm, k };
-    var now = Date.now(), hh = tm.h % 12, mi = tm.mi || 0;
-    if (hh === 0) hh = 12;
-    function at(h, key3) {
-      return (/* @__PURE__ */ new Date(key3 + "T00:00:00")).getTime() + (h * 60 + mi) * 6e4;
-    }
-    var per = CMDHOUR[String(hh)];
-    if (per === "am" || per === "pm") {
-      var hp = per === "am" ? hh === 12 ? 0 : hh : hh === 12 ? 12 : hh + 12;
-      if (at(hp, k) < now - 6e4 && !noRoll) k = addDays2(k, 1);
-      return { tm: { h: hp, mi }, k };
-    }
-    var a = hh === 12 ? 0 : hh, b = hh === 12 ? 12 : hh + 12;
-    var keys = noRoll ? [k] : [k, addDays2(k, 1)], best = null, i, j, hh2, t;
-    for (i = 0; i < keys.length; i++) {
-      for (j = 0; j < 2; j++) {
-        hh2 = j ? b : a;
-        t = at(hh2, keys[i]);
-        if (t > now + 6e4 && (best === null || t < best.t)) best = { t, h: hh2, k: keys[i] };
-      }
-    }
-    if (!best) return { tm: { h: a, mi }, k };
-    return { tm: { h: best.h, mi }, k: best.k };
+  function cmdNoteOnce(...a) {
+    return HOURS.cmdNoteOnce(...a);
   }
   function cmdDays() {
     var out = [], t = todayKey2(), i, k;
@@ -2690,5 +2731,5 @@ function calendarPage(P) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, TIME: time_exports, HOURX: hours_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();
