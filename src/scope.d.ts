@@ -46,3 +46,4 @@ declare var YAWMI: any;
 declare var edUI: any;
 declare var CAMPX: any;
 declare var DAYX: any;
+declare var CORE: any;

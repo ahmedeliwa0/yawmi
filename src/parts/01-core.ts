@@ -3,37 +3,27 @@
 function gid(id){ return document.getElementById(id) as any }
 function tgt(e){ return (e && (e.target as any)) as any }
 
-var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-var WD=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];       // week starts Saturday
-var WDS=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة'];
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.60'};
+var APP_VER={name:'0.1.61'};
 
-/* ---------- date helpers (local time) ---------- */
-function p2(n){return n<10?'0'+n:''+n}
-function key(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
-function parse(k):any{var a=k.split('-');return new Date(+a[0],+a[1]-1,+a[2],12)}
-function addDays(k,n){var d=parse(k);d.setDate(d.getDate()+n);return key(d)}
-function wIdx(k){return (parse(k).getDay()+1)%7}
-function weekStart(k){return addDays(k,-wIdx(k))}
-function daysIn(y,m){return new Date(y,m+1,0).getDate()}
-function dayNum(k){return +k.slice(8)}
-function monthOf(k){return +k.slice(5,7)-1}
-function todayKey(){return key(new Date())}
-function longDate(k){var d=parse(k);return WD[wIdx(k)]+' '+d.getDate()+' '+MONTHS[d.getMonth()]}
-function rangeLabel(a,b){
-  var da=parse(a), db=parse(b);
-  if(da.getMonth()===db.getMonth()) return da.getDate()+' – '+db.getDate()+' '+MONTHS[db.getMonth()];
-  return da.getDate()+' '+MONTHS[da.getMonth()]+' – '+db.getDate()+' '+MONTHS[db.getMonth()];
-}
-function monthWeeks(y,m){
-  var first=y+'-'+p2(m+1)+'-01', last=y+'-'+p2(m+1)+'-'+p2(daysIn(y,m));
-  var s=weekStart(first), out=[];
-  while(s<=last){out.push(s); s=addDays(s,7)}
-  return out;
-}
+/* the date core lives in src/core/dates.ts */
+var MONTHS = CORE.MONTHS, WD = CORE.WD, WDS = CORE.WDS;
+function p2(n){ return CORE.p2(n) }
+function key(d){ return CORE.key(d) }
+function parse(k){ return CORE.parse(k) }
+function addDays(k,n){ return CORE.addDays(k,n) }
+function wIdx(k){ return CORE.wIdx(k) }
+function weekStart(k){ return CORE.weekStart(k) }
+function daysIn(y,m){ return CORE.daysIn(y,m) }
+function dayNum(k){ return CORE.dayNum(k) }
+function monthOf(k){ return CORE.monthOf(k) }
+function todayKey(){ return CORE.todayKey() }
+function longDate(k){ return CORE.longDate(k) }
+function rangeLabel(a,b){ return CORE.rangeLabel(a,b) }
+function monthWeeks(y,m){ return CORE.monthWeeks(y,m) }
+
 
 /* ---------- state ---------- */
 /* the data roots: shapes are documented in norm() below; the interfaces arrive with the
