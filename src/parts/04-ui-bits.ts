@@ -1,61 +1,19 @@
 /* ---------- small html builders ---------- */
-function meter(label,color,valueTxt,pct){
-  var w=Math.max(0,Math.min(100,pct||0));
-  return '<div><div class="meter-h"><span><i class="dot" style="background:var('+color+')"></i>'+label+'</span><b class="num">'+valueTxt+'</b></div>'+
-         '<div class="track"><span style="width:'+w+'%;background:var('+color+')"></span></div></div>';
-}
-function dayMeters(m,d,k?){
-  k=k||ui.dayKey; var g=gw(k);
-  var tTxt=d.tasks.length?(d.tasks.filter(function(t){return t.d}).length+' من '+d.tasks.length):'مفيش مهام';
-  var tPct=d.tasks.length?d.tasks.filter(function(t){return t.d}).length/d.tasks.length*100:0;
-  return '<div class="meters">'+
-    meter('المهام','--task',tTxt,tPct)+
-    meter('الصلاة','--pc-pray',prayN(d)+' من '+g.pray,Math.min(100,prayN(d)/g.pray*100))+'</div>';
-}
-
-
-/* ---------- exciting moments ---------- */
-function normMom(d,id){
-  d=d||{};
-  return {id:String(d.id||id||uid()),k:String(d.k||''),t:String(d.t||''),at:String(d.at||''),img:(typeof d.img==='string'&&d.img.indexOf('data:image/')===0)?d.img:null,aid:(typeof d.aid==='string'&&/^[0-9a-f]{32}$/.test(d.aid))?d.aid:null,u:(typeof d.u==='number')?d.u:0};
-}
-function momsIn(keys){
-  var set={}; keys.forEach(function(x){set[x]=1});
-  return Object.keys(moms).map(function(i){return moms[i]}).filter(function(m){return set[m.k]}).sort(function(a,b){return a.k<b.k?-1:a.k>b.k?1:(a.at<b.at?-1:a.at>b.at?1:(a.u-b.u))});
-}
-function momItem(m,del){
-  return '<li class="ni"><span class="notetime num">'+esc(m.at)+'</span><span class="tx">'+(m.t?'<span class="momtx">'+esc(m.t)+'</span>':'')+
-    (m.img?'<img class="momimg" src="'+m.img+'" alt="صورة اللحظة" data-act="mombig" data-arg="'+m.id+'">':'')+'</span>'+
-    (del?'<span class="mact"><button class="x" data-act="editmom" data-arg="'+m.id+'" aria-label="تعديل">✎</button><button class="x" data-act="delmom" data-arg="'+m.id+'" aria-label="احذف">×</button></span>':'')+'</li>';
-}
-function momBox(){
-  var m=ui.momBig&&moms[ui.momBig]; if(!m||!m.img) return '';
-  var lbc=ui.lbSeen?'':' lbin'; ui.lbSeen=true; return '<div class="lightbox'+lbc+'" data-act="momclose" role="dialog" aria-label="الصورة"><img src="'+((ui.momBigFor===m.id&&ui.momBigSrc)||m.img)+'" alt="صورة اللحظة"></div>';
-}
-function momPage(k){
-  var list=momsIn([k]), ed=ui.momEdit&&moms[ui.momEdit], h='<div class="card">';
-  if(!ui.momForm&&!ed){
-    h+='<button class="btn primary sm" data-act="momnew">+ أضف الجديد</button>';
-  }else{
-    requestAnimationFrame(growMom); h+='<h2>'+(ed?'تعديل اللحظة':'لحظة جديدة')+'</h2><textarea id="momTx" rows="1" placeholder="اكتب اللحظة" aria-label="اللحظة">'+(ed?esc(ed.t):'')+'</textarea>'+
-      '<div class="row" style="margin-top:8px"><label class="icon-btn" for="momCam" role="button" aria-label="كاميرا" title="كاميرا"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></label><label class="icon-btn" for="momImg" role="button" aria-label="المعرض" title="المعرض"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5.5-5.5 4 4 2.5-2.5L21 18"/></svg></label><input type="file" id="momCam" accept="image/*" capture="environment" class="vh"><input type="file" id="momImg" accept="image/*" class="vh">'+
-      (ui.momImg?'<button class="icon-btn" data-act="momrmimg" aria-label="شيل الصورة" title="شيل الصورة">✕</button>':'')+'</div>'+
-      (ui.momImg?'<img class="momprev" src="'+ui.momImg+'" alt="الصورة المختارة">':'')+
-      '<div class="row" style="margin-top:12px"><button class="btn primary" data-act="momsave">حفظ</button><button class="btn" data-act="momcancel">إلغاء</button></div>';
-  }
-  h+='</div><div class="dh">لحظات اليوم <span class="num">'+(list.length||'')+'</span></div>';
-  h+=list.length?list.map(function(m){return '<div class="card ic mm"><ul class="list nt">'+momItem(m,true)+'</ul></div>'}).join(''):'<div class="card"><div class="empty">مفيش لحظات مسجلة في اليوم ده.</div></div>';
-  return h+momBox();
-}
-function momsReview(keys,title){
-  var all=momsIn(keys), h='<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><button class="btn sm" data-act="emback">› رجوع</button><div style="text-align:end"><b style="font-size:19px">لحظات مثيرة</b><div class="muted num" style="font-size:13px">'+title+' · '+all.length+' لحظة</div></div></div></div>';
-  if(!all.length) return h+'<div class="card"><div class="empty">مفيش لحظات مسجلة في الفترة دي.</div></div>';
-  keys.forEach(function(dk){
-    var l=all.filter(function(m){return m.k===dk}); if(!l.length) return;
-    h+='<div class="dh">'+longDate(dk)+' <span class="num">'+l.length+'</span></div>'+l.map(function(m){return '<div class="card ic mm"><ul class="list nt">'+momItem(m,false)+'</ul></div>'}).join('');
-  });
-  return h+momBox();
-}
+/* the meters and the moments live in src/screens/bits.ts and src/screens/moments.ts */
+var BIT_DEPS:any = { gw:gw, prayN:prayN, dayKey:function(){ return ui.dayKey } };
+var MOM_DEPS:any = {
+  uid:uid, esc:esc, longDate:longDate,
+  get moms(){ return moms }, get ui(){ return ui },
+  growMom:function(){ growMom() }, raf:function(fn){ requestAnimationFrame(fn) }
+};
+function meter(a,b,c,d){ return B.meter(a,b,c,d) }
+function dayMeters(m,d,k){ return B.dayMeters(BIT_DEPS,m,d,k) }
+function normMom(d,id){ return M.normMom(MOM_DEPS,d,id) }
+function momsIn(keys){ return M.momsIn(MOM_DEPS,keys) }
+function momItem(m,del){ return M.momItem(MOM_DEPS,m,del) }
+function momBox(){ return M.momBox(MOM_DEPS) }
+function momPage(k){ return M.momPage(MOM_DEPS,k) }
+function momsReview(keys,title){ return M.momsReview(MOM_DEPS,keys,title) }
 function readImg(file,cb){
   var fr=new FileReader();
   fr.onerror=function(){cb(null)};
