@@ -293,6 +293,63 @@ function cmdStripRaw(raw, keepNouns) {
   return out.replace(/\s+/g, " ").trim();
 }
 
+// src/bar/when.ts
+var when_exports = {};
+__export(when_exports, {
+  cmdClockTxt: () => cmdClockTxt2,
+  cmdClockWords: () => cmdClockWords2,
+  cmdDateTxt: () => cmdDateTxt2,
+  cmdDayWord: () => cmdDayWord2,
+  cmdDigits: () => cmdDigits2,
+  cmdTimeFromMs: () => cmdTimeFromMs2,
+  cmdTimeFromR: () => cmdTimeFromR2,
+  cmdWhenTxt: () => cmdWhenTxt
+});
+var MONTH = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+var WDAY = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
+function cmdDigits2(x) {
+  return String(x).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(+d));
+}
+function cmdClockTxt2(t) {
+  return t ? (t.h % 12 || 12) + ":" + (t.mi < 10 ? "0" + t.mi : t.mi) + " " + (t.h >= 12 ? "م" : "ص") : "";
+}
+function cmdDateTxt2(k) {
+  const d = /* @__PURE__ */ new Date(k + "T00:00:00");
+  return cmdDigits2(d.getDate()) + " " + MONTH[d.getMonth()];
+}
+function cmdDayWord2(k, today) {
+  if (k === today) return "النهارده";
+  const diff = Math.round(((/* @__PURE__ */ new Date(k + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(today + "T00:00:00")).getTime()) / 864e5);
+  if (diff === 1) return "بكره";
+  if (diff === 2) return "بعد بكره";
+  const d = /* @__PURE__ */ new Date(k + "T00:00:00");
+  if (diff > 2 && diff < 7) return "يوم " + WDAY[d.getDay()];
+  return "";
+}
+function cmdClockWords2(t) {
+  if (!t) return "";
+  const h = +t.h, mi = +t.mi || 0;
+  if (h === 0) return "الساعة نص الليل";
+  if (h === 12) return "الساعة ١٢ الضهر";
+  const per = h >= 12 ? "بالليل" : "الصبح", hh = h % 12;
+  return "الساعة " + cmdDigits2(hh) + (mi ? ":" + cmdDigits2(mi < 10 ? "0" + mi : mi) : "") + " " + per;
+}
+function cmdTimeFromR2(r) {
+  if (!r) return null;
+  const q = String(r).split(":");
+  return { h: +q[0], mi: +q[1] };
+}
+function cmdTimeFromMs2(ms) {
+  const d = new Date(ms);
+  return { h: d.getHours(), mi: d.getMinutes() };
+}
+function cmdWhenTxt(p, today) {
+  const dw = cmdDayWord2(p.k, today);
+  let out = (dw ? dw + " " : "") + cmdDateTxt2(p.k);
+  if (p.time) out += " " + cmdClockWords2(p.time);
+  return out;
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -847,5 +904,5 @@ function cmdStripRaw(raw, keepNouns) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();

@@ -273,6 +273,52 @@ function cmdStripRaw(raw, keepNouns) {
   return out.replace(/\s+/g, " ").trim();
 }
 
+// src/bar/when.ts
+var MONTH = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+var WDAY = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
+function cmdDigits(x) {
+  return String(x).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(+d));
+}
+function cmdClockTxt(t) {
+  return t ? (t.h % 12 || 12) + ":" + (t.mi < 10 ? "0" + t.mi : t.mi) + " " + (t.h >= 12 ? "م" : "ص") : "";
+}
+function cmdDateTxt(k) {
+  const d = /* @__PURE__ */ new Date(k + "T00:00:00");
+  return cmdDigits(d.getDate()) + " " + MONTH[d.getMonth()];
+}
+function cmdDayWord(k, today) {
+  if (k === today) return "النهارده";
+  const diff = Math.round(((/* @__PURE__ */ new Date(k + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(today + "T00:00:00")).getTime()) / 864e5);
+  if (diff === 1) return "بكره";
+  if (diff === 2) return "بعد بكره";
+  const d = /* @__PURE__ */ new Date(k + "T00:00:00");
+  if (diff > 2 && diff < 7) return "يوم " + WDAY[d.getDay()];
+  return "";
+}
+function cmdClockWords(t) {
+  if (!t) return "";
+  const h = +t.h, mi = +t.mi || 0;
+  if (h === 0) return "الساعة نص الليل";
+  if (h === 12) return "الساعة ١٢ الضهر";
+  const per = h >= 12 ? "بالليل" : "الصبح", hh = h % 12;
+  return "الساعة " + cmdDigits(hh) + (mi ? ":" + cmdDigits(mi < 10 ? "0" + mi : mi) : "") + " " + per;
+}
+function cmdTimeFromR(r) {
+  if (!r) return null;
+  const q = String(r).split(":");
+  return { h: +q[0], mi: +q[1] };
+}
+function cmdTimeFromMs(ms) {
+  const d = new Date(ms);
+  return { h: d.getHours(), mi: d.getMinutes() };
+}
+function cmdWhenTxt(p, today) {
+  const dw = cmdDayWord(p.k, today);
+  let out = (dw ? dw + " " : "") + cmdDateTxt(p.k);
+  if (p.time) out += " " + cmdClockWords(p.time);
+  return out;
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -6909,14 +6955,14 @@ function cmdStripRaw(raw, keepNouns) {
   ];
   var CMD_WLEX = ["النهارده", "بكره", "امبارح", "غدا"];
   function cmdDayPhrase(k) {
-    var w = cmdDayWord(k);
-    return (w ? w + " " : "") + cmdDateTxt(k);
+    var w = cmdDayWord2(k);
+    return (w ? w + " " : "") + cmdDateTxt2(k);
   }
   function cmdItemWords(kind, x, k) {
     var t = "";
-    if (kind === "event" && x.s) t = cmdClockWords(cmdTimeFromMs(x.s));
-    else if (kind === "task" && x.r) t = cmdClockWords(cmdTimeFromR(x.r));
-    else if (kind === "expense") t = cmdDigits(x.a) + " جنيه";
+    if (kind === "event" && x.s) t = cmdClockWords2(cmdTimeFromMs2(x.s));
+    else if (kind === "task" && x.r) t = cmdClockWords2(cmdTimeFromR2(x.r));
+    else if (kind === "expense") t = cmdDigits2(x.a) + " جنيه";
     var nm = x.t || x.n || "";
     return t ? t + " «" + nm + "»" : "«" + nm + "»";
   }
@@ -6933,7 +6979,7 @@ function cmdStripRaw(raw, keepNouns) {
     } else if (kind === "task") {
       arr = getDay2(k).tasks || [];
       for (i = 0; i < arr.length; i++) {
-        var r = cmdTimeFromR(arr[i].r);
+        var r = cmdTimeFromR2(arr[i].r);
         if (r && hs.indexOf(r.h) >= 0 && (r.mi || 0) === mi) out.push({ k, it: arr[i], kind: "task" });
       }
     }
@@ -6944,25 +6990,25 @@ function cmdStripRaw(raw, keepNouns) {
   }
   function cmdPlanWords(p) {
     if (!p || typeof p !== "object") return "";
-    if (p.intent === "task") return "«" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
-    if (p.intent === "event") return "موعد «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
-    if (p.intent === "spend") return "مصروف " + cmdDigits(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
+    if (p.intent === "task") return "«" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt2(p.time) : "");
+    if (p.intent === "event") return "موعد «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt2(p.time) : "");
+    if (p.intent === "spend") return "مصروف " + cmdDigits2(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
     if (p.intent === "del") return "إلغاء «" + (p.name || "") + "»";
-    if (p.intent === "delall") return "إلغاء " + cmdDigits((p.ids || []).length) + " " + cmdNoun(p.kind);
-    if (p.intent === "move") return "تغيير «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt(p.time) : "");
+    if (p.intent === "delall") return "إلغاء " + cmdDigits2((p.ids || []).length) + " " + cmdNoun(p.kind);
+    if (p.intent === "move") return "تغيير «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt2(p.time) : "");
     if (p.intent === "done") return "تعليم «" + (p.name || "") + "» خلصت";
     if (p.intent === "open") return "فتح " + (CMD_SECNAME2[p.sec] || "قسم");
-    if (p.intent === "batch") return cmdDigits((p.plans || []).length) + " خطوات";
+    if (p.intent === "batch") return cmdDigits2((p.plans || []).length) + " خطوات";
     return "";
   }
   function cmdDoneWords(p) {
     if (!p || typeof p !== "object") return "";
-    if (p.intent === "task") return "ضفت «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
-    if (p.intent === "event") return "حجزت «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt(p.time) : "");
-    if (p.intent === "spend") return "سجلت مصروف " + cmdDigits(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
+    if (p.intent === "task") return "ضفت «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt2(p.time) : "");
+    if (p.intent === "event") return "حجزت «" + (p.title || "") + "»" + (p.time ? " · " + cmdClockTxt2(p.time) : "");
+    if (p.intent === "spend") return "سجلت مصروف " + cmdDigits2(p.amount) + " جنيه" + (p.note ? " · " + p.note : "");
     if (p.intent === "del") return "لغيت «" + (p.name || "") + "»";
-    if (p.intent === "delall") return "لغيت " + cmdDigits((p.ids || []).length) + " " + cmdNoun(p.kind);
-    if (p.intent === "move") return "غيّرت «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt(p.time) : "");
+    if (p.intent === "delall") return "لغيت " + cmdDigits2((p.ids || []).length) + " " + cmdNoun(p.kind);
+    if (p.intent === "move") return "غيّرت «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt2(p.time) : "");
     if (p.intent === "done") return "علّمت «" + (p.name || "") + "» خلصت";
     if (p.intent === "open") return "فتحت " + (CMD_SECNAME2[p.sec] || "قسم");
     if (p.intent === "gear") return "فتحت الإعدادات";
@@ -6989,9 +7035,9 @@ function cmdStripRaw(raw, keepNouns) {
     plans = clean;
     for (i = 0; i < plans.length; i++) {
       w = cmdPlanWords(plans[i]);
-      if (w) lines.push(cmdDigits(i + 1) + ") " + w);
+      if (w) lines.push(cmdDigits2(i + 1) + ") " + w);
     }
-    var head = (plans.length === 1 ? "هعمل حاجة واحدة" : "هعمل " + cmdDigits(plans.length) + " حاجة") + cmdSharedDay(plans) + ":";
+    var head = (plans.length === 1 ? "هعمل حاجة واحدة" : "هعمل " + cmdDigits2(plans.length) + " حاجة") + cmdSharedDay(plans) + ":";
     return {
       intent: "ask",
       kind: "batch",
@@ -7001,51 +7047,13 @@ function cmdStripRaw(raw, keepNouns) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  function cmdClockTxt(t) {
-    return t ? (t.h % 12 || 12) + ":" + p2(t.mi) + " " + (t.h >= 12 ? "م" : "ص") : "";
+  var cmdDigits2 = cmdDigits, cmdClockTxt2 = cmdClockTxt, cmdDateTxt2 = cmdDateTxt;
+  function cmdDayWord2(k) {
+    return cmdDayWord(k, todayKey());
   }
-  var CMD_MONTH = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-  function cmdDigits(x) {
-    return String(x).replace(/[0-9]/g, function(d) {
-      return "٠١٢٣٤٥٦٧٨٩".charAt(+d);
-    });
-  }
-  function cmdDateTxt(k) {
-    var d = /* @__PURE__ */ new Date(k + "T00:00:00");
-    return cmdDigits(d.getDate()) + " " + CMD_MONTH[d.getMonth()];
-  }
-  function cmdDayWord(k) {
-    var t = todayKey();
-    if (k === t) return "النهارده";
-    if (k === addDays(t, 1)) return "بكره";
-    if (k === addDays(t, 2)) return "بعد بكره";
-    var d = /* @__PURE__ */ new Date(k + "T00:00:00");
-    var diff = Math.round((d.getTime() - (/* @__PURE__ */ new Date(t + "T00:00:00")).getTime()) / 864e5);
-    if (diff > 2 && diff < 7) return "يوم " + ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"][d.getDay()];
-    return "";
-  }
-  function cmdClockWords(t) {
-    if (!t) return "";
-    var h = +t.h, mi = +t.mi || 0;
-    if (h === 0) return "الساعة نص الليل";
-    if (h === 12) return "الساعة ١٢ الضهر";
-    var per = h >= 12 ? "بالليل" : "الصبح", hh = h % 12;
-    return "الساعة " + cmdDigits(hh) + (mi ? ":" + cmdDigits(mi < 10 ? "0" + mi : mi) : "") + " " + per;
-  }
-  function cmdTimeFromR(r) {
-    if (!r) return null;
-    var q = String(r).split(":");
-    return { h: +q[0], mi: +q[1] };
-  }
-  function cmdTimeFromMs(ms) {
-    var d = new Date(ms);
-    return { h: d.getHours(), mi: d.getMinutes() };
-  }
-  function cmdWhenTxt(p) {
-    var dw = cmdDayWord(p.k);
-    var out = (dw ? dw + " " : "") + cmdDateTxt(p.k);
-    if (p.time) out += " " + cmdClockWords(p.time);
-    return out;
+  var cmdClockWords2 = cmdClockWords, cmdTimeFromR2 = cmdTimeFromR, cmdTimeFromMs2 = cmdTimeFromMs;
+  function cmdWhenTxt2(p) {
+    return cmdWhenTxt(p, todayKey());
   }
   var CMDNAV = {
     tasks: function() {
@@ -7102,9 +7110,9 @@ function cmdStripRaw(raw, keepNouns) {
       var outl = [], bi, bw;
       for (bi = 0; bi < bplans.length; bi++) {
         bw = cmdDoneWords(bplans[bi]);
-        if (bw) outl.push(cmdDigits(outl.length + 1) + ") " + bw);
+        if (bw) outl.push(cmdDigits2(outl.length + 1) + ") " + bw);
       }
-      var bhead = "نفذت " + cmdDigits(outl.length) + " حاجة" + cmdSharedDay(bplans) + ":";
+      var bhead = "نفذت " + cmdDigits2(outl.length) + " حاجة" + cmdSharedDay(bplans) + ":";
       return {
         say: bhead + "\n" + outl.join("\n"),
         head: bhead,
@@ -7123,7 +7131,7 @@ function cmdStripRaw(raw, keepNouns) {
       d.tasks.push(rec);
       commit(p.k);
       CMDLAST = { op: "add", kind: "task", k: p.k, id: rec.id, name: rec.t, time: p.time || null };
-      var whenT = cmdWhenTxt(p);
+      var whenT = cmdWhenTxt2(p);
       var un1 = function() {
         var dd = editDay2(p.k);
         dd.tasks = dd.tasks.filter(function(x) {
@@ -7143,7 +7151,7 @@ function cmdStripRaw(raw, keepNouns) {
       var id = uid();
       evSave(p.k, { id, t: p.title, s: ms, e: ms + 30 * 6e4, cal: "", pid: "", loc: "", w: "app" });
       CMDLAST = { op: "add", kind: "event", k: p.k, id, name: p.title, time: p.time || null };
-      var whenE = cmdWhenTxt(p);
+      var whenE = cmdWhenTxt2(p);
       var un2 = function() {
         evDrop(p.k, id);
         render();
@@ -7168,14 +7176,14 @@ function cmdStripRaw(raw, keepNouns) {
         var exB = getDay2(kb).expenses || [], totalB = exB.reduce(function(sum, x) {
           return sum + (+x.a || 0);
         }, 0);
-        return { say: exB.length ? "مصاريفك " + cmdDayPhrase(kb) + ": " + num(r2(totalB)) + " جنيه (" + cmdDigits(exB.length) + ")." : "مفيش مصاريف " + cmdDayPhrase(kb) + "." };
+        return { say: exB.length ? "مصاريفك " + cmdDayPhrase(kb) + ": " + num(r2(totalB)) + " جنيه (" + cmdDigits2(exB.length) + ")." : "مفيش مصاريف " + cmdDayPhrase(kb) + "." };
       }
       if (p.kind === "task") evsB = [];
       if (p.kind === "event") tksB = [];
-      for (i5 = 0; i5 < evsB.length; i5++) rows2.push("موعد " + cmdClockWords(cmdTimeFromMs(evsB[i5].s)) + " «" + (evsB[i5].t || "") + "»");
-      for (i5 = 0; i5 < tksB.length; i5++) rows2.push("مهمة «" + (tksB[i5].t || "") + "»" + (tksB[i5].r ? " الساعة " + cmdClockWords(cmdTimeFromR(tksB[i5].r)) : ""));
+      for (i5 = 0; i5 < evsB.length; i5++) rows2.push("موعد " + cmdClockWords2(cmdTimeFromMs2(evsB[i5].s)) + " «" + (evsB[i5].t || "") + "»");
+      for (i5 = 0; i5 < tksB.length; i5++) rows2.push("مهمة «" + (tksB[i5].t || "") + "»" + (tksB[i5].r ? " الساعة " + cmdClockWords2(cmdTimeFromR2(tksB[i5].r)) : ""));
       if (!rows2.length) return { say: "مفيش حاجة " + cmdDayPhrase(kb) + " — يومك فاضي." };
-      return { say: cmdDayPhrase(kb) + " عندك " + cmdDigits(rows2.length) + ": " + rows2.join(" · ") + "." };
+      return { say: cmdDayPhrase(kb) + " عندك " + cmdDigits2(rows2.length) + ": " + rows2.join(" · ") + "." };
     }
     if (p.intent === "gear") {
       CMDGEAR = true;
@@ -7233,7 +7241,7 @@ function cmdStripRaw(raw, keepNouns) {
       }
       CMDLAST = null;
       var what = kindD === "task" ? "مهمة" : kindD === "event" ? "موعد" : "مصروف";
-      var whenD = kindD === "event" && oldRec && oldRec.s ? cmdWhenTxt({ k: kd, time: cmdTimeFromMs(oldRec.s) }) : kindD === "task" && oldRec && oldRec.r ? cmdWhenTxt({ k: kd, time: cmdTimeFromR(oldRec.r) }) : cmdDayPhrase(kd);
+      var whenD = kindD === "event" && oldRec && oldRec.s ? cmdWhenTxt2({ k: kd, time: cmdTimeFromMs2(oldRec.s) }) : kindD === "task" && oldRec && oldRec.r ? cmdWhenTxt2({ k: kd, time: cmdTimeFromR2(oldRec.r) }) : cmdDayPhrase(kd);
       var un6 = function() {
         if (!oldRec) return;
         if (kindD === "task") {
@@ -7304,10 +7312,10 @@ function cmdStripRaw(raw, keepNouns) {
         }
         render();
       };
-      unA.say = "رجعت " + cmdDigits(gone2.length) + " " + nounA + " " + cmdDayPhrase(ka) + ".";
+      unA.say = "رجعت " + cmdDigits2(gone2.length) + " " + nounA + " " + cmdDayPhrase(ka) + ".";
       CMDBATCH = { k: ka, undo: unA };
       return {
-        say: "لغيت " + cmdDigits(gone2.length) + " " + nounA + " " + cmdDayPhrase(ka) + ": " + namesA.join(" · ") + ".",
+        say: "لغيت " + cmdDigits2(gone2.length) + " " + nounA + " " + cmdDayPhrase(ka) + ": " + namesA.join(" · ") + ".",
         undo: unA
       };
     }
@@ -7376,9 +7384,9 @@ function cmdStripRaw(raw, keepNouns) {
           commit(oldK);
           render();
         };
-        un3.say = "رجعت مهمة «" + oldT + "» لـ" + cmdWhenTxt({ k: oldK, time: cmdTimeFromR(oldR) }) + ".";
+        un3.say = "رجعت مهمة «" + oldT + "» لـ" + cmdWhenTxt2({ k: oldK, time: cmdTimeFromR2(oldR) }) + ".";
         return {
-          say: "غيّرت مهمة «" + oldT + "» لـ" + cmdWhenTxt(p) + ".",
+          say: "غيّرت مهمة «" + oldT + "» لـ" + cmdWhenTxt2(p) + ".",
           undo: un3
         };
       }
@@ -7417,9 +7425,9 @@ function cmdStripRaw(raw, keepNouns) {
         evSave(srcK2, cur);
         render();
       };
-      un4.say = "رجعت ميعاد «" + ev.t + "» لـ" + cmdWhenTxt({ k: srcK2, time: cmdTimeFromMs(oldS) }) + ".";
+      un4.say = "رجعت ميعاد «" + ev.t + "» لـ" + cmdWhenTxt2({ k: srcK2, time: cmdTimeFromMs2(oldS) }) + ".";
       return {
-        say: "غيّرت ميعاد «" + ev.t + "» لـ" + cmdWhenTxt(p) + ".",
+        say: "غيّرت ميعاد «" + ev.t + "» لـ" + cmdWhenTxt2(p) + ".",
         undo: un4
       };
     }
@@ -7457,9 +7465,9 @@ function cmdStripRaw(raw, keepNouns) {
         }
         render();
       };
-      un5.say = "رجعت «" + nm2 + "» لميعاده: " + cmdWhenTxt({ k: ke, time: cmdTimeFromMs(os) }) + ".";
+      un5.say = "رجعت «" + nm2 + "» لميعاده: " + cmdWhenTxt2({ k: ke, time: cmdTimeFromMs2(os) }) + ".";
       return {
-        say: (p.intent === "extend" ? "مدّيت «" + nm2 + "» " + p.txt + "." : (p.sign < 0 ? "قدّمت «" : "أجّلت «") + nm2 + "» " + p.txt + ".") + " بقى " + cmdClockWords(cmdTimeFromMs(ev3.s)) + ".",
+        say: (p.intent === "extend" ? "مدّيت «" + nm2 + "» " + p.txt + "." : (p.sign < 0 ? "قدّمت «" : "أجّلت «") + nm2 + "» " + p.txt + ".") + " بقى " + cmdClockWords2(cmdTimeFromMs2(ev3.s)) + ".",
         undo: un5
       };
     }
@@ -7902,7 +7910,7 @@ function cmdStripRaw(raw, keepNouns) {
           partial: { intent: "delall", kind: ckind, k: ck, ids: dayArr.map(function(x) {
             return x.id;
           }) },
-          q: "عندك " + cmdDigits(dayArr.length) + " " + nounC + " " + cmdDayPhrase(ck) + ": " + dayArr.slice(0, 8).map(function(x) {
+          q: "عندك " + cmdDigits2(dayArr.length) + " " + nounC + " " + cmdDayPhrase(ck) + ": " + dayArr.slice(0, 8).map(function(x) {
             return cmdItemWords(ckind, x, ck);
           }).join(" · ") + ". ألغيهم كلهم؟"
         };
@@ -7983,7 +7991,7 @@ function cmdStripRaw(raw, keepNouns) {
         partial: { intent: "delall", kind: kind || "event", k, ids: arr.map(function(x) {
           return x.id;
         }) },
-        q: "عندك " + cmdDigits(arr.length) + " " + nounS + " " + cmdDayPhrase(k) + ": " + arr.slice(0, 8).map(function(x) {
+        q: "عندك " + cmdDigits2(arr.length) + " " + nounS + " " + cmdDayPhrase(k) + ": " + arr.slice(0, 8).map(function(x) {
           return cmdItemWords(kind || "event", x, k);
         }).join(" · ") + ". ألغيهم كلهم؟"
       };
@@ -8000,7 +8008,7 @@ function cmdStripRaw(raw, keepNouns) {
     }
     if (op === "edit") {
       var mtime = nt || tm;
-      if (!mtime && nk) mtime = pick2.kind === "task" ? cmdTimeFromR(pick2.it.r) : cmdTimeFromMs(pick2.it.s);
+      if (!mtime && nk) mtime = pick2.kind === "task" ? cmdTimeFromR2(pick2.it.r) : cmdTimeFromMs2(pick2.it.s);
       if (!mtime && !(nk && pick2.kind === "task")) return { intent: "ask", q: "أحطّه إمتى؟" };
       return { intent: "move", k: nk || k, id: pick2.it.id, name: pick2.it.t || "", kindOf: pick2.kind, time: mtime };
     }
@@ -8448,7 +8456,7 @@ function cmdStripRaw(raw, keepNouns) {
     var all = SHARE_SEC.every(function(x) {
       return SHARE_ON[x[0]];
     });
-    var h = '<div class="shp" role="dialog" aria-label="مشاركة البيانات"><div class="shh"><b>مشاركة البيانات</b><button type="button" data-act="shareclose" aria-label="إغلاق">✕</button></div><div class="shd">كل اللي اتسجل لحد النهارده ' + cmdDigits((/* @__PURE__ */ new Date()).getDate()) + " " + MONTHS[(/* @__PURE__ */ new Date()).getMonth()] + '. بتختار تبعته فين بنفسك.</div><button type="button" class="shi" data-act="shareall" aria-pressed="' + all + '"><span class="shk">' + (all ? "✓" : "") + '</span>كل البيانات</button><div class="shs">';
+    var h = '<div class="shp" role="dialog" aria-label="مشاركة البيانات"><div class="shh"><b>مشاركة البيانات</b><button type="button" data-act="shareclose" aria-label="إغلاق">✕</button></div><div class="shd">كل اللي اتسجل لحد النهارده ' + cmdDigits2((/* @__PURE__ */ new Date()).getDate()) + " " + MONTHS[(/* @__PURE__ */ new Date()).getMonth()] + '. بتختار تبعته فين بنفسك.</div><button type="button" class="shi" data-act="shareall" aria-pressed="' + all + '"><span class="shk">' + (all ? "✓" : "") + '</span>كل البيانات</button><div class="shs">';
     SHARE_SEC.forEach(function(x) {
       h += '<button type="button" class="shi" data-act="sharetog" data-arg="' + x[0] + '" aria-pressed="' + !!SHARE_ON[x[0]] + '"><span class="shk">' + (SHARE_ON[x[0]] ? "✓" : "") + "</span>" + x[1] + "</button>";
     });
