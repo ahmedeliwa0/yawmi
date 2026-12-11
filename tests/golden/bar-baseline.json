@@ -87,78 +87,108 @@
   "text": "action dnext",
   "say": "ok",
   "close": false,
-  "data": "380063677af8"
+  "data": "f764a680e55c"
  },
  {
   "text": "action dprev",
   "say": "ok",
   "close": false,
-  "data": "380063677af8"
+  "data": "f764a680e55c"
  },
  {
   "text": "action dtoday",
   "say": "ok",
   "close": false,
-  "data": "380063677af8"
+  "data": "f764a680e55c"
  },
  {
   "text": "action togglehab",
   "say": "ok",
   "close": false,
-  "data": "3c243f6dd60b"
+  "data": "d462f10fd56f"
  },
  {
   "text": "action hlevel",
   "say": "ok",
   "close": false,
-  "data": "dc142fced66e"
+  "data": "c3d6b4b0004c"
  },
  {
   "text": "action evlog",
   "say": "ok",
   "close": false,
-  "data": "380063677af8"
+  "data": "f764a680e55c"
  },
  {
   "text": "action sleepgo",
   "say": "ok",
   "close": false,
-  "data": "380063677af8"
+  "data": "f764a680e55c"
  },
  {
   "text": "action rvset",
   "say": "ok",
   "close": false,
-  "data": "f48bd0d22418"
+  "data": "8e03a34a806d"
  },
  {
   "text": "action campgt",
   "say": "ok",
   "close": false,
-  "data": "72b006ed08fe"
+  "data": "d1c441a084e0"
  },
  {
   "text": "action cgt",
   "say": "ok",
   "close": false,
-  "data": "72b006ed08fe"
+  "data": "d1c441a084e0"
  },
  {
   "text": "action addhab",
   "say": "ok",
   "close": false,
-  "data": "380063677af8"
+  "data": "f764a680e55c"
  },
  {
   "text": "action cmgadd",
   "say": "ok",
   "close": false,
-  "data": "380063677af8"
+  "data": "f764a680e55c"
  },
  {
   "text": "action campgadd",
   "say": "ok",
   "close": false,
-  "data": "380063677af8"
+  "data": "f764a680e55c"
+ },
+ {
+  "text": "action campp",
+  "say": "ok",
+  "close": false,
+  "data": "0ad85c616f09"
+ },
+ {
+  "text": "action campgx",
+  "say": "ok",
+  "close": false,
+  "data": "aa489dfb95bd"
+ },
+ {
+  "text": "action delhab",
+  "say": "ok",
+  "close": false,
+  "data": "aebbe8cc4b0f"
+ },
+ {
+  "text": "action hfaddlv",
+  "say": "ok",
+  "close": false,
+  "data": "f764a680e55c"
+ },
+ {
+  "text": "action campend",
+  "say": "ok",
+  "close": false,
+  "data": "f0d63c258dfa"
  }
 ]

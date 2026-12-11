@@ -102,6 +102,7 @@ ACTIONS = [
     ('dnext', None), ('dprev', None), ('dtoday', None), ('togglehab', 'h1'), ('hlevel', 'h1:2'),
     ('evlog', 'eat'), ('sleepgo', None), ('rvset', 'e:4'), ('campgt', 'g1'), ('cgt', 'g1'),
     ('addhab', None), ('cmgadd', None), ('campgadd', None),
+    ('campp', '10'), ('campgx', 'g1'), ('delhab', 'h2'), ('hfaddlv', None), ('campend', None),
 ]
 
 def act_state(name, arg):

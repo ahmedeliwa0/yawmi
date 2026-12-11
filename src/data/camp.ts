@@ -8,6 +8,9 @@ export interface CampDeps {
   parse(k: string): any;
   get days(): Record<string, Day>;
   get goals(): any;
+  campStats(keys: string[]): any;
+  agg(keys: string[]): any;
+  avgA(nums: number[]): number;
 }
 
 export const EVT: any[][] =[['sleep','نوم'],['wake','صحيت'],['eat','أكل'],['water','مية'],['work','شغل'],['study','مذاكرة'],['gym','رياضة'],['read','قراءة'],['rest','راحة'],['out','خروج']];
@@ -17,10 +20,10 @@ export function campGStat(D: CampDeps, c,g){var st=(g.s&&g.s>c.s)?g.s:c.s, en=ca
 export function campProg(D: CampDeps, c){var g=(c&&c.gs)||[]; if(g.length){var n=0,t=0; g.forEach(function(x){var q=campGStat(D, c,x); n+=q.n; t+=q.t}); return n?Math.round(t/n*100):0} return Math.max(0,Math.min(100,+(c&&c.p)||0))}
 export function campKeysFor(D: CampDeps, s,len){var a=[]; for(var i=0;i<len;i++) a.push(D.addDays(s,i)); return a}
 export function campSum(D: CampDeps, c,len){
-  var ks=campKeysFor(D, c.s,len), S=campStats(ks), A=agg(ks), tr=0, best=null, worst=null;
+  var ks=campKeysFor(D, c.s,len), S=D.campStats(ks), A=D.agg(ks), tr=0, best=null, worst=null;
   A.per.forEach(function(p){ if(p.m.tracked){tr++; if(!best||p.m.score>best.sc) best={k:p.k,sc:p.m.score}; if(!worst||p.m.score<worst.sc) worst={k:p.k,sc:p.m.score}} });
   var g=(c.gs||[]).map(function(x){var q=campGStat(D, c,x); return {t:x.t,x:q.t,n:q.n}});
-  return {tr:tr,avg:A.avg==null?null:Math.round(A.avg),done:A.done,total:A.total,pray:A.pray,spend:A.spend,bikeKm:A.bikeKm,e:avgA(S.e),m:avgA(S.m),f:avgA(S.f),hp:S.hp,ev:S.ev,gp:campProg(D, c),g:g,best:best&&best.k,worst:worst&&worst.k};
+  return {tr:tr,avg:A.avg==null?null:Math.round(A.avg),done:A.done,total:A.total,pray:A.pray,spend:A.spend,bikeKm:A.bikeKm,e:D.avgA(S.e),m:D.avgA(S.m),f:D.avgA(S.f),hp:S.hp,ev:S.ev,gp:campProg(D, c),g:g,best:best&&best.k,worst:worst&&worst.k};
 }
 export function campSumLine(D: CampDeps, z,len){
   if(!z) return '';
