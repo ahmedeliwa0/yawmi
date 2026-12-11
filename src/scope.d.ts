@@ -45,6 +45,7 @@ declare var RIDEACT: any;
 declare var LISTACT: any;
 declare var SPENDACT: any;
 declare var NAVACT: any;
+declare var STUDYACT: any;
 declare var TRIPX: any;
 /* platform bridges the parts reach for */
 declare var YawmiNative: any;
