@@ -18,7 +18,7 @@ if (!all.length) throw new Error('no parts in src/parts');
 const testMode = process.argv.includes('--test');
 const parts = testMode ? all.filter((f) => /^(01-core|11-parse)\.ts$/.test(f)) : all;
 const hook = testMode
-  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
+  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
   : '';
 
 const body = parts
@@ -30,6 +30,7 @@ const body = parts
 // before the parts run. Parts move into src/data one step at a time.
 const head = `import { store, norm as storeNorm, getDay as storeGet, editDay as storeEdit, saveLocal as storeSave, loadLocal as storeLoad } from './data/store';
 import { buildReminders } from './data/reminders';
+import * as P from './bar/parse';
 `;
 
 const scope = testMode

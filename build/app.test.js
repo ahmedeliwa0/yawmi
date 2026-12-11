@@ -1,3 +1,9 @@
+var __defProp = Object.defineProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
 // src/data/store.ts
 var LS = "yawmi.v1";
 var store = {
@@ -125,6 +131,166 @@ function buildReminders(days2, goals, now, d) {
     }
   });
   return out;
+}
+
+// src/bar/parse.ts
+var parse_exports = {};
+__export(parse_exports, {
+  CMD_NOUNS: () => CMD_NOUNS,
+  CMD_NUMW: () => CMD_NUMW,
+  CMD_SECNAME: () => CMD_SECNAME,
+  CMD_SECS: () => CMD_SECS,
+  CMD_STOP: () => CMD_STOP,
+  CMD_WDS: () => CMD_WDS,
+  cmdCat: () => cmdCat,
+  cmdLoose: () => cmdLoose,
+  cmdNumConvert: () => cmdNumConvert,
+  cmdRe: () => cmdRe,
+  cmdStripRaw: () => cmdStripRaw
+});
+var CMD_NUMW = {
+  "واحد": 1,
+  "واحده": 1,
+  "اتنين": 2,
+  "اثنين": 2,
+  "تلاته": 3,
+  "ثلاثه": 3,
+  "اربع": 4,
+  "اربعه": 4,
+  "خمسه": 5,
+  "سته": 6,
+  "سبعه": 7,
+  "تمانيه": 8,
+  "ثمانيه": 8,
+  "تسعه": 9,
+  "عشره": 10,
+  "حداشر": 11,
+  "احدعشر": 11,
+  "اتناشر": 12,
+  "اثناعشر": 12,
+  "تلاتاشر": 13,
+  "اربعطاشر": 14,
+  "خمستاشر": 15,
+  "ستاشر": 16,
+  "سبعتاشر": 17,
+  "تمنتاشر": 18,
+  "تسعتاشر": 19,
+  "عشرين": 20,
+  "تلاتين": 30,
+  "ثلاثين": 30,
+  "اربعين": 40,
+  "خمسين": 50,
+  "ستين": 60,
+  "سبعين": 70,
+  "تمانين": 80,
+  "ثمانين": 80,
+  "تسعين": 90,
+  "ميه": 100,
+  "مايه": 100,
+  "مئه": 100,
+  "ميتين": 200,
+  "تلتميه": 300,
+  "ربعميه": 250,
+  "خمسميه": 500,
+  "ستميه": 600,
+  "سبعميه": 700,
+  "تمنميه": 800,
+  "تسعميه": 900,
+  "الف": 1e3,
+  "فين": 2e3,
+  "الفين": 2e3,
+  "تلاتاف": 3e3,
+  "تلاتهالاف": 3e3,
+  "الاف": 1e3
+};
+function cmdNumConvert(s) {
+  const t = String(s || "").split(" ");
+  const out = [];
+  let acc = null, last = 0;
+  const flush = () => {
+    if (acc !== null) {
+      out.push(String(acc));
+      acc = null;
+      last = 0;
+    }
+  };
+  for (let i = 0; i < t.length; i++) {
+    const w = t[i], ww = w.replace(/^و/, ""), v = CMD_NUMW[ww];
+    if (v == null) {
+      flush();
+      out.push(w);
+      continue;
+    }
+    if (acc === null) {
+      acc = v;
+      last = v;
+      continue;
+    }
+    if (v >= 100 && last > 0 && last < 10) {
+      acc = acc - last + last * v;
+      last = last * v;
+    } else {
+      acc += v;
+      last = v;
+    }
+  }
+  flush();
+  return out.join(" ");
+}
+var CMD_SECS = [
+  ["tasks", "المهمات|مهام|المهام|مهامي|مهمات|تاسك|التاسكات|تاسكات|الشغل"],
+  ["notes", "الملاحظات|ملاحظات|ملاحظه|نوتس|النوتس"],
+  ["spend", "المصاريف|مصاريف|المصروف|مصروفي|الفلوس|الميزانيه|الميزانية|الخزنه|الحساب"],
+  ["fun", "الرحلات|رحلات|الرحله|الركوب|العجله|الدراجه|التراك"],
+  ["cal", "التقويم|المواعيد|مواعيدي|الكالندر|الكاليندر|الاجنده|الاجندة"],
+  ["study", "الدراسه|المذاكره|المواد|الامتحانات|الكورسات"],
+  ["habits", "العادات|عاداتي|العاده"],
+  ["pray", "الصلاه|الصلوات|صلاتي"],
+  ["week", "الاسبوع|مراجعه الاسبوع"],
+  ["moments", "اللحظات|الممنتس|لحظات"],
+  ["goals", "الاهداف|اهدافي|الجولز|الهدف"]
+];
+var CMD_SECNAME = {
+  tasks: "المهمات",
+  notes: "الملاحظات",
+  spend: "المصاريف",
+  fun: "الرحلات",
+  cal: "التقويم",
+  study: "الدراسة",
+  habits: "العادات",
+  pray: "الصلاة",
+  week: "مراجعة الأسبوع",
+  moments: "اللحظات",
+  goals: "الأهداف"
+};
+var CMD_WDS = [["السبت", 6], ["الاحد", 0], ["الاتنين", 1], ["الاثنين", 1], ["التلاته", 2], ["التلات", 2], ["الثلاثاء", 2], ["الاربعاء", 3], ["الاربع", 3], ["الخميس", 4], ["الجمعه", 5]];
+function cmdLoose(w) {
+  return w.replace(/ا/g, "[اأإآ]").replace(/ه/g, "[هة]").replace(/ي/g, "[يى]").replace(/و/g, "[وؤ]");
+}
+function cmdRe(words) {
+  return new RegExp("(^|\\s)(?:ال)?[لبك]?(?:" + words.split("|").map(cmdLoose).join("|") + ")(?=\\s|$)", "g");
+}
+function cmdCat(n) {
+  n = String(n || "");
+  if (/مواصلات|تاكسي|مشوار|اتوبيس|ميكروباص|بنزين|اوبر|كريم/.test(n)) return "transport";
+  if (/شاي|قهوه|نسكافيه|كوفي/.test(n)) return "tea";
+  if (/لبان|سجاير|اندومي/.test(n)) return "gum";
+  if (/مناديل|كلينكس/.test(n)) return "tissue";
+  if (/مياه|ميه|عصير|بيبسي|كولا/.test(n)) return "water";
+  return "other";
+}
+var CMD_NOUNS = "مهمه|تاسك|موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله|مصروف|مصاريف|فلوس";
+var CMD_STOP = "ضيف|ضيفلي|اضف|اضيف|زود|زودلي|حط|حطلي|سجل|سجللي|اعمل|خلي|عايز|عاوز|فكرني|ذكرني|نبهني|افتكرني|انه|إنه|ان|أن|إن|افتح|افتحلي|وديني|وريني|روح|خش|ادخل|اذهب|خدني|صرفت|دفعت|اشتريت|صرف|دفع|امسح|امسحي|شيل|احذف|الغي|كنسل|خلصت|خلص|خلصتها|علم|عملتها|تم|غير|عدل|اجل|مد|قدم|علي|على|في|الساعه|ساعه|ساعات|ساعتين|دقيقه|دقايق|جنيه|ج\\.م|ج|ريال|دولار|بعد|بكره|غدا|النهارده|اليوم|امبارح|الضهر|الظهر|العصر|المغرب|الصبح|صباحا|بالليل|الليل|مساء|بالعشا|العشا|الفجر|نص|وربع|ربع|الا|ونص|كمان|بس|دلوقتي|اخر|اول|اللي|ضفت|حاجه|ده|دي|الجاي|الجيه|الاسبوع|اسبوع|اسبوعين|الشهر|شهر|شهرين|يوم|يومين|ايام|سنه|السنه";
+var CMD_STOP_RE = cmdRe(CMD_STOP);
+var CMD_NOUN_RE = cmdRe(CMD_NOUNS);
+var CMD_WD_RE = cmdRe(CMD_WDS.map((x) => x[0]).join("|"));
+var CMD_NUM_RE = cmdRe(Object.keys(CMD_NUMW).join("|"));
+function cmdStripRaw(raw, keepNouns) {
+  let out = " " + String(raw == null ? "" : raw).replace(/[،,؛;!؟?"«»]/g, " ") + " ";
+  if (!keepNouns) out = out.replace(CMD_NOUN_RE, " ");
+  out = out.replace(CMD_STOP_RE, " ").replace(CMD_WD_RE, " ").replace(CMD_NUM_RE, " ");
+  out = out.replace(/(^|\s)[\d٠-٩۰-۹]{1,6}(?::[\d٠-٩۰-۹]{1,2})?(?=\s|$)/g, " ");
+  return out.replace(/\s+/g, " ").trim();
 }
 
 // <stdin>
@@ -395,108 +561,8 @@ function buildReminders(days2, goals, now, d) {
     else if (n) setStatus("wait", "جاري الرفع (" + n + ")");
     else setStatus("ok", "متزامن");
   }
-  var CMD_NUMW = {
-    "واحد": 1,
-    "واحده": 1,
-    "اتنين": 2,
-    "اثنين": 2,
-    "تلاته": 3,
-    "ثلاثه": 3,
-    "اربع": 4,
-    "اربعه": 4,
-    "خمسه": 5,
-    "سته": 6,
-    "سبعه": 7,
-    "تمانيه": 8,
-    "ثمانيه": 8,
-    "تسعه": 9,
-    "عشره": 10,
-    "حداشر": 11,
-    "احدعشر": 11,
-    "اتناشر": 12,
-    "اثناعشر": 12,
-    "تلاتاشر": 13,
-    "اربعطاشر": 14,
-    "خمستاشر": 15,
-    "ستاشر": 16,
-    "سبعتاشر": 17,
-    "تمنتاشر": 18,
-    "تسعتاشر": 19,
-    "عشرين": 20,
-    "تلاتين": 30,
-    "ثلاثين": 30,
-    "اربعين": 40,
-    "خمسين": 50,
-    "ستين": 60,
-    "سبعين": 70,
-    "تمانين": 80,
-    "ثمانين": 80,
-    "تسعين": 90,
-    "ميه": 100,
-    "مايه": 100,
-    "مئه": 100,
-    "ميتين": 200,
-    "تلتميه": 300,
-    "ربعميه": 250,
-    "خمسميه": 500,
-    "ستميه": 600,
-    "سبعميه": 700,
-    "تمنميه": 800,
-    "تسعميه": 900,
-    "الف": 1e3,
-    "فين": 2e3,
-    "الفين": 2e3,
-    "تلاتاف": 3e3,
-    "تلاتهالاف": 3e3,
-    "الاف": 1e3
-  };
-  function cmdNumConvert(s) {
-    var t = String(s || "").split(" "), out = [], acc = null, last = 0, i;
-    function flush() {
-      if (acc !== null) {
-        out.push(String(acc));
-        acc = null;
-        last = 0;
-      }
-    }
-    for (i = 0; i < t.length; i++) {
-      var w = t[i], ww = w.replace(/^و/, ""), v = CMD_NUMW[ww];
-      if (v == null || v === void 0) {
-        flush();
-        out.push(w);
-        continue;
-      }
-      if (acc === null) {
-        acc = v;
-        last = v;
-        continue;
-      }
-      if (v >= 100 && last > 0 && last < 10) {
-        acc = acc - last + last * v;
-        last = last * v;
-      } else {
-        acc += v;
-        last = v;
-      }
-    }
-    flush();
-    return out.join(" ");
-  }
-  var CMD_SECS = [
-    ["tasks", "المهمات|مهام|المهام|مهامي|مهمات|تاسك|التاسكات|تاسكات|الشغل"],
-    ["notes", "الملاحظات|ملاحظات|ملاحظه|نوتس|النوتس"],
-    ["spend", "المصاريف|مصاريف|المصروف|مصروفي|الفلوس|الميزانيه|الميزانية|الخزنه|الحساب"],
-    ["fun", "الرحلات|رحلات|الرحله|الركوب|العجله|الدراجه|التراك"],
-    ["cal", "التقويم|المواعيد|مواعيدي|الكالندر|الكاليندر|الاجنده|الاجندة"],
-    ["study", "الدراسه|المذاكره|المواد|الامتحانات|الكورسات"],
-    ["habits", "العادات|عاداتي|العاده"],
-    ["pray", "الصلاه|الصلوات|صلاتي"],
-    ["week", "الاسبوع|مراجعه الاسبوع"],
-    ["moments", "اللحظات|الممنتس|لحظات"],
-    ["goals", "الاهداف|اهدافي|الجولز|الهدف"]
-  ];
-  var CMD_SECNAME = { tasks: "المهمات", notes: "الملاحظات", spend: "المصاريف", fun: "الرحلات", cal: "التقويم", study: "الدراسة", habits: "العادات", pray: "الصلاة", week: "مراجعة الأسبوع", moments: "اللحظات", goals: "الأهداف" };
-  var CMD_WDS = [["السبت", 6], ["الاحد", 0], ["الاتنين", 1], ["الاثنين", 1], ["التلاته", 2], ["التلات", 2], ["الثلاثاء", 2], ["الاربعاء", 3], ["الاربع", 3], ["الخميس", 4], ["الجمعه", 5]];
+  var CMD_NUMW2 = CMD_NUMW, CMD_SECS2 = CMD_SECS, CMD_SECNAME2 = CMD_SECNAME, CMD_WDS2 = CMD_WDS;
+  var cmdNumConvert2 = cmdNumConvert, cmdLoose2 = cmdLoose, cmdRe2 = cmdRe, cmdCat2 = cmdCat, cmdStripRaw2 = cmdStripRaw;
   var CMDHOUR = {};
   try {
     CMDHOUR = JSON.parse(localStorage.getItem("yawmi.hours") || "{}") || {};
@@ -583,37 +649,6 @@ function buildReminders(days2, goals, now, d) {
     }
     if (!best) return { tm: { h: a, mi }, k };
     return { tm: { h: best.h, mi }, k: best.k };
-  }
-  var CMD_NOUNS = "مهمه|تاسك|موعد|ميعاد|اجتماع|محاضره|امتحان|كويز|مقابله|مصروف|مصاريف|فلوس";
-  var CMD_STOP = "ضيف|ضيفلي|اضف|اضيف|زود|زودلي|حط|حطلي|سجل|سجللي|اعمل|خلي|عايز|عاوز|فكرني|ذكرني|نبهني|افتكرني|انه|إنه|ان|أن|إن|افتح|افتحلي|وديني|وريني|روح|خش|ادخل|اذهب|خدني|صرفت|دفعت|اشتريت|صرف|دفع|امسح|امسحي|شيل|احذف|الغي|كنسل|خلصت|خلص|خلصتها|علم|عملتها|تم|غير|عدل|اجل|مد|قدم|علي|على|في|الساعه|ساعه|ساعات|ساعتين|دقيقه|دقايق|جنيه|ج\\.م|ج|ريال|دولار|بعد|بكره|غدا|النهارده|اليوم|امبارح|الضهر|الظهر|العصر|المغرب|الصبح|صباحا|بالليل|الليل|مساء|بالعشا|العشا|الفجر|نص|وربع|ربع|الا|ونص|كمان|بس|دلوقتي|اخر|اول|اللي|ضفت|حاجه|ده|دي|الجاي|الجيه|الاسبوع|اسبوع|اسبوعين|الشهر|شهر|شهرين|يوم|يومين|ايام|سنه|السنه";
-  var CMD_NUMKEYS = Object.keys(CMD_NUMW).join("|");
-  function cmdLoose(w) {
-    return w.replace(/ا/g, "[اأإآ]").replace(/ه/g, "[هة]").replace(/ي/g, "[يى]").replace(/و/g, "[وؤ]");
-  }
-  function cmdRe(words) {
-    return new RegExp("(^|\\s)(?:ال)?[لبك]?(?:" + words.split("|").map(cmdLoose).join("|") + ")(?=\\s|$)", "g");
-  }
-  var CMD_STOP_RE = cmdRe(CMD_STOP);
-  var CMD_NOUN_RE = cmdRe(CMD_NOUNS);
-  var CMD_WD_RE = cmdRe(CMD_WDS.map(function(x) {
-    return x[0];
-  }).join("|"));
-  var CMD_NUM_RE = cmdRe(CMD_NUMKEYS);
-  function cmdStripRaw(raw, keepNouns) {
-    var out = " " + String(raw == null ? "" : raw).replace(/[،,؛;!؟?"«»]/g, " ") + " ";
-    if (!keepNouns) out = out.replace(CMD_NOUN_RE, " ");
-    out = out.replace(CMD_STOP_RE, " ").replace(CMD_WD_RE, " ").replace(CMD_NUM_RE, " ");
-    out = out.replace(/(^|\s)[\d٠-٩۰-۹]{1,6}(?::[\d٠-٩۰-۹]{1,2})?(?=\s|$)/g, " ");
-    return out.replace(/\s+/g, " ").trim();
-  }
-  function cmdCat(n) {
-    n = String(n || "");
-    if (/مواصلات|تاكسي|مشوار|اتوبيس|ميكروباص|بنزين|اوبر|كريم/.test(n)) return "transport";
-    if (/شاي|قهوه|نسكافيه|كوفي/.test(n)) return "tea";
-    if (/لبان|سجاير|اندومي/.test(n)) return "gum";
-    if (/مناديل|كلينكس/.test(n)) return "tissue";
-    if (/مياه|ميه|عصير|بيبسي|كولا/.test(n)) return "water";
-    return "other";
   }
   function cmdDays() {
     var out = [], t = todayKey(), i, k;
@@ -762,7 +797,7 @@ function buildReminders(days2, goals, now, d) {
     if (p.intent === "delall") return "إلغاء " + cmdDigits((p.ids || []).length) + " " + cmdNoun(p.kind);
     if (p.intent === "move") return "تغيير «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt(p.time) : "");
     if (p.intent === "done") return "تعليم «" + (p.name || "") + "» خلصت";
-    if (p.intent === "open") return "فتح " + (CMD_SECNAME[p.sec] || "قسم");
+    if (p.intent === "open") return "فتح " + (CMD_SECNAME2[p.sec] || "قسم");
     if (p.intent === "batch") return cmdDigits((p.plans || []).length) + " خطوات";
     return "";
   }
@@ -775,7 +810,7 @@ function buildReminders(days2, goals, now, d) {
     if (p.intent === "delall") return "لغيت " + cmdDigits((p.ids || []).length) + " " + cmdNoun(p.kind);
     if (p.intent === "move") return "غيّرت «" + (p.name || "") + "»" + (p.time ? " لـ " + cmdClockTxt(p.time) : "");
     if (p.intent === "done") return "علّمت «" + (p.name || "") + "» خلصت";
-    if (p.intent === "open") return "فتحت " + (CMD_SECNAME[p.sec] || "قسم");
+    if (p.intent === "open") return "فتحت " + (CMD_SECNAME2[p.sec] || "قسم");
     if (p.intent === "gear") return "فتحت الإعدادات";
     return "";
   }
@@ -812,5 +847,5 @@ function buildReminders(days2, goals, now, d) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert, cmdHourName, cmdLoose, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, buildReminders, store, storeNorm: norm, storeGet: getDay, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();
