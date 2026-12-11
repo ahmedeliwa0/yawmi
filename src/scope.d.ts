@@ -56,3 +56,4 @@ declare var REVIEWX: any;
 declare var PRAYX: any;
 declare var SPENDX: any;
 declare var DAYPANELX: any;
+declare var DAYVIEWX: any;
