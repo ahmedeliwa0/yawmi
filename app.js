@@ -4598,6 +4598,209 @@ function rideActions(D) {
   };
 }
 
+// src/screens/actions-list.ts
+function listActions(D) {
+  return {
+    delglow: function(a) {
+      var sn = JSON.stringify(D.goals.g || []);
+      D.goals.g = (D.goals.g || []).filter(function(x) {
+        return x.id !== a;
+      });
+      D.commit("goals");
+      D.toast("اتحذف", function() {
+        D.goals.g = JSON.parse(sn);
+        D.commit("goals");
+      });
+    },
+    toggleglow: function(a) {
+      (D.goals.g || []).forEach(function(x) {
+        if (x.id !== a) return;
+        x.c = D.glowC(x) ? null : D.todayKey();
+      });
+      D.commit("goals");
+      0;
+    },
+    addtask: function() {
+      var t = D.val("tkTx").trim();
+      if (!t) {
+        D.gid("tkTx").focus();
+        return;
+      }
+      var rm = D.val("tkRm");
+      D.editDay(D.ui.dayKey).tasks.push({ id: D.uid(), t, k: "other", d: false, c: Date.now(), r: rm || null });
+      var rme = D.gid("tkRm");
+      if (rme) rme.value = "";
+      (function(e) {
+        e.value = "";
+        e.style.height = "";
+      })(D.gid("tkTx"));
+      D.commit(D.ui.dayKey);
+      var el = D.gid("tkTx");
+      if (el) el.focus();
+    },
+    starttask: function(a) {
+      D.editDay(D.ui.dayKey).tasks.forEach(function(t) {
+        if (t.id !== a) return;
+        if (t.a && !t.d) {
+          t.a = null;
+          t.z = null;
+        } else if (!t.a) {
+          t.a = Date.now();
+          t.z = null;
+          t.d = false;
+        }
+      });
+      D.commit(D.ui.dayKey);
+    },
+    toggletask: function(a) {
+      D.editDay(D.ui.dayKey).tasks.forEach(function(t) {
+        if (t.id !== a) return;
+        if (t.d) {
+          t.d = false;
+          t.z = null;
+        } else {
+          t.d = true;
+          if (!t.z) t.z = Date.now();
+        }
+      });
+      D.commit(D.ui.dayKey);
+    },
+    deltask: function(a) {
+      var k = D.ui.dayKey, d = D.editDay(k), sn = JSON.stringify(d);
+      d.tasks = d.tasks.filter(function(x) {
+        return x.id !== a;
+      });
+      D.commit(k);
+      D.undoDay(k, sn);
+    },
+    carry: function() {
+      var yk = D.addDays(D.ui.dayKey, -1);
+      D.carryMove(yk, null, D.ui.dayKey);
+      D.commit(yk);
+      D.commit(D.ui.dayKey);
+    },
+    ctoggle: function(a) {
+      var p = a.split("|");
+      D.editDay(p[0]).tasks.forEach(function(t) {
+        if (t.id === p[1]) {
+          t.d = true;
+          if (!t.z) t.z = Date.now();
+        }
+      });
+      D.commit(p[0]);
+    },
+    cmv: function(a) {
+      var p = a.split("|");
+      D.carryMove(p[0], p[1]);
+      D.commit(p[0]);
+      D.commit(D.todayKey());
+    },
+    cdel: function(a) {
+      var p = a.split("|"), d = D.editDay(p[0]), sn = JSON.stringify(d);
+      d.tasks = d.tasks.filter(function(x) {
+        return x.id !== p[1];
+      });
+      D.commit(p[0]);
+      D.undoDay(p[0], sn);
+    },
+    cmvall: function() {
+      var tk = D.todayKey();
+      Object.keys(D.days).forEach(function(k) {
+        if (k < tk && D.carryMove(k)) D.commit(k);
+      });
+      D.commit(tk);
+    },
+    addnote: function() {
+      var t = D.val("ntTx").trim();
+      if (!t) {
+        D.gid("ntTx").focus();
+        return;
+      }
+      var n = /* @__PURE__ */ new Date();
+      D.editDay(D.ui.dayKey).notes.push({ id: D.uid(), at: D.p2(n.getHours()) + ":" + D.p2(n.getMinutes()), t });
+      (function(e) {
+        e.value = "";
+        e.style.height = "";
+      })(D.gid("ntTx"));
+      D.commit(D.ui.dayKey);
+    },
+    delnote: function(a) {
+      var k = D.ui.dayKey, d = D.editDay(k), sn = JSON.stringify(d);
+      d.notes = d.notes.filter(function(x) {
+        return x.id !== a;
+      });
+      D.commit(k);
+      D.undoDay(k, sn);
+    },
+    togglewd: function(a) {
+      var d = D.editDay(D.ui.dayKey);
+      if (!d.wd) d.wd = {};
+      d.wd[a] = !d.wd[a];
+      D.commit(D.ui.dayKey);
+    },
+    togglepray: function(a) {
+      var d = D.editDay(D.ui.dayKey);
+      if (!d.pray) d.pray = {};
+      d.pray[a] = !d.pray[a];
+      D.commit(D.ui.dayKey);
+    }
+  };
+}
+
+// src/screens/actions-spend.ts
+function spendActions(D) {
+  return {
+    spcat: function(a) {
+      D.ui.spCat = a;
+      D.render();
+    },
+    addspend: function() {
+      var v = D.numval("spAmt");
+      if (v > 1e5) {
+        D.toast("المبلغ كبير أوي، الحد الأقصى 100000 جنيه");
+        return;
+      }
+      if (!(v > 0)) {
+        var el = D.gid("spAmt");
+        if (el) el.focus();
+        D.toast("اكتب المبلغ");
+        return;
+      }
+      var cat = D.ui.spCat || "transport", n = /* @__PURE__ */ new Date(), note = cat === "other" ? D.val("spNote").trim() : "", d = D.editDay(D.ui.dayKey);
+      if (!d.expenses) d.expenses = [];
+      d.expenses.push({ id: D.uid(), c: cat, a: D.r2(Math.min(v, 1e6)), n: note, at: D.p2(n.getHours()) + ":" + D.p2(n.getMinutes()) });
+      ["spAmt", "spNote"].forEach(function(i) {
+        var e = D.gid(i);
+        if (e) e.value = "";
+      });
+      D.commit(D.ui.dayKey);
+    },
+    setcash: function() {
+      var el = D.gid("spCash"), raw = el ? el.value.trim() : "", d = D.editDay(D.ui.dayKey);
+      if (raw === "") {
+        d.cash = null;
+        D.commit(D.ui.dayKey);
+        return;
+      }
+      var v = D.numval("spCash");
+      if (!(v >= 0) || v > 1e6) {
+        D.toast("اكتب مبلغ صح");
+        return;
+      }
+      d.cash = D.r2(v);
+      D.commit(D.ui.dayKey);
+    },
+    delspend: function(a) {
+      var k = D.ui.dayKey, d = D.editDay(k), sn = JSON.stringify(d);
+      d.expenses = (d.expenses || []).filter(function(x) {
+        return x.id !== a;
+      });
+      D.commit(k);
+      D.undoDay(k, sn);
+    }
+  };
+}
+
 // src/screens/actions-camp.ts
 function campActions(P) {
   return {
@@ -4821,7 +5024,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.86" };
+  var APP_VER = { name: "0.1.87" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -7935,115 +8138,6 @@ function campActions(P) {
       var f = gid("impF");
       if (f) f.click();
     },
-    delglow: function(a) {
-      var sn = JSON.stringify(goals.g || []);
-      goals.g = (goals.g || []).filter(function(x) {
-        return x.id !== a;
-      });
-      commit("goals");
-      toast("اتحذف", function() {
-        goals.g = JSON.parse(sn);
-        commit("goals");
-      });
-    },
-    toggleglow: function(a) {
-      (goals.g || []).forEach(function(x) {
-        if (x.id !== a) return;
-        x.c = glowC(x) ? null : todayKey3();
-      });
-      commit("goals");
-      0;
-    },
-    addtask: function() {
-      var t = val("tkTx").trim();
-      if (!t) {
-        gid("tkTx").focus();
-        return;
-      }
-      var rm = val("tkRm");
-      editDay2(ui.dayKey).tasks.push({ id: uid(), t, k: "other", d: false, c: Date.now(), r: rm || null });
-      var rme = gid("tkRm");
-      if (rme) rme.value = "";
-      (function(e) {
-        e.value = "";
-        e.style.height = "";
-      })(gid("tkTx"));
-      commit(ui.dayKey);
-      var el = gid("tkTx");
-      if (el) el.focus();
-    },
-    starttask: function(a) {
-      editDay2(ui.dayKey).tasks.forEach(function(t) {
-        if (t.id !== a) return;
-        if (t.a && !t.d) {
-          t.a = null;
-          t.z = null;
-        } else if (!t.a) {
-          t.a = Date.now();
-          t.z = null;
-          t.d = false;
-        }
-      });
-      commit(ui.dayKey);
-    },
-    toggletask: function(a) {
-      editDay2(ui.dayKey).tasks.forEach(function(t) {
-        if (t.id !== a) return;
-        if (t.d) {
-          t.d = false;
-          t.z = null;
-        } else {
-          t.d = true;
-          if (!t.z) t.z = Date.now();
-        }
-      });
-      commit(ui.dayKey);
-    },
-    deltask: function(a) {
-      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
-      d.tasks = d.tasks.filter(function(x) {
-        return x.id !== a;
-      });
-      commit(k);
-      undoDay(k, sn);
-    },
-    carry: function() {
-      var yk = addDays2(ui.dayKey, -1);
-      carryMove(yk, null, ui.dayKey);
-      commit(yk);
-      commit(ui.dayKey);
-    },
-    ctoggle: function(a) {
-      var p = a.split("|");
-      editDay2(p[0]).tasks.forEach(function(t) {
-        if (t.id === p[1]) {
-          t.d = true;
-          if (!t.z) t.z = Date.now();
-        }
-      });
-      commit(p[0]);
-    },
-    cmv: function(a) {
-      var p = a.split("|");
-      carryMove(p[0], p[1]);
-      commit(p[0]);
-      commit(todayKey3());
-    },
-    cdel: function(a) {
-      var p = a.split("|"), d = editDay2(p[0]), sn = JSON.stringify(d);
-      d.tasks = d.tasks.filter(function(x) {
-        return x.id !== p[1];
-      });
-      commit(p[0]);
-      undoDay(p[0], sn);
-    },
-    cmvall: function() {
-      var tk = todayKey3();
-      Object.keys(days).forEach(function(k) {
-        if (k < tk && carryMove(k)) commit(k);
-      });
-      commit(tk);
-    },
     gospend: function() {
       ui.dayKey = todayKey3();
       setTab("spend");
@@ -8119,88 +8213,6 @@ function campActions(P) {
     },
     gocamp: function() {
       setTab("camp");
-    },
-    addnote: function() {
-      var t = val("ntTx").trim();
-      if (!t) {
-        gid("ntTx").focus();
-        return;
-      }
-      var n = /* @__PURE__ */ new Date();
-      editDay2(ui.dayKey).notes.push({ id: uid(), at: p23(n.getHours()) + ":" + p23(n.getMinutes()), t });
-      (function(e) {
-        e.value = "";
-        e.style.height = "";
-      })(gid("ntTx"));
-      commit(ui.dayKey);
-    },
-    delnote: function(a) {
-      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
-      d.notes = d.notes.filter(function(x) {
-        return x.id !== a;
-      });
-      commit(k);
-      undoDay(k, sn);
-    },
-    spcat: function(a) {
-      ui.spCat = a;
-      render();
-    },
-    addspend: function() {
-      var v = numval("spAmt");
-      if (v > 1e5) {
-        toast("المبلغ كبير أوي، الحد الأقصى 100000 جنيه");
-        return;
-      }
-      if (!(v > 0)) {
-        var el = gid("spAmt");
-        if (el) el.focus();
-        toast("اكتب المبلغ");
-        return;
-      }
-      var cat = ui.spCat || "transport", n = /* @__PURE__ */ new Date(), note = cat === "other" ? val("spNote").trim() : "", d = editDay2(ui.dayKey);
-      if (!d.expenses) d.expenses = [];
-      d.expenses.push({ id: uid(), c: cat, a: r2(Math.min(v, 1e6)), n: note, at: p23(n.getHours()) + ":" + p23(n.getMinutes()) });
-      ["spAmt", "spNote"].forEach(function(i) {
-        var e = gid(i);
-        if (e) e.value = "";
-      });
-      commit(ui.dayKey);
-    },
-    setcash: function() {
-      var el = gid("spCash"), raw = el ? el.value.trim() : "", d = editDay2(ui.dayKey);
-      if (raw === "") {
-        d.cash = null;
-        commit(ui.dayKey);
-        return;
-      }
-      var v = numval("spCash");
-      if (!(v >= 0) || v > 1e6) {
-        toast("اكتب مبلغ صح");
-        return;
-      }
-      d.cash = r2(v);
-      commit(ui.dayKey);
-    },
-    delspend: function(a) {
-      var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
-      d.expenses = (d.expenses || []).filter(function(x) {
-        return x.id !== a;
-      });
-      commit(k);
-      undoDay(k, sn);
-    },
-    togglewd: function(a) {
-      var d = editDay2(ui.dayKey);
-      if (!d.wd) d.wd = {};
-      d.wd[a] = !d.wd[a];
-      commit(ui.dayKey);
-    },
-    togglepray: function(a) {
-      var d = editDay2(ui.dayKey);
-      if (!d.pray) d.pray = {};
-      d.pray[a] = !d.pray[a];
-      commit(ui.dayKey);
     },
     editmom: function(a) {
       var m = moms[a];
@@ -8927,6 +8939,45 @@ function campActions(P) {
     }
   });
   Object.assign(A_, RIDE_ACTIONS);
+  var LIST_ACTIONS = listActions({
+    addDays: addDays2,
+    carryMove,
+    commit,
+    editDay: editDay2,
+    gid,
+    glowC,
+    get goals() {
+      return goals;
+    },
+    p2: p23,
+    toast,
+    todayKey: todayKey3,
+    get ui() {
+      return ui;
+    },
+    uid,
+    undoDay,
+    val
+  });
+  Object.assign(A_, LIST_ACTIONS);
+  var SPEND_ACTIONS = spendActions({
+    commit,
+    editDay: editDay2,
+    gid,
+    num,
+    numval,
+    p2: p23,
+    r2,
+    render,
+    toast,
+    get ui() {
+      return ui;
+    },
+    uid,
+    undoDay,
+    val
+  });
+  Object.assign(A_, SPEND_ACTIONS);
   Object.keys(DAY_ACTIONS).forEach(function(k) {
     A_[k] = DAY_ACTIONS[k];
   });

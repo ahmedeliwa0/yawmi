@@ -62,25 +62,6 @@ var A_={
     }).catch(function(e){if(e&&e.code==='declined') return; toast('\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u062a\u0635\u062f\u064a\u0631')});
   },
   importdata:function(){var f=gid('impF'); if(f) f.click()},
-  delglow:function(a){var sn=JSON.stringify(goals.g||[]); goals.g=(goals.g||[]).filter(function(x){return x.id!==a}); commit('goals'); toast('اتحذف',function(){goals.g=JSON.parse(sn); commit('goals')})},
-  toggleglow:function(a){(goals.g||[]).forEach(function(x){if(x.id!==a) return; x.c=glowC(x)?null:todayKey()}); commit('goals'); 0},
-  addtask:function(){
-    var t=val('tkTx').trim(); if(!t){gid('tkTx').focus(); return}
-    var rm=val('tkRm'); editDay(ui.dayKey).tasks.push({id:uid(),t:t,k:'other',d:false,c:Date.now(),r:rm||null}); var rme=gid('tkRm'); if(rme) rme.value='';
-    (function(e){e.value=''; e.style.height=''})(gid('tkTx')); commit(ui.dayKey);  var el=gid('tkTx'); if(el) el.focus();
-  },
-  starttask:function(a){editDay(ui.dayKey).tasks.forEach(function(t){if(t.id!==a) return;
-    if(t.a&&!t.d){t.a=null; t.z=null} else if(!t.a){t.a=Date.now(); t.z=null; t.d=false}
-  }); commit(ui.dayKey)},
-  toggletask:function(a){editDay(ui.dayKey).tasks.forEach(function(t){if(t.id!==a) return;
-    if(t.d){t.d=false; t.z=null} else {t.d=true; if(!t.z) t.z=Date.now()}
-  }); commit(ui.dayKey)},
-  deltask:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.tasks=d.tasks.filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
-  carry:function(){var yk=addDays(ui.dayKey,-1); carryMove(yk,null,ui.dayKey); commit(yk); commit(ui.dayKey)},
-  ctoggle:function(a){var p=a.split('|'); editDay(p[0]).tasks.forEach(function(t){if(t.id===p[1]){t.d=true; if(!t.z) t.z=Date.now()}}); commit(p[0])},
-  cmv:function(a){var p=a.split('|'); carryMove(p[0],p[1]); commit(p[0]); commit(todayKey())},
-  cdel:function(a){var p=a.split('|'),d=editDay(p[0]),sn=JSON.stringify(d); d.tasks=d.tasks.filter(function(x){return x.id!==p[1]}); commit(p[0]); undoDay(p[0],sn)},
-  cmvall:function(){var tk=todayKey(); Object.keys(days).forEach(function(k){if(k<tk&&carryMove(k)) commit(k)}); commit(tk)},
   gospend:function(){ui.dayKey=todayKey(); setTab('spend')},
   gofun:function(){ui.dayKey=todayKey(); setTab('fun')},
   /* a home-screen card was tapped: land on the page it belongs to */
@@ -101,32 +82,6 @@ var A_={
   gocarry:function(){ui.dsub='carry'; setTab('day')},
   goglow:function(){setTab('goals')},
   gocamp:function(){setTab('camp')},
-  addnote:function(){
-    var t=val('ntTx').trim(); if(!t){gid('ntTx').focus(); return}
-    var n=new Date();
-    editDay(ui.dayKey).notes.push({id:uid(),at:p2(n.getHours())+':'+p2(n.getMinutes()),t:t});
-    (function(e){e.value=''; e.style.height=''})(gid('ntTx')); commit(ui.dayKey); 
-  },
-  delnote:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.notes=d.notes.filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
-  spcat:function(a){ui.spCat=a; render()},
-  addspend:function(){
-    var v=numval('spAmt'); if(v>100000){toast('المبلغ كبير أوي، الحد الأقصى 100000 جنيه'); return}
-    if(!(v>0)){var el=gid('spAmt'); if(el) el.focus(); toast('اكتب المبلغ'); return}
-    var cat=ui.spCat||'transport', n=new Date(), note=(cat==='other')?val('spNote').trim():'', d=editDay(ui.dayKey);
-    if(!d.expenses) d.expenses=[];
-    d.expenses.push({id:uid(),c:cat,a:r2(Math.min(v,1000000)),n:note,at:p2(n.getHours())+':'+p2(n.getMinutes())});
-    ['spAmt','spNote'].forEach(function(i){var e=gid(i); if(e) e.value=''});
-    commit(ui.dayKey); 
-  },
-  setcash:function(){
-    var el=gid('spCash'), raw=el?el.value.trim():'', d=editDay(ui.dayKey);
-    if(raw===''){d.cash=null; commit(ui.dayKey);  return}
-    var v=numval('spCash'); if(!(v>=0)||v>1000000){toast('اكتب مبلغ صح'); return}
-    d.cash=r2(v); commit(ui.dayKey); 
-  },
-  delspend:function(a){var k=ui.dayKey, d=editDay(k), sn=JSON.stringify(d); d.expenses=(d.expenses||[]).filter(function(x){return x.id!==a}); commit(k); undoDay(k,sn)},
-  togglewd:function(a){var d=editDay(ui.dayKey); if(!d.wd) d.wd={}; d.wd[a]=!d.wd[a]; commit(ui.dayKey)},
-  togglepray:function(a){var d=editDay(ui.dayKey); if(!d.pray) d.pray={}; d.pray[a]=!d.pray[a]; commit(ui.dayKey)},
   editmom:function(a){var m=moms[a]; if(!m) return; ui.momEdit=a; ui.momForm=false; ui.momImg=m.img||null; var el=gid('momTx'); if(el) el.value=m.t; render(); window.scrollTo(0,0); el=gid('momTx'); if(el) el.focus()},
   momnew:function(){ui.momEdit=null; ui.momImg=null; var el0=gid('momTx'); if(el0) el0.value=''; ui.momForm=true; render(); var el=gid('momTx'); if(el) el.focus()},
   momcancel:function(){ui.momForm=false; ui.momEdit=null; ui.momImg=null; render()},
@@ -348,6 +303,39 @@ var RIDE_ACTIONS = RIDEACT.rideActions({
   get YawmiMap(){ return window.YawmiMap }, get YawmiTrip(){ return window.YawmiTrip }
 });
 Object.assign(A_, RIDE_ACTIONS);
+var LIST_ACTIONS = LISTACT.listActions({
+  addDays:addDays,
+  carryMove:carryMove,
+  commit:commit,
+  editDay:editDay,
+  gid:gid,
+  glowC:glowC,
+  get goals(){ return goals },
+  p2:p2,
+  toast:toast,
+  todayKey:todayKey,
+  get ui(){ return ui },
+  uid:uid,
+  undoDay:undoDay,
+  val:val
+});
+Object.assign(A_, LIST_ACTIONS);
+var SPEND_ACTIONS = SPENDACT.spendActions({
+  commit:commit,
+  editDay:editDay,
+  gid:gid,
+  num:num,
+  numval:numval,
+  p2:p2,
+  r2:r2,
+  render:render,
+  toast:toast,
+  get ui(){ return ui },
+  uid:uid,
+  undoDay:undoDay,
+  val:val
+});
+Object.assign(A_, SPEND_ACTIONS);
 
 
 Object.keys(DAY_ACTIONS).forEach(function(k){ A_[k]=DAY_ACTIONS[k] });
