@@ -6,20 +6,21 @@ var CMDCTX = [];
 try { CMDCTX = JSON.parse(localStorage.getItem('yawmi.ctx') || '[]') || [] } catch (e) { CMDCTX = [] }
 if (!(CMDCTX instanceof Array)) CMDCTX = [];
 try { var _cl0 = JSON.parse(localStorage.getItem('yawmi.last') || 'null'); if (_cl0 && typeof _cl0 === 'object') CMDLAST = _cl0 } catch (e) {}
-function cmdCtxAdd(u, a){
-  CMDCTX.push({ u: String(u || '').slice(0, 160), a: String(a || '').slice(0, 160) });
-  if (CMDCTX.length > 6) CMDCTX = CMDCTX.slice(-6);
-  try { localStorage.setItem('yawmi.ctx', JSON.stringify(CMDCTX)) } catch (e) {}
-}
-function cmdSaveLog(){ try { localStorage.setItem('yawmi.cmd', JSON.stringify(CMDLOG.slice(-200))) } catch (e) {} }
-function cmdLogAdd(m){
-  if (!m.id) { CMDSEQ++; m.id = 'm' + CMDSEQ + Date.now().toString(36) }
-  CMDLOG.push(m);
-  if (CMDLOG.length > 200) CMDLOG = CMDLOG.slice(-200);
-  cmdSaveLog();
-  return m;
-}
-function cmdLogLast(){ return CMDLOG.length ? CMDLOG[CMDLOG.length - 1] : null }
+/* the thread lives in src/bar/thread.ts; the state stays here and is reached through
+   getters so clearing the chat or reloading still writes the same keys */
+var THREAD_DEPS:any = {
+  get log(){ return CMDLOG }, set log(v){ CMDLOG = v },
+  get ctx(){ return CMDCTX }, set ctx(v){ CMDCTX = v },
+  get undo(){ return CMDUNDO },
+  get seq(){ return CMDSEQ }, set seq(v){ CMDSEQ = v },
+  esc:esc, gid:gid, cmdChipBtn:function(c){ return cmdChipBtn(c) }, cmdDrawChips:function(){ cmdDrawChips() },
+  save:function(k,v){ try { localStorage.setItem(k,v) } catch(e) {} }
+};
+function cmdCtxAdd(u, a){ return T.cmdCtxAdd(THREAD_DEPS, u, a) }
+function cmdSaveLog(){ return T.cmdSaveLog(THREAD_DEPS) }
+function cmdLogAdd(m){ return T.cmdLogAdd(THREAD_DEPS, m) }
+function cmdLogLast(){ return T.cmdLogLast(THREAD_DEPS) }
+function cmdDrawLog(){ return T.cmdDrawLog(THREAD_DEPS) }
 /* إجابات مقترحة للسؤال المعلّق، على حسب نوعه */
 /* the chips and the pending-question options live in src/bar/chips.ts */
 function cmdOptsFor(){ return C.cmdOptsFor(CMDPEND) }
@@ -36,27 +37,6 @@ function cmdRunPlan(p, lbl){
   var res;
   try { res = cmdDo(p) } catch (e) { res = { say: 'مش قدرت أنفذ.' } }
   cmdDone(label, res);
-}
-function cmdDrawLog(){
-  var t = gid('cmdThread');
-  if (!t) return;
-  var html = '';
-  if (!CMDLOG.length) html = '<div class="cbw a"><div class="bub"><span class="sys">اكتب أو اتكلم وأنا أنفذ. جرّب: «بكره ٥ العصر دكتور» أو «صرفت خمسين جنيه أكل».</span></div></div>';
-  html += CMDLOG.map(function (m) {
-    var u = (m.w === 'u'), inner;
-    if (u) inner = esc(m.t);
-    else if (m.list && m.list.length > 1) {
-      inner = (m.head ? '<div>' + esc(m.head) + '</div>' : '') +
-        m.list.map(function (r) { return '<div class="lrow">' + ((m.head || /^[٠-٩0-9]/.test(String(r))) ? '' : '<b>•</b>') + '<span>' + esc(r) + '</span></div>' }).join('');
-    } else inner = '<span class="' + (m.sys ? 'sys' : '') + '">' + esc(m.t) + '</span>';
-    if (!u && m.opts && m.opts.length) inner += '<div class="bq">' + m.opts.map(cmdChipBtn).join('') + '</div>';
-    if (!u && m.act && m.act.kind === 'once') inner += '<div class="bact"><button class="btn sm" data-act="cmdnoteonce" data-arg="' + esc(String(m.act.h) + '|' + (m.act.prev || '')) + '">مرة واحدة بس</button></div>';
-    if (!u && m.id && CMDUNDO[m.id]) inner += '<div class="bact"><button class="btn sm" data-act="cmdundo" data-arg="' + esc(m.id) + '">تراجع</button></div>';
-    return '<div class="cbw ' + (u ? 'u' : 'a') + '"><div class="bub">' + inner + '</div></div>';
-  }).join('');
-  t.innerHTML = html;
-  t.scrollTop = t.scrollHeight;
-  cmdDrawChips();
 }
 function cmdDrawChips(){
   var el = gid('cmdChips');
