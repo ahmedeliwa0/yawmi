@@ -63,3 +63,4 @@ declare var SLEEPX: any;
 declare var CAMPVIEWX: any;
 declare var HABITSX: any;
 declare var HABVIEWX: any;
+declare var CAMPSTATSX: any;
