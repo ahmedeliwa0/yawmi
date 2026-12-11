@@ -68,3 +68,4 @@ declare var WHEREX: any;
 declare var SEARCHX: any;
 declare var FEEDSVIEWX: any;
 declare var STUDY2: any;
+declare var STUDYVIEWX: any;

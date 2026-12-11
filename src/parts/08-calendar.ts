@@ -240,81 +240,15 @@ function stUpload(input,subId){
 
 /* شيت تعديل المادة */
 var stUI=null;
-function stEdit(id){
-  var s=id?stSub(id):null;
-  stUI={id:id||'',name:s?s.name:'',exam:(s&&s.exam)||'',note:(s&&s.note)||'',ym:(s&&s.exam?s.exam.slice(0,7):todayKey().slice(0,7)),pick:false};
-  stEditDraw();
-}
+/* the study page and editor live in src/screens/studyview.ts */
+var STUDYVIEW = STUDYVIEWX.studyView({ MONTHS:MONTHS, daysIn:daysIn, esc:esc, gid:gid, longDate:longDate, p2:p2, todayKey:todayKey, wIdx:wIdx, stDisp:function(x){ return stDisp(x) }, stFilesOf:function(x){ return stFilesOf(x) }, stLeft:function(k){ return stLeft(k) }, stLeftTxt:function(n){ return stLeftTxt(n) }, stNearest:function(){ return stNearest() }, stSeed:function(){ return stSeed() }, stSize:function(n){ return stSize(n) }, stSorted:function(){ return stSorted() }, stSub:function(id){ return stSub(id) }, get stUI(){ return stUI }, set stUI(v){ stUI=v } });
+function stEdit(...a:any[]){ return (STUDYVIEW.stEdit as any)(...a) }
+function stCalHtml(){ return STUDYVIEW.stCalHtml() }
+function dpPaint(){ return STUDYVIEW.dpPaint() }
+function stEditDraw(){ return STUDYVIEW.stEditDraw() }
+function studyView(){ return STUDYVIEW.studyView() }
 /* one month of tappable days; picking a day never raises the keyboard */
-function stCalHtml(){
-  var u=stUI, ym=u.ym||todayKey().slice(0,7), y=+ym.slice(0,4), m=+ym.slice(5,7)-1;
-  var lead=wIdx(y+'-'+p2(m+1)+'-01'), n=daysIn(y,m), tk=todayKey(), h='';
-  h+='<div class="h"><button type="button" class="btn ghost sm" data-act="dpPrev" aria-label="الشهر اللي قبله">›</button><b>'+MONTHS[m]+' '+y+'</b><button type="button" class="btn ghost sm" data-act="dpNext" aria-label="الشهر اللي بعده">‹</button></div><div class="g">';
-  ['سبت','أحد','اثن','ثلا','أرب','خمي','جمع'].forEach(function(w){h+='<span class="wd">'+w+'</span>'});
-  for(var i=0;i<lead;i++) h+='<span></span>';
-  for(var d=1;d<=n;d++){
-    var k=y+'-'+p2(m+1)+'-'+p2(d);
-    h+='<button type="button" class="d'+(k===u.exam?' on':'')+(k===tk?' today':'')+'" data-act="dpPick" data-arg="'+k+'" aria-label="'+longDate(k)+'">'+d+'</button>';
-  }
-  h+='</div>'+(u.exam?'<div class="foot"><button type="button" class="btn ghost sm" data-act="dpClear">امسح اليوم</button></div>':'');
-  return h;
-}
-function dpPaint(){
-  var u=stUI; if(!u) return;
-  var b=gid('stE');
-  if(b) b.innerHTML='<b>'+(u.exam?longDate(u.exam):'اختار اليوم')+'</b><span>'+(u.exam?u.exam:'من غير يوم')+'</span>';
-  var c=gid('stCal');
-  if(c) c.innerHTML=u.pick?('<div class="dpcal">'+stCalHtml()+'</div>'):'';
-}
-function stEditDraw(){
-  var old=gid('stBox'); if(old&&old.parentNode) old.parentNode.removeChild(old);
-  var u=stUI; if(!u) return;
-  var box=document.createElement('div'); box.id='stBox'; box.className='edb';
-  box.innerHTML='<div class="sh" role="dialog" aria-label="مادة">'+
-    '<h3>'+(u.id?'تعديل المادة':'مادة جديدة')+'</h3>'+
-    '<div class="bd">'+
-      '<div><label class="field-label" for="stN">اسم المادة</label><input type="text" id="stN" value="'+esc(u.name)+'" placeholder="مثال: فيزياء ١" autocomplete="off"></div>'+
-      '<div><span class="field-label">يوم الامتحان</span>'+
-        '<button type="button" class="dp" id="stE" data-act="dpOpen"><b>—</b><span></span></button>'+
-        '<div id="stCal"></div></div>'+
-      '<div><label class="field-label" for="stM">ملاحظة (اختياري)</label><input type="text" id="stM" value="'+esc(u.note)+'" placeholder="الوقت أو اللجنة"></div>'+
-    '</div>'+
-    '<div class="acts"><button class="btn primary" data-act="stsave">حفظ</button><button class="btn" data-act="stcancel">إلغاء</button>'+(u.id?'<button class="btn" data-act="stdelsub" style="color:var(--danger)">احذف</button>':'')+'</div></div>';
-  document.body.appendChild(box);
-  dpPaint();
-}
 
-function studyView(){
-  stSeed();
-  var subs=stSorted(), near=stNearest(), h='';
-  h+='<div class="pgh"><b>الدراسة</b><button class="btn sm" data-act="stnewsub">+ مادة</button></div>';
-  if(near){
-    var nn=stLeft(near.exam), nf=stFilesOf(near.id).length;
-    h+='<div class="card stband"><div class="stband-h"><span class="tag">أقرب امتحان</span><b class="num">'+stLeftTxt(nn)+'</b></div>'+
-      '<div class="stband-n">'+esc(near.name)+'</div>'+
-      '<div class="stband-m">'+longDate(near.exam)+(near.note?' · '+esc(near.note):'')+(nf?' · '+nf+' ملف':' · مفيش ملفات')+'</div></div>';
-  }
-  if(!subs.length){
-    h+='<div class="card"><div class="muted" style="font-size:14px;line-height:1.6">ابدأ بمادة واحدة: اسمها ويوم امتحانها، وبعد كده ارفع ملفاتها.</div>'+
-      '<button class="btn primary" data-act="stnewsub" style="width:100%;margin-top:12px">+ مادة جديدة</button></div>';
-  }
-  subs.forEach(function(s){
-    var fs=stFilesOf(s.id), n=stLeft(s.exam);
-    h+='<div class="card stsub"><div class="stsub-h"><div style="min-width:0"><b>'+esc(s.name)+'</b>'+
-      '<span class="stsub-m'+(n!==null&&n>=0&&n<=3?' soon':'')+'">'+(s.exam?longDate(s.exam)+' · '+stLeftTxt(n):'من غير يوم امتحان')+(s.note?' · '+esc(s.note):'')+'</span></div>'+
-      '<span class="stbadge num">'+(fs.length?fs.length+' ملف':'فاضي')+'</span></div>';
-    if(fs.length){
-      h+='<ul class="list stfiles">'+fs.map(function(f){
-        return '<li><span class="pdfi">PDF</span><button class="tx" data-act="stopen" data-arg="'+f.id+'" style="background:none;border:0;padding:0;text-align:right;color:inherit;font:inherit;flex:1;min-width:0"><b>'+esc(stDisp(f.name))+'</b><small>'+(stSize(f.size)||'ملف')+'</small></button><button class="x" data-act="stdel" data-arg="'+f.id+'" aria-label="احذف الملف">×</button></li>';
-      }).join('')+'</ul>';
-    }
-    h+='<div class="row" style="gap:8px;margin-top:'+(fs.length?'8px':'12px')+'"><button class="btn sm" data-act="stpick" data-arg="'+s.id+'">+ ارفع PDF</button>'+
-      '<button class="btn ghost sm" data-act="stedit" data-arg="'+s.id+'">تعديل</button></div>'+
-      '<input class="stfile" type="file" accept="application/pdf,.pdf" id="stf-'+s.id+'"></div>';
-  });
-  h+='<div class="muted" style="font-size:11.5px;line-height:1.6;padding:2px 4px">الملفات محفوظة على الجهاز اللي رفعتها منه. المواد وأيام الامتحانات وقايمة الملفات بتتزامن مع كل أجهزتك.</div>';
-  return h;
-}
 
 /* ================= بحث في كل حاجة ================= */
 /* the search views live in src/screens/search.ts */
