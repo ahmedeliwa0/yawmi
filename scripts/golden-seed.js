@@ -12,7 +12,7 @@
   }
   var days={};
   days[t]=mk({
-    evs:[{id:'a1',t:'عيادة الأسنان',s:'11:00',e:'11:30'},{id:'a2',t:'مكالمة مع أحمد',s:'18:00',e:'18:30'}],
+    evs:[{id:'a1',t:'عيادة الأسنان',s:new Date(t+'T11:00:00').getTime(),e:new Date(t+'T11:30:00').getTime(),cal:'',pid:'',loc:'',w:'app'},{id:'a2',t:'مكالمة مع أحمد',s:new Date(t+'T18:00:00').getTime(),e:new Date(t+'T18:30:00').getTime(),cal:'',pid:'',loc:'',w:'app'}],
     tasks:[{id:'t1',t:'أراجع الفاتورة',d:false,r:0},{id:'t2',t:'أشتري حاجة من الصيدلية',d:true,r:1}],
     expenses:[{id:'x1',t:'قهوة',a:35},{id:'x2',t:'مواصلات',a:20}],
     cash:400,
@@ -23,7 +23,7 @@
     hb:{water:4},
     wd:{x:1}
   });
-  days[tm]=mk({evs:[{id:'a3',t:'درس',s:'09:00',e:'10:00'}],tasks:[{id:'t3',t:'أدفع الكهربا',d:true,r:0}],expenses:[{id:'x3',t:'عشاء',a:120}],pray:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true}});
+  days[tm]=mk({evs:[{id:'a3',t:'درس',s:new Date(tm+'T09:00:00').getTime(),e:new Date(tm+'T10:00:00').getTime(),cal:'',pid:'',loc:'',w:'app'}],tasks:[{id:'t3',t:'أدفع الكهربا',d:true,r:0}],expenses:[{id:'x3',t:'عشاء',a:120}],pray:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true}});
   var payload={days:days,goals:{gs:['أخلص المشروع','أتمرن ٣ مرات في الأسبوع'],gv:{}},state:{}};
   try{ localStorage.setItem('yawmi.v1', JSON.stringify(payload)); localStorage.setItem('yawmi.v1.m','{}'); }catch(e){ document.title='SEED FAIL '+e }
 })();

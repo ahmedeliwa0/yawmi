@@ -82,5 +82,83 @@
   "say": "b1f4febcf4d1",
   "close": false,
   "data": "1346"
+ },
+ {
+  "text": "action dnext",
+  "say": "ok",
+  "close": false,
+  "data": "380063677af8"
+ },
+ {
+  "text": "action dprev",
+  "say": "ok",
+  "close": false,
+  "data": "380063677af8"
+ },
+ {
+  "text": "action dtoday",
+  "say": "ok",
+  "close": false,
+  "data": "380063677af8"
+ },
+ {
+  "text": "action togglehab",
+  "say": "ok",
+  "close": false,
+  "data": "3c243f6dd60b"
+ },
+ {
+  "text": "action hlevel",
+  "say": "ok",
+  "close": false,
+  "data": "dc142fced66e"
+ },
+ {
+  "text": "action evlog",
+  "say": "ok",
+  "close": false,
+  "data": "380063677af8"
+ },
+ {
+  "text": "action sleepgo",
+  "say": "ok",
+  "close": false,
+  "data": "380063677af8"
+ },
+ {
+  "text": "action rvset",
+  "say": "ok",
+  "close": false,
+  "data": "f48bd0d22418"
+ },
+ {
+  "text": "action campgt",
+  "say": "ok",
+  "close": false,
+  "data": "72b006ed08fe"
+ },
+ {
+  "text": "action cgt",
+  "say": "ok",
+  "close": false,
+  "data": "72b006ed08fe"
+ },
+ {
+  "text": "action addhab",
+  "say": "ok",
+  "close": false,
+  "data": "380063677af8"
+ },
+ {
+  "text": "action cmgadd",
+  "say": "ok",
+  "close": false,
+  "data": "380063677af8"
+ },
+ {
+  "text": "action campgadd",
+  "say": "ok",
+  "close": false,
+  "data": "380063677af8"
  }
 ]

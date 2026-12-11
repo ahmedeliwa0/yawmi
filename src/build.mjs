@@ -46,6 +46,7 @@ import * as K from './data/calc';
 import * as CMP from './data/camp';
 import * as MET from './data/metrics';
 import * as LRN from './data/learn';
+import * as DAYX from './screens/actions-day';
 `;
 
 const scope = testMode

@@ -27,7 +27,8 @@ seed = (ROOT / 'scripts/golden-seed.js').read_text()
 bundle = (ROOT / 'app.js').read_text()
 hook = ("window.__plan=function(j){ var r; try{ r=cmdDoOne(JSON.parse(j)); }catch(e){ return {err:String(e)} } "
         "return {say:(r&&r.say)||'', close:!!(r&&r.close)} };"
-        "window.__barHtml=function(){ cmdOpen(); var b=document.getElementById('cmdPage'); return b?b.outerHTML:'NO BAR' };")
+        "window.__barHtml=function(){ cmdOpen(); var b=document.getElementById('cmdPage'); return b?b.outerHTML:'NO BAR' };"
+        "window.__act=function(n,a){ try{ A_[n](a); return 'ok' }catch(e){ return 'ERR '+e.message } };")
 hooked = bundle.rstrip()[:-len('})();')] + hook + '})();'
 
 work = pathlib.Path(tempfile.mkdtemp(prefix='yawmi-golden-'))
@@ -93,6 +94,47 @@ def bar_html():
     return {'text': 'bar render', 'say': hashlib.md5(html.encode()).hexdigest()[:12], 'close': False, 'data': str(len(html))}
 
 got.append(bar_html())
+
+# The action handlers: the buttons on every screen. The screen comparison cannot see
+# them, so each one is called with a fixed argument and the data it leaves behind is
+# hashed. A handler that throws or writes the wrong thing shows up here.
+ACTIONS = [
+    ('dnext', None), ('dprev', None), ('dtoday', None), ('togglehab', 'h1'), ('hlevel', 'h1:2'),
+    ('evlog', 'eat'), ('sleepgo', None), ('rvset', 'e:4'), ('campgt', 'g1'), ('cgt', 'g1'),
+    ('addhab', None), ('cmgadd', None), ('campgadd', None),
+]
+
+def act_state(name, arg):
+    call = ('<script>setTimeout(function(){ var r=window.__act(%s,%s);'
+            ' var p=document.createElement("pre"); p.id="gold";'
+            ' p.textContent=JSON.stringify({r:r,data:localStorage.getItem("yawmi.v1")||""});'
+            ' document.body.appendChild(p); },900);</script>\n') % (json.dumps(name), json.dumps(arg))
+    f = work / ('a_%s.html' % name)
+    f.write_text(page.replace('</body>', call + '</body>', 1))
+    dom = subprocess.run(['google-chrome', '--headless', '--no-sandbox', '--disable-gpu',
+                          '--virtual-time-budget=6000', '--dump-dom', 'file://' + str(f)],
+                         capture_output=True, text=True).stdout
+    m = re.search(r'<pre id="gold">(.*?)</pre>', dom, re.S)
+    if not m:
+        return {'text': 'action ' + name, 'say': 'NO OUTPUT', 'close': False, 'data': ''}
+    raw = m.group(1).replace('&quot;', '"').replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
+    out = json.loads(raw)
+    try:
+        d = json.loads(out['data'])
+        days = {k: {kk: vv for kk, vv in v.items() if kk in ('tasks', 'evs', 'expenses', 'notes', 'hb', 'cg', 'rv')} for k, v in d.get('days', {}).items()}
+        for v in days.values():
+            for arr in v.values():
+                if isinstance(arr, list):
+                    for it in arr:
+                        for f2 in ('id', 'c', 's', 'e', 'at'):
+                            if f2 in it:
+                                it[f2] = '#'
+        shape = json.dumps({'days': days, 'goals': d.get('goals', {})}, ensure_ascii=False, sort_keys=True)
+    except Exception as e:
+        shape = 'DATAERR ' + str(e)
+    return {'text': 'action ' + name, 'say': out['r'], 'close': False, 'data': hashlib.md5(shape.encode()).hexdigest()[:12]}
+
+got.extend([act_state(n, a) for n, a in ACTIONS])
 
 if RECORD:
     baseline_path.write_text(json.dumps(got, ensure_ascii=False, indent=1) + '\n')
