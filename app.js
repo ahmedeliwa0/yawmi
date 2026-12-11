@@ -127,6 +127,62 @@ function buildReminders(days, goals, now, d) {
   return out;
 }
 
+// src/core/dates.ts
+var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
+var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
+function p22(n) {
+  return n < 10 ? "0" + n : "" + n;
+}
+function key(d) {
+  return d.getFullYear() + "-" + p22(d.getMonth() + 1) + "-" + p22(d.getDate());
+}
+function parse(k) {
+  var a = k.split("-");
+  return new Date(+a[0], +a[1] - 1, +a[2], 12);
+}
+function addDays(k, n) {
+  var d = parse(k);
+  d.setDate(d.getDate() + n);
+  return key(d);
+}
+function wIdx(k) {
+  return (parse(k).getDay() + 1) % 7;
+}
+function weekStart(k) {
+  return addDays(k, -wIdx(k));
+}
+function daysIn(y, m) {
+  return new Date(y, m + 1, 0).getDate();
+}
+function dayNum(k) {
+  return +k.slice(8);
+}
+function monthOf(k) {
+  return +k.slice(5, 7) - 1;
+}
+function todayKey() {
+  return key(/* @__PURE__ */ new Date());
+}
+function longDate(k) {
+  var d = parse(k);
+  return WD[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+}
+function rangeLabel(a, b) {
+  var da = parse(a), db = parse(b);
+  if (da.getMonth() === db.getMonth()) return da.getDate() + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
+  return da.getDate() + " " + MONTHS[da.getMonth()] + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
+}
+function monthWeeks(y, m) {
+  var first = y + "-" + p22(m + 1) + "-01", last = y + "-" + p22(m + 1) + "-" + p22(daysIn(y, m));
+  var s = weekStart(first), out = [];
+  while (s <= last) {
+    out.push(s);
+    s = addDays(s, 7);
+  }
+  return out;
+}
+
 // src/bar/parse.ts
 var CMD_NUMW = {
   "واحد": 1,
@@ -1002,8 +1058,8 @@ function guards(P) {
     for (i = 0; i < j.actions.length; i++) {
       a = j.actions[i];
       for (f = 0; f < 2; f++) {
-        var key = f ? "newTime" : "time";
-        m = /^(\d{1,2}):(\d{2})$/.exec(String(a[key] || ""));
+        var key2 = f ? "newTime" : "time";
+        m = /^(\d{1,2}):(\d{2})$/.exec(String(a[key2] || ""));
         if (!m) continue;
         hit = true;
         var h = +m[1], mi = +m[2];
@@ -1011,7 +1067,7 @@ function guards(P) {
           h = neg === "pm" ? h % 12 + 12 : h % 12;
           if (noMin) mi = 0;
         } else if (noMin && mi === 30 && /بعد\s*شوي/.test(t)) mi = 0;
-        a[key] = (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
+        a[key2] = (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
       }
     }
     if (hit && dig && !neg && !mark) {
@@ -1707,12 +1763,12 @@ function calcSpTotal(D, d) {
 function calcSpGroups(D, ex) {
   var g = [], idx = {};
   ex.forEach(function(x) {
-    var n = x.c === "other" ? String(x.n || "").trim() : "", key = x.c + "|" + n;
-    if (idx[key] === void 0) {
-      idx[key] = g.length;
+    var n = x.c === "other" ? String(x.n || "").trim() : "", key2 = x.c + "|" + n;
+    if (idx[key2] === void 0) {
+      idx[key2] = g.length;
       g.push({ c: x.c, n, items: [], t: 0 });
     }
-    var o = g[idx[key]];
+    var o = g[idx[key2]];
     o.items.push(x);
     o.t = D.r2(o.t + (+x.a || 0));
   });
@@ -2986,77 +3042,63 @@ function campActions(P) {
   function tgt(e) {
     return e && e.target;
   }
-  var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-  var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
-  var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.60" };
-  function p22(n) {
-    return n < 10 ? "0" + n : "" + n;
+  var APP_VER = { name: "0.1.61" };
+  var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
+  function p23(n) {
+    return p22(n);
   }
-  function key(d) {
-    return d.getFullYear() + "-" + p22(d.getMonth() + 1) + "-" + p22(d.getDate());
-  }
-  function parse(k) {
-    var a = k.split("-");
-    return new Date(+a[0], +a[1] - 1, +a[2], 12);
-  }
-  function addDays(k, n) {
-    var d = parse(k);
-    d.setDate(d.getDate() + n);
+  function key2(d) {
     return key(d);
   }
-  function wIdx(k) {
-    return (parse(k).getDay() + 1) % 7;
+  function parse2(k) {
+    return parse(k);
   }
-  function weekStart(k) {
-    return addDays(k, -wIdx(k));
+  function addDays2(k, n) {
+    return addDays(k, n);
   }
-  function daysIn(y, m) {
-    return new Date(y, m + 1, 0).getDate();
+  function wIdx2(k) {
+    return wIdx(k);
   }
-  function dayNum(k) {
-    return +k.slice(8);
+  function weekStart2(k) {
+    return weekStart(k);
   }
-  function monthOf(k) {
-    return +k.slice(5, 7) - 1;
+  function daysIn2(y, m) {
+    return daysIn(y, m);
   }
-  function todayKey() {
-    return key(/* @__PURE__ */ new Date());
+  function dayNum2(k) {
+    return dayNum(k);
   }
-  function longDate(k) {
-    var d = parse(k);
-    return WD[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+  function monthOf2(k) {
+    return monthOf(k);
   }
-  function rangeLabel(a, b) {
-    var da = parse(a), db = parse(b);
-    if (da.getMonth() === db.getMonth()) return da.getDate() + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
-    return da.getDate() + " " + MONTHS[da.getMonth()] + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
+  function todayKey2() {
+    return todayKey();
   }
-  function monthWeeks(y, m) {
-    var first = y + "-" + p22(m + 1) + "-01", last = y + "-" + p22(m + 1) + "-" + p22(daysIn(y, m));
-    var s = weekStart(first), out = [];
-    while (s <= last) {
-      out.push(s);
-      s = addDays(s, 7);
-    }
-    return out;
+  function longDate2(k) {
+    return longDate(k);
+  }
+  function rangeLabel2(a, b) {
+    return rangeLabel(a, b);
+  }
+  function monthWeeks2(y, m) {
+    return monthWeeks(y, m);
   }
   var gone = {};
   var ui = {
     tab: "day",
-    dayKey: todayKey(),
+    dayKey: todayKey2(),
     mY: (/* @__PURE__ */ new Date()).getFullYear(),
     mM: (/* @__PURE__ */ new Date()).getMonth(),
     sel: {},
     cY: (/* @__PURE__ */ new Date()).getFullYear(),
     cM: (/* @__PURE__ */ new Date()).getMonth(),
-    cSel: todayKey(),
+    cSel: todayKey2(),
     cs: {},
     eMode: "week",
-    eAnchor: todayKey(),
+    eAnchor: todayKey2(),
     gMode: "week",
-    gAnchor: todayKey(),
+    gAnchor: todayKey2(),
     dsub: "pray"
   };
   var col = null, synced = false, dirty = {}, ver = {}, timers = {}, chain = {}, loadTimer = null;
@@ -3079,7 +3121,7 @@ function campActions(P) {
   }
   function clock(ms) {
     var d = new Date(ms), h = d.getHours();
-    return (h % 12 || 12) + ":" + p22(d.getMinutes()) + " " + (h >= 12 ? "م" : "ص");
+    return (h % 12 || 12) + ":" + p23(d.getMinutes()) + " " + (h >= 12 ? "م" : "ص");
   }
   function dur(ms) {
     var t = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(t / 60), m = t % 60;
@@ -3249,11 +3291,11 @@ function campActions(P) {
   function hhmm(h) {
     h = fxm(h + 0.5 / 60, 24);
     var H = Math.floor(h);
-    return p22(H) + ":" + p22(Math.floor((h - H) * 60));
+    return p23(H) + ":" + p23(Math.floor((h - H) * 60));
   }
   function remPad(t) {
     var a = String(t).split(":");
-    return p22(+a[0]) + ":" + p22(+a[1]);
+    return p23(+a[0]) + ":" + p23(+a[1]);
   }
   function remMins(t) {
     var a = String(t).split(":");
@@ -3265,9 +3307,9 @@ function campActions(P) {
   }
   function remItems() {
     return buildReminders(days, goals, /* @__PURE__ */ new Date(), {
-      key,
-      addDays,
-      parse,
+      key: key2,
+      addDays: addDays2,
+      parse: parse2,
       getDay: getDay3,
       ptimes,
       PR: PR2,
@@ -3489,12 +3531,12 @@ function campActions(P) {
     });
   }
   var MET_DEPS = {
-    todayKey,
-    weekStart,
-    addDays,
-    parse,
-    MONTHS,
-    p2: p22,
+    todayKey: todayKey2,
+    weekStart: weekStart2,
+    addDays: addDays2,
+    parse: parse2,
+    MONTHS: MONTHS2,
+    p2: p23,
     r2,
     rideW,
     prayN: function(d) {
@@ -3509,7 +3551,7 @@ function campActions(P) {
     dsc: function(k) {
       return dsc(k);
     },
-    daysIn,
+    daysIn: daysIn2,
     elapsedN: function(d) {
       return elapsedN(d);
     },
@@ -3579,7 +3621,7 @@ function campActions(P) {
     var mode = ui.gMode, pk = pKey(mode, ui.gAnchor), bag = mode === "week" ? "w" : mode === "month" ? "m" : "y";
     goals[bag] = goals[bag] || {};
     var nx = nextKey(mode, pk);
-    if (nx <= pKey(mode, todayKey()) && !goals[bag][nx]) goals[bag][nx] = Object.assign({}, gRes(mode, nx).v);
+    if (nx <= pKey(mode, todayKey2()) && !goals[bag][nx]) goals[bag][nx] = Object.assign({}, gRes(mode, nx).v);
     var r = goals[bag][pk] || Object.assign({}, gRes(mode, pk).v);
     r[f] = v;
     goals[bag][pk] = r;
@@ -3888,7 +3930,7 @@ function campActions(P) {
     return h + "</div>";
   }
   function finishRide(km) {
-    var s = st.rideStart, e = st.rideEnd || Date.now(), sd = new Date(s), ed = new Date(e), tk = key(sd);
+    var s = st.rideStart, e = st.rideEnd || Date.now(), sd = new Date(s), ed = new Date(e), tk = key2(sd);
     var mins = Math.max(1, Math.min(Math.round((e - s) / 6e4), 1440));
     var bad = rideCheck(km, mins);
     if (bad) {
@@ -3896,7 +3938,7 @@ function campActions(P) {
       commit("state");
       return;
     }
-    var rec = { id: uid(), km: r2(Math.min(km, 1e3)), m: mins, s: p22(sd.getHours()) + ":" + p22(sd.getMinutes()), e: p22(ed.getHours()) + ":" + p22(ed.getMinutes()) };
+    var rec = { id: uid(), km: r2(Math.min(km, 1e3)), m: mins, s: p23(sd.getHours()) + ":" + p23(sd.getMinutes()), e: p23(ed.getHours()) + ":" + p23(ed.getMinutes()) };
     if (TRIP.path && TRIP.path.length > 1 && window.YawmiMap) {
       try {
         rec.p = YawmiMap.enc(TRIP.path);
@@ -3948,7 +3990,7 @@ function campActions(P) {
     return f;
   }
   function elapsedN(keys) {
-    var tk = todayKey(), f = firstDay();
+    var tk = todayKey2(), f = firstDay();
     return keys.filter(function(k) {
       return k <= tk && (f === null || k >= f) || days[k] && prayN(days[k]) > 0;
     }).length;
@@ -3970,20 +4012,20 @@ function campActions(P) {
     return '<div class="rr' + (cls ? " " + cls : "") + '"><span>' + l + '</span><b class="num">' + v + "</b></div>";
   }
   function chartGroups(mode, anchor) {
-    var gs = [], tk = todayKey();
+    var gs = [], tk = todayKey2();
     if (mode === "year") {
       var y = +anchor.slice(0, 4);
       for (var m = 0; m < 12; m++) {
         (function(m2) {
-          var ks = [], n = daysIn(y, m2);
-          for (var d = 1; d <= n; d++) ks.push(y + "-" + p22(m2 + 1) + "-" + p22(d));
-          gs.push({ label: m2 + 1, title: MONTHS[m2] + " " + y, keys: ks, k: null, today: tk.slice(0, 7) === y + "-" + p22(m2 + 1) });
+          var ks = [], n = daysIn2(y, m2);
+          for (var d = 1; d <= n; d++) ks.push(y + "-" + p23(m2 + 1) + "-" + p23(d));
+          gs.push({ label: m2 + 1, title: MONTHS2[m2] + " " + y, keys: ks, k: null, today: tk.slice(0, 7) === y + "-" + p23(m2 + 1) });
         })(m);
       }
     } else {
-      var ks2 = mode === "day" ? evalKeys(weekStart(anchor), "week") : evalKeys(anchor, mode);
+      var ks2 = mode === "day" ? evalKeys(weekStart2(anchor), "week") : evalKeys(anchor, mode);
       ks2.forEach(function(k) {
-        gs.push({ label: dayNum(k), title: longDate(k), keys: [k], k, today: k === tk });
+        gs.push({ label: dayNum2(k), title: longDate2(k), keys: [k], k, today: k === tk });
       });
     }
     return gs;
@@ -4295,7 +4337,7 @@ function campActions(P) {
   var MOM_DEPS = {
     uid,
     esc,
-    longDate,
+    longDate: longDate2,
     get moms() {
       return moms;
     },
@@ -4608,8 +4650,8 @@ function campActions(P) {
     num,
     r2,
     habsActive,
-    todayKey,
-    addDays,
+    todayKey: todayKey2,
+    addDays: addDays2,
     get days() {
       return days;
     },
@@ -4649,9 +4691,9 @@ function campActions(P) {
     return calcDsc(CALC_DEPS, k);
   }
   function dayView() {
-    var k = ui.dayKey, d = getDay3(k), m = dayM(k), isToday = k === todayKey();
+    var k = ui.dayKey, d = getDay3(k), m = dayM(k), isToday = k === todayKey2();
     var h = "";
-    h += '<div class="card"><div class="datenav">' + '<button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">›</button>'.replace("dnext", "dprev") + '<div class="t"><b>' + longDate(k) + "</b><span>" + (isToday ? "النهارده" : "") + '&nbsp;</span></div><button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">‹</button></div>' + (isToday ? "" : '<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div>') + "</div>";
+    h += '<div class="card"><div class="datenav">' + '<button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">›</button>'.replace("dnext", "dprev") + '<div class="t"><b>' + longDate2(k) + "</b><span>" + (isToday ? "النهارده" : "") + '&nbsp;</span></div><button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">‹</button></div>' + (isToday ? "" : '<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div>') + "</div>";
     var hNav = h;
     h = "";
     hNav += '<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر يومي"><span class="cb-i" aria-hidden="true">💬</span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
@@ -4659,7 +4701,7 @@ function campActions(P) {
     h += '<div class="card"><div class="score-head"><div class="big num">' + sc + '<small>%</small></div><div><div class="lvl">' + (m.tracked ? lvl(m.score) : "لسه ما بدأتش") + '</div><div class="muted" style="font-size:13px;margin-top:4px">درجة اليوم (مهام + صلاة)</div></div></div>' + dayMeters2(m, d) + "</div>";
     var pSum = h;
     h = "";
-    var yk = addDays(k, -1), yUndone = getDay3(yk).tasks.filter(function(t) {
+    var yk = addDays2(k, -1), yUndone = getDay3(yk).tasks.filter(function(t) {
       return !t.d && !t.mv && !d.tasks.some(function(x) {
         return x.t === t.t;
       });
@@ -4764,9 +4806,9 @@ function campActions(P) {
     return '<div class="card"><h2>الورد والأذكار <small class="num">' + n + " من " + WRD2.length + '</small></h2><div class="track" style="margin-bottom:4px"><span style="width:' + n / WRD2.length * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
   }
   function heatReview() {
-    var tk = todayKey(), st2 = addDays(weekStart(tk), -119), c = "", n = 0;
+    var tk = todayKey2(), st2 = addDays2(weekStart2(tk), -119), c = "", n = 0;
     for (var i = 0; i < 126; i++) {
-      var k = addDays(st2, i);
+      var k = addDays2(st2, i);
       if (k > tk) {
         c += '<i style="visibility:hidden"></i>';
         continue;
@@ -4778,9 +4820,9 @@ function campActions(P) {
     return '<div class="card"><h2>خريطة الالتزام <small class="num">' + n + ' يوم نشط في 18 أسبوع</small></h2><div style="overflow-x:auto;direction:ltr"><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);grid-auto-columns:14px;gap:3px;width:max-content">' + c + '</div></div><div class="muted" style="font-size:12px;margin-top:8px">الصلاة + الورد والأذكار + العادات</div></div>';
   }
   function moodReview() {
-    var tk = todayKey(), S = [["e", "الطاقة", "--score"], ["m", "المزاج", "--pc"], ["f", "التركيز", "--glow"]], cnt = 0, sv = "";
+    var tk = todayKey2(), S = [["e", "الطاقة", "--score"], ["m", "المزاج", "--pc"], ["f", "التركيز", "--glow"]], cnt = 0, sv = "";
     var ks = [];
-    for (var i = 29; i >= 0; i--) ks.push(addDays(tk, -i));
+    for (var i = 29; i >= 0; i--) ks.push(addDays2(tk, -i));
     S.forEach(function(s) {
       var pth = "", pen = false, sum = 0, c = 0;
       ks.forEach(function(k, i2) {
@@ -4804,7 +4846,7 @@ function campActions(P) {
     }).join("") + "</div></div>";
   }
   function prayPage(k, d) {
-    return prayPage0(k, d) + (k === todayKey() ? sleepBox() : "");
+    return prayPage0(k, d) + (k === todayKey2() ? sleepBox() : "");
   }
   function prayPage0(k, d) {
     var n = prayN(d), PT = ptimes(k);
@@ -4813,19 +4855,19 @@ function campActions(P) {
       return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglepray" data-arg="' + p[0] + '" aria-label="' + p[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + p[1] + '</span><span class="meta num">' + pf(PT[p[0]]) + (on ? " · تمت" : "") + "</span></li>";
     }).join("") + "</ul></div>";
     h += wirdCard(k, d);
-    var ws = weekStart(k), tot = 0, row = "", wk = [];
+    var ws = weekStart2(k), tot = 0, row = "", wk = [];
     for (var i = 0; i < 7; i++) {
-      var dk = addDays(ws, i), c = prayN(getDay3(dk));
+      var dk = addDays2(ws, i), c = prayN(getDay3(dk));
       tot += c;
       wk.push(dk);
-      row += '<button class="dc' + (dk === todayKey() ? " today" : "") + '" data-act="openday" data-arg="' + dk + '" aria-pressed="' + (dk === k) + '" aria-label="' + longDate(dk) + '"><span class="w">' + WDS[i] + '</span><span class="d num">' + c + '</span><span class="bar"><i style="width:' + c / 5 * 100 + '%;background:var(--pc)"></i></span></button>';
+      row += '<button class="dc' + (dk === todayKey2() ? " today" : "") + '" data-act="openday" data-arg="' + dk + '" aria-pressed="' + (dk === k) + '" aria-label="' + longDate2(dk) + '"><span class="w">' + WDS2[i] + '</span><span class="d num">' + c + '</span><span class="bar"><i style="width:' + c / 5 * 100 + '%;background:var(--pc)"></i></span></button>';
     }
     h += '<div class="card"><h2>الأسبوع <small class="num">' + tot + " من " + (elapsedN(wk) || 7) * 5 + ' صلاة</small></h2><div class="daysrow">' + row + "</div></div>";
     return h;
   }
   function dayPanel(k) {
     var d = getDay3(k), m = dayM(k);
-    var h = '<div class="panel"><div class="panel-h"><b>' + longDate(k) + "</b>";
+    var h = '<div class="panel"><div class="panel-h"><b>' + longDate2(k) + "</b>";
     h += m.tracked ? '<span><span class="lvl">' + lvl(m.score) + '</span> <b class="num" style="margin-inline-start:6px">' + Math.round(m.score) + "%</b></span>" : '<span class="muted" style="font-size:13px">يوم من غير تسجيل</span>';
     h += "</div>" + dayMeters2(m, d, k);
     var pn = prayN(d);
@@ -4838,17 +4880,17 @@ function campActions(P) {
     return h;
   }
   function monthView() {
-    var y = ui.mY, m = ui.mM, weeks = monthWeeks(y, m), tk = todayKey();
-    var h = '<div class="card"><div class="datenav"><button class="icon-btn" data-act="mprev" aria-label="الشهر اللي قبله">›</button><div class="t"><b>' + MONTHS[m] + " " + y + "</b><span>" + daysIn(y, m) + " يوم · " + weeks.length + ' أسابيع</span></div><button class="icon-btn" data-act="mnext" aria-label="الشهر اللي بعده">‹</button></div>' + (y !== (/* @__PURE__ */ new Date()).getFullYear() || m !== (/* @__PURE__ */ new Date()).getMonth() ? '<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="mtoday">ارجع لشهر النهارده</button></div>' : "") + '<div style="text-align:center;margin-top:10px"><button class="btn sm" data-act="mstats">إحصائيات الشهر ›</button></div></div>';
+    var y = ui.mY, m = ui.mM, weeks = monthWeeks2(y, m), tk = todayKey2();
+    var h = '<div class="card"><div class="datenav"><button class="icon-btn" data-act="mprev" aria-label="الشهر اللي قبله">›</button><div class="t"><b>' + MONTHS2[m] + " " + y + "</b><span>" + daysIn2(y, m) + " يوم · " + weeks.length + ' أسابيع</span></div><button class="icon-btn" data-act="mnext" aria-label="الشهر اللي بعده">‹</button></div>' + (y !== (/* @__PURE__ */ new Date()).getFullYear() || m !== (/* @__PURE__ */ new Date()).getMonth() ? '<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="mtoday">ارجع لشهر النهارده</button></div>' : "") + '<div style="text-align:center;margin-top:10px"><button class="btn sm" data-act="mstats">إحصائيات الشهر ›</button></div></div>';
     weeks.forEach(function(ws, wi) {
       var keys = [];
-      for (var j = 0; j < 7; j++) keys.push(addDays(ws, j));
+      for (var j = 0; j < 7; j++) keys.push(addDays2(ws, j));
       var W = agg(keys), selK = ui.sel[ws];
       if (!selK && keys.indexOf(tk) >= 0) selK = tk;
-      h += '<section class="week" aria-label="الأسبوع ' + (wi + 1) + '"><div class="week-h"><b>الأسبوع ' + (wi + 1) + ' <span class="num">· ' + rangeLabel(keys[0], keys[6]) + '</span></b><span class="num">' + (W.avg == null ? "لسه" : Math.round(W.avg) + "%") + (W.bikeKm ? " · 🚲 " + num(W.bikeKm) + " كم" : "") + '</span></div><div class="daysrow">';
+      h += '<section class="week" aria-label="الأسبوع ' + (wi + 1) + '"><div class="week-h"><b>الأسبوع ' + (wi + 1) + ' <span class="num">· ' + rangeLabel2(keys[0], keys[6]) + '</span></b><span class="num">' + (W.avg == null ? "لسه" : Math.round(W.avg) + "%") + (W.bikeKm ? " · 🚲 " + num(W.bikeKm) + " كم" : "") + '</span></div><div class="daysrow">';
       keys.forEach(function(dk, di) {
-        var dm = dayM(dk), inM = monthOf(dk) === m;
-        h += '<button class="dc' + (inM ? "" : " off") + (dk === tk ? " today" : "") + '" data-act="selday" data-arg="' + dk + '" data-wk="' + ws + '" aria-pressed="' + (dk === selK) + '" aria-label="' + longDate(dk) + '"><span class="w">' + WDS[di] + '</span><span class="d num">' + dayNum(dk) + '</span><span class="bar"><i style="width:' + (dm.tracked ? Math.round(dm.score) : 0) + '%"></i></span></button>';
+        var dm = dayM(dk), inM = monthOf2(dk) === m;
+        h += '<button class="dc' + (inM ? "" : " off") + (dk === tk ? " today" : "") + '" data-act="selday" data-arg="' + dk + '" data-wk="' + ws + '" aria-pressed="' + (dk === selK) + '" aria-label="' + longDate2(dk) + '"><span class="w">' + WDS2[di] + '</span><span class="d num">' + dayNum2(dk) + '</span><span class="bar"><i style="width:' + (dm.tracked ? Math.round(dm.score) : 0) + '%"></i></span></button>';
       });
       h += "</div>";
       if (selK) h += dayPanel(selK);
@@ -4879,34 +4921,34 @@ function campActions(P) {
     if (mode === "year") return periodKeys("year", anchor);
     var out = [];
     if (mode === "week") {
-      var s = weekStart(anchor);
-      for (var i = 0; i < 7; i++) out.push(addDays(s, i));
+      var s = weekStart2(anchor);
+      for (var i = 0; i < 7; i++) out.push(addDays2(s, i));
     } else {
-      var d = parse(anchor), y = d.getFullYear(), m = d.getMonth();
-      for (var j = 1; j <= daysIn(y, m); j++) out.push(y + "-" + p22(m + 1) + "-" + p22(j));
+      var d = parse2(anchor), y = d.getFullYear(), m = d.getMonth();
+      for (var j = 1; j <= daysIn2(y, m); j++) out.push(y + "-" + p23(m + 1) + "-" + p23(j));
     }
     return out;
   }
   function shiftAnchor(anchor, mode, dir) {
-    if (mode === "day") return addDays(anchor, dir);
-    if (mode === "week") return addDays(anchor, 7 * dir);
+    if (mode === "day") return addDays2(anchor, dir);
+    if (mode === "week") return addDays2(anchor, 7 * dir);
     if (mode === "year") return +anchor.slice(0, 4) + dir + "-01-01";
-    var d = parse(anchor);
+    var d = parse2(anchor);
     d.setDate(1);
     d.setMonth(d.getMonth() + dir);
-    return key(d);
+    return key2(d);
   }
   function reviewView() {
     CH = {};
     var mode = ui.eMode, keys = evalKeys(ui.eAnchor, mode), A = agg(keys), W = PW(mode);
-    var pk0 = evalKeys(shiftAnchor(ui.eAnchor, mode, -1), mode), tk0 = todayKey(), el0 = keys.filter(function(k) {
+    var pk0 = evalKeys(shiftAnchor(ui.eAnchor, mode, -1), mode), tk0 = todayKey2(), el0 = keys.filter(function(k) {
       return k <= tk0;
     }).length;
     PARTIAL = mode !== "day" && el0 > 0 && el0 < keys.length && keys[0] <= tk0;
     var P = agg(PARTIAL ? pk0.slice(0, el0) : pk0);
-    var ed = parse(ui.eAnchor), tk = todayKey();
-    var title = mode === "day" ? longDate(ui.eAnchor) : mode === "week" ? rangeLabel(keys[0], keys[keys.length - 1]) : mode === "month" ? MONTHS[ed.getMonth()] + " " + ed.getFullYear() : String(ed.getFullYear());
-    var cur = mode === "day" ? ui.eAnchor === tk : mode === "week" ? weekStart(tk) === weekStart(ui.eAnchor) : mode === "month" ? tk.slice(0, 7) === ui.eAnchor.slice(0, 7) : tk.slice(0, 4) === ui.eAnchor.slice(0, 4);
+    var ed = parse2(ui.eAnchor), tk = todayKey2();
+    var title = mode === "day" ? longDate2(ui.eAnchor) : mode === "week" ? rangeLabel2(keys[0], keys[keys.length - 1]) : mode === "month" ? MONTHS2[ed.getMonth()] + " " + ed.getFullYear() : String(ed.getFullYear());
+    var cur = mode === "day" ? ui.eAnchor === tk : mode === "week" ? weekStart2(tk) === weekStart2(ui.eAnchor) : mode === "month" ? tk.slice(0, 7) === ui.eAnchor.slice(0, 7) : tk.slice(0, 4) === ui.eAnchor.slice(0, 4);
     if (ui.eMom) return momsReview2(keys, title);
     var sub = mode === "day" ? ed.getFullYear() + " · " + (A.tracked ? "مسجل" : "مفيش تسجيل") : A.tracked + " من " + A.n + " يوم مسجل";
     var SEG = [["day", "يومي"], ["week", "أسبوعي"], ["month", "شهري"], ["year", "سنوي"]];
@@ -4952,17 +4994,17 @@ function campActions(P) {
     return h;
   }
   function gShift(a, mode, dir) {
-    if (mode === "week") return addDays(a, 7 * dir);
+    if (mode === "week") return addDays2(a, 7 * dir);
     if (mode === "month") return shiftAnchor(a, "month", dir);
     return +a.slice(0, 4) + dir + "-01-01";
   }
   function gLbl(m, k) {
-    return m === "week" ? rangeLabel(k, addDays(k, 6)) : m === "month" ? MONTHS[+k.slice(5, 7) - 1] + " " + k.slice(0, 4) : k;
+    return m === "week" ? rangeLabel2(k, addDays2(k, 6)) : m === "month" ? MONTHS2[+k.slice(5, 7) - 1] + " " + k.slice(0, 4) : k;
   }
   var CAMP_DEPS = {
-    todayKey,
-    addDays,
-    parse,
+    todayKey: todayKey2,
+    addDays: addDays2,
+    parse: parse2,
     get days() {
       return days;
     },
@@ -5018,7 +5060,7 @@ function campActions(P) {
     return n ? '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><span>فيه <b class="num">' + n + '</b> مهمة متراكمة من أيام فاتت</span><button class="btn sm primary" data-act="gocarry">افتحها</button></div></div>' : "";
   }
   function carryMove(k, id, to) {
-    var d = editDay2(k), td = editDay2(to || todayKey()), n = 0;
+    var d = editDay2(k), td = editDay2(to || todayKey2()), n = 0;
     d.tasks.forEach(function(t) {
       if (t.mv || t.d || id && t.id !== id) return;
       t.mv = true;
@@ -5038,7 +5080,7 @@ function campActions(P) {
       (by[o.k] = by[o.k] || []).push(o.t);
     });
     Object.keys(by).sort().reverse().forEach(function(k) {
-      h += '<div class="muted" style="font-size:13px;margin:14px 0 4px">' + longDate(k) + '</div><ul class="list tk">' + by[k].map(function(t) {
+      h += '<div class="muted" style="font-size:13px;margin:14px 0 4px">' + longDate2(k) + '</div><ul class="list tk">' + by[k].map(function(t) {
         var a = k + "|" + t.id;
         return '<li><button class="check" role="checkbox" aria-checked="false" data-act="ctoggle" data-arg="' + a + '" aria-label="تمت"></button><span class="tx"><span class="tt">' + esc(t.t) + '</span></span><button class="x ed" data-act="cmv" data-arg="' + a + '" aria-label="رحّلها لليوم" title="رحّلها لليوم">↪</button><button class="x" data-act="cdel" data-arg="' + a + '" aria-label="احذف">×</button></li>';
       }).join("") + "</ul>";
@@ -5050,7 +5092,7 @@ function campActions(P) {
     keys.forEach(function(k) {
       var d = days[k];
       if (!d) return;
-      var g = mode === "month" ? weekStart(k) : mode === "year" ? k.slice(0, 7) : k, u = 0;
+      var g = mode === "month" ? weekStart2(k) : mode === "year" ? k.slice(0, 7) : k, u = 0;
       d.tasks.forEach(function(t) {
         if (t.fr) return;
         tot++;
@@ -5073,7 +5115,7 @@ function campActions(P) {
       mx = Math.max(mx, grp[g]);
     });
     var lab = function(g) {
-      return mode === "month" ? rangeLabel(g, addDays(g, 6)) : mode === "year" ? MONTHS[+g.slice(5, 7) - 1] : shortD(g);
+      return mode === "month" ? rangeLabel2(g, addDays2(g, 6)) : mode === "year" ? MONTHS2[+g.slice(5, 7) - 1] : shortD(g);
     };
     var op = !!ui.carryOpen;
     var h = '<div class="card"><button class="fold" data-act="carrytog" aria-expanded="' + op + '" style="padding:0 0 4px"><span class="fold-t"><b>المهام المتراكمة</b><small class="num">' + und + " من " + tot + '</small></span><i class="chev' + (op ? " open" : "") + '">‹</i></button><div class="muted" style="font-size:13px;margin-bottom:8px">اتأجّلت: ' + mvd + " · لسه مفتوحة: " + open + (op ? "" : " · اضغط لعرض التفاصيل") + "</div>";
@@ -5087,7 +5129,7 @@ function campActions(P) {
         });
       }).sort();
       h += '<div style="margin-top:12px">' + ks.map(function(k) {
-        return '<div class="dh">' + longDate(k) + '</div><ul class="list">' + days[k].tasks.filter(function(t) {
+        return '<div class="dh">' + longDate2(k) + '</div><ul class="list">' + days[k].tasks.filter(function(t) {
           return !t.fr && !t.d;
         }).map(function(t) {
           var a2 = k + "|" + t.id;
@@ -5098,9 +5140,9 @@ function campActions(P) {
     return h + "</div>";
   }
   function whereView() {
-    var tk = todayKey(), K = function(n, off) {
+    var tk = todayKey2(), K = function(n, off) {
       var a = [];
-      for (var i = 0; i < n; i++) a.push(addDays(tk, -(i + off)));
+      for (var i = 0; i < n; i++) a.push(addDays2(tk, -(i + off)));
       return a;
     };
     var a7 = agg(K(7, 0)), p7 = agg(K(7, 7)), a30 = agg(K(30, 0));
@@ -5111,14 +5153,14 @@ function campActions(P) {
     var cl = carryList2().length, ci = campInfo2(), st2 = null, sa = 0;
     (goals.g || []).forEach(function(x) {
       if (glowC(x)) return;
-      var a = Math.round((parse(tk) - parse(x.lt || x.s || tk)) / 864e5);
+      var a = Math.round((parse2(tk) - parse2(x.lt || x.s || tk)) / 864e5);
       if (a >= 7 && a > sa) {
         sa = a;
         st2 = x;
       }
     });
     var stN = (goals.g || []).filter(function(x) {
-      return !glowC(x) && Math.round((parse(tk) - parse(x.lt || x.s || tk)) / 864e5) >= 7;
+      return !glowC(x) && Math.round((parse2(tk) - parse2(x.lt || x.s || tk)) / 864e5) >= 7;
     }).length;
     return '<div class="pg" style="--pc:var(--task)"><div class="card"><h2>أنا فين دلوقتي</h2><div class="score-head"><div class="big num">' + (a7.avg == null ? "—" : Math.round(a7.avg)) + '<small>%</small></div><div><div class="muted" style="font-size:13px">متوسط درجة اليوم (مهام + صلاة) · آخر 7 أيام</div>' + (dd == null ? "" : '<div class="delta ' + (dd >= 0 ? "up" : "down") + ' num">' + (dd === 0 ? "زي الأسبوع اللي قبله" : (dd > 0 ? "▲ أحسن بـ " + dd + " نقطة" : "▼ أقل بـ " + Math.abs(dd) + " نقطة") + " من الأسبوع اللي قبله") + "</div>") + "</div></div>" + row("درجة آخر 30 يوم", (a30.avg == null ? "—" : Math.round(a30.avg) + "%") + " · " + a30.tracked + " من 30 مسجل") + row("المهام (آخر 7 أيام)", a7.done + " من " + a7.total) + row("الصلوات (آخر 7 أيام)", a7.pray + " من " + (elapsedN(K(7, 0)) || 7) * 5) + row("مهام متراكمة", cl, "gocarry") + (ci ? row("المعسكر", "يوم " + Math.min(ci.n, ci.c.d) + " من " + ci.c.d, "gocamp") : "") + row("أهداف واقفة من 7+ أيام", stN, "goglow") + (st2 ? '<div class="muted" style="font-size:13px;margin-top:6px">أقدمهم: ' + esc(st2.t) + " · من " + sa + " يوم" + (st2.nx ? " · الجاية: " + esc(st2.nx) : "") + "</div>" : "") + "</div></div>";
   }
@@ -5141,7 +5183,7 @@ function campActions(P) {
   function cgPage(k, d) {
     var c = goals.camp, g = (c && c.gs || []).filter(function(x) {
       return !x.s || x.s <= k;
-    }), n = Math.round((parse(k) - parse(c.s)) / 864e5) + 1, done = g.filter(function(x) {
+    }), n = Math.round((parse2(k) - parse2(c.s)) / 864e5) + 1, done = g.filter(function(x) {
       return d.cg && d.cg[x.id];
     }).length;
     var h = '<div class="card"><h2>أهداف المعسكر <small class="num">يوم ' + n + " من " + c.d + (g.length ? " · " + done + " من " + g.length : "") + "</small></h2>";
@@ -5159,7 +5201,7 @@ function campActions(P) {
     var gr = Z.g && Z.g.length ? row("أهداف المعسكر (نسبة التنفيذ)", Z.gp + "%") + Z.g.map(function(g) {
       return row("· " + esc(g.t), g.x + " من " + g.n + " يوم");
     }).join("") : "";
-    var rows = row("الأيام المسجلة", Z.tr + " من " + len) + row("متوسط درجة اليوم", Z.avg == null ? null : Z.avg + "%") + row("المهام", Z.total ? Z.done + " من " + Z.total : null) + row("الصلوات", Z.pray + " (" + Math.round(Z.pray / len * 10) / 10 + " في اليوم)") + gr + row("متوسط الطاقة", Z.e == null ? null : Z.e + " / 5") + row("متوسط المزاج", Z.m == null ? null : Z.m + " / 5") + row("متوسط التركيز", Z.f == null ? null : Z.f + " / 5") + row("التزام العادات", Z.hp == null ? null : Z.hp + "%") + row("المصروفات", Z.spend ? Z.spend + " ج" : null) + row("الرحلات", Z.bikeKm ? Z.bikeKm + " كم" : null) + row("أحسن يوم", Z.best ? longDate(Z.best) : null) + row("أضعف يوم", Z.worst && Z.worst !== Z.best ? longDate(Z.worst) : null);
+    var rows = row("الأيام المسجلة", Z.tr + " من " + len) + row("متوسط درجة اليوم", Z.avg == null ? null : Z.avg + "%") + row("المهام", Z.total ? Z.done + " من " + Z.total : null) + row("الصلوات", Z.pray + " (" + Math.round(Z.pray / len * 10) / 10 + " في اليوم)") + gr + row("متوسط الطاقة", Z.e == null ? null : Z.e + " / 5") + row("متوسط المزاج", Z.m == null ? null : Z.m + " / 5") + row("متوسط التركيز", Z.f == null ? null : Z.f + " / 5") + row("التزام العادات", Z.hp == null ? null : Z.hp + "%") + row("المصروفات", Z.spend ? Z.spend + " ج" : null) + row("الرحلات", Z.bikeKm ? Z.bikeKm + " كم" : null) + row("أحسن يوم", Z.best ? longDate2(Z.best) : null) + row("أضعف يوم", Z.worst && Z.worst !== Z.best ? longDate2(Z.worst) : null);
     return '<div class="card"><h2>إحصائيات المعسكر</h2><div class="muted" style="font-size:13px;margin-bottom:6px">كل اللي حصل في أيام المعسكر: المهام والصلاة والعادات والمراجعة والصرف وغيرهم.</div><ul class="list">' + rows + "</ul>" + (evs ? '<div class="subj-sum" style="margin-top:12px">' + evs + "</div>" : "") + "</div>";
   }
   function campView() {
@@ -5183,8 +5225,8 @@ function campActions(P) {
     return h + "</div></div>";
   }
   function openSleep() {
-    var tk = todayKey(), last = null;
-    [addDays(tk, -2), addDays(tk, -1), tk].forEach(function(k) {
+    var tk = todayKey2(), last = null;
+    [addDays2(tk, -2), addDays2(tk, -1), tk].forEach(function(k) {
       var d = days[k];
       if (!d) return;
       (d.ev || []).forEach(function(e) {
@@ -5207,7 +5249,7 @@ function campActions(P) {
     if (e && o) e.textContent = slTxt(o);
   }, 3e4);
   function sleepTot(keys) {
-    var tk = todayKey(), t = 0, n = 0;
+    var tk = todayKey2(), t = 0, n = 0;
     keys.forEach(function(k) {
       if (k > tk) return;
       var d = days[k];
@@ -5280,7 +5322,7 @@ function campActions(P) {
     return n;
   }
   function habEnd(x) {
-    return !x.perm && x.s && x.n ? addDays(x.s, x.n - 1) : null;
+    return !x.perm && x.s && x.n ? addDays2(x.s, x.n - 1) : null;
   }
   function habActive(x, k) {
     if (x.s && k < x.s) return false;
@@ -5296,15 +5338,15 @@ function campActions(P) {
       return habDone(x, k);
     }).sort(), b = 0, c = 0, prev = null;
     ks.forEach(function(k) {
-      c = prev && addDays(prev, 1) === k ? c + 1 : 1;
+      c = prev && addDays2(prev, 1) === k ? c + 1 : 1;
       if (c > b) b = c;
       prev = k;
     });
     return b;
   }
   function hab30(x) {
-    var n = 0, tk = todayKey();
-    for (var i = 0; i < 30; i++) if (habDone(x, addDays(tk, -i))) n++;
+    var n = 0, tk = todayKey2();
+    for (var i = 0; i < 30; i++) if (habDone(x, addDays2(tk, -i))) n++;
     return n;
   }
   var TICONS = [[/شراء|اشتري|سوق/, "🛒"], [/حليب|لبن/, "🥛"], [/خبز|عيش/, "🍞"], [/خضار|خضر/, "🥦"], [/فاكه/, "🍎"], [/بيض/, "🥚"], [/شاي|قهوة/, "☕"], [/ذاكر|مذاكر|دراس|مراجع|امتحان|كتاب|قراء|اقرا/, "📚"], [/رياض|جري|تمرين|جيم|عجل|مشي/, "🏃"], [/صلا|قرآن|قران|ورد|ذكر/, "🕌"], [/نوم|نام/, "😴"], [/دفع|فاتور|حساب|فلوس|مصروف/, "💳"], [/اتصل|كلم|مكالم/, "📞"], [/ايميل|إيميل|رسال|بريد/, "✉️"], [/تنظيف|غسيل|نضف|مطبخ/, "🧹"], [/دكتور|طبيب|علاج|دواء|مستشف/, "🩺"], [/سفر|حجز|تذكر|مطار/, "✈️"], [/هدية|عيد/, "🎁"], [/حذاء|جزم/, "👟"], [/شغل|عمل|اجتماع|مشروع|تسليم/, "💼"], [/بيت|منزل|شقة/, "🏠"]];
@@ -5313,11 +5355,11 @@ function campActions(P) {
     return "📝";
   }
   function habCur(x) {
-    var tk = todayKey(), k = tk, n = 0;
-    if (!habDone(x, k)) k = addDays(k, -1);
+    var tk = todayKey2(), k = tk, n = 0;
+    if (!habDone(x, k)) k = addDays2(k, -1);
     while (habDone(x, k) && n < 4e3) {
       n++;
-      k = addDays(k, -1);
+      k = addDays2(k, -1);
     }
     return n;
   }
@@ -5335,11 +5377,11 @@ function campActions(P) {
     return h + hb.map(function(x) {
       var v = d.hb && d.hb[x.id], on = !!v, s = habStreak(x.id), dots = "", sub;
       for (var i = 6; i >= 0; i--) {
-        var dk = addDays(todayKey(), -i);
+        var dk = addDays2(todayKey2(), -i);
         dots += '<i class="hd' + (habDone(x, dk) ? " on" : "") + '"></i>';
       }
       if (!x.perm && x.s && x.n) {
-        var dn2 = Math.min(x.n, Math.round((parse(k) - parse(x.s)) / 864e5) + 1);
+        var dn2 = Math.min(x.n, Math.round((parse2(k) - parse2(x.s)) / 864e5) + 1);
         sub = "يوم " + dn2 + " من " + x.n;
       } else sub = s ? x.q ? "امتنعت " + s + " يوم" : "عملتها " + s + " يوم" : "لسه ما بدأتش";
       var sg = habStage(x), lv = "";
@@ -5354,7 +5396,7 @@ function campActions(P) {
     return (cgIn2(k) ? cgPage(k, d) : "") + habitsPage0(k, d);
   }
   function habsxView() {
-    var f = ui.hf = ui.hf || { perm: true, n: 30, lv: false, t: "", lvs: [], q: false }, ed = ui.hedit, tk = todayKey();
+    var f = ui.hf = ui.hf || { perm: true, n: 30, lv: false, t: "", lvs: [], q: false }, ed = ui.hedit, tk = todayKey2();
     var h = '<div class="pgh"><b style="color:var(--camp)">العادات</b></div>';
     var seg = function(act, pairs, cur) {
       return '<div class="seg" role="group" style="display:flex;width:100%">' + pairs.map(function(p) {
@@ -5374,7 +5416,7 @@ function campActions(P) {
     h += hb.map(function(x) {
       var e = habEnd(x), fin = e && tk > e, pend = x.s && tk < x.s, tot = habStreak(x.id), cur = habCur(x), bar = "", info;
       if (e) {
-        var passed2 = Math.max(0, Math.min(x.n, Math.round((parse(tk) - parse(x.s)) / 864e5) + 1)), left = Math.max(0, x.n - passed2);
+        var passed2 = Math.max(0, Math.min(x.n, Math.round((parse2(tk) - parse2(x.s)) / 864e5) + 1)), left = Math.max(0, x.n - passed2);
         var pct = Math.round(tot / x.n * 100);
         bar = '<div class="track" style="margin:10px 0 4px"><span style="width:' + Math.min(100, pct) + '%;background:var(--camp)"></span></div>';
         info = (x.q ? "امتنعت " : "عملتها ") + tot + " من " + x.n + " يوم · " + pct + "%" + (fin ? " · خلصت" : " · باقي " + left + " يوم");
@@ -5415,7 +5457,7 @@ function campActions(P) {
       return '<span class="track" style="display:block;margin:6px 0 14px"><span style="width:' + v + "%;background:" + col2 + '"></span></span>';
     }
     return '<div class="card"><h2>' + esc(c.n || "المعسكر") + ' <small class="num">يوم ' + Math.min(ci.n, c.d) + " من " + c.d + "</small></h2>" + (c.t ? '<div style="font-size:16px;margin-bottom:12px">' + esc(c.t) + "</div>" : "") + '<div class="muted num" style="font-size:13px">الوقت ' + pct + "% · فاضل " + ci.left + " يوم</div>" + bar(pct, "var(--camp)") + '<div class="muted num" style="font-size:13px">تقدم الهدف ' + pr + "%</div>" + bar(pr, "var(--pc-pray)") + '<div class="row" style="gap:8px;align-items:center;margin-bottom:12px"><label class="field-label" for="cmRt" style="margin:0">⏰ تذكير يومي</label><input type="time" id="cmRt" value="' + esc(c.r || "") + '" style="flex:0 0 110px"></div>' + (function() {
-      var g = c.gs || [], td = days[todayKey()] || {};
+      var g = c.gs || [], td = days[todayKey2()] || {};
       return '<div class="field-label" style="margin:4px 0 6px">أهداف المعسكر (لكل يوم)' + (g.length ? ' <small class="num">' + pr + "%</small>" : "") + "</div>" + (g.length ? '<ul class="list tk">' + g.map(function(x) {
         var q = campGStat2(c, x), on = !!(td.cg && td.cg[x.id]);
         return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="campgt" data-arg="' + x.id + '" aria-label="تم النهارده">' + (on ? "✓" : "") + '</button><span class="tx">' + esc(x.t) + '<small class="num muted"> ' + q.t + " من " + q.n + ' يوم</small></span><button class="x" data-act="campgx" data-arg="' + x.id + '" aria-label="احذف">×</button></li>';
@@ -5423,7 +5465,7 @@ function campActions(P) {
     })() + '<div class="row" style="gap:8px">' + (c.gs && c.gs.length ? "" : '<button class="btn sm" data-act="campp" data-arg="-10">−10%</button><button class="btn sm" data-act="campp" data-arg="10">+10%</button>') + '<button class="btn sm" data-act="campend">إنهاء المعسكر</button></div></div>';
   }
   function campStats(keys) {
-    var tk = todayKey(), ks = keys.filter(function(x) {
+    var tk = todayKey2(), ks = keys.filter(function(x) {
       return x <= tk;
     }), hb = goals.habs || [];
     var s = { n: ks.length, e: [], m: [], f: [], best: null, worst: null, hd: 0, ev: {} };
@@ -5476,8 +5518,8 @@ function campActions(P) {
     }).join("");
     if (!rows && !evs) return '<div class="card"><h2>مراجعة المعسكر</h2><div class="empty">سجّل مراجعة يومك وعاداتك وهتظهر هنا مراجعة تلقائية.</div></div>';
     var notes = [];
-    if (S.best) notes.push("أحسن يوم: " + longDate(S.best.k));
-    if (S.worst && S.best && S.worst.k !== S.best.k) notes.push("أضعف يوم: " + longDate(S.worst.k));
+    if (S.best) notes.push("أحسن يوم: " + longDate2(S.best.k));
+    if (S.worst && S.best && S.worst.k !== S.best.k) notes.push("أضعف يوم: " + longDate2(S.worst.k));
     var ca = avgA(S.e.concat(S.m, S.f)), cp = avgA(Pv.e.concat(Pv.m, Pv.f)), vd = "";
     if (ca !== null && cp !== null) vd = ca > cp + 0.1 ? "أداؤك أحسن من الفترة اللي فاتت." : ca < cp - 0.1 ? "أداؤك أقل من الفترة اللي فاتت." : "أداؤك ثابت مقارنة بالفترة اللي فاتت.";
     if (S.hp !== null && S.hp < 50) vd += (vd ? " " : "") + "التزام العادات أقل من 50%، قلّل العادات أو ركّز على اتنين.";
@@ -5488,7 +5530,7 @@ function campActions(P) {
     v.taskRate = Math.min(100, v.taskRate);
     v.pray = Math.min(5, v.pray);
     var wk = mode === "week", per = wk ? "الأسبوع" : mode === "month" ? "الشهر" : "السنة";
-    var title = gLbl(mode, pk), isCur = pk === pKey(mode, todayKey());
+    var title = gLbl(mode, pk), isCur = pk === pKey(mode, todayKey2());
     var note = R.own ? "" : R.explicit ? "موروثة من " + gLbl(mode, R.from) : wk ? "" : "محسوبة تلقائي";
     var h = '<div class="card"><h2>أهداف الصلاة والمهام</h2><div class="row" style="justify-content:space-between;margin-bottom:14px"><div class="seg" role="group" aria-label="نوع الهدف">' + ["week", "month", "year"].map(function(m) {
       return '<button data-act="gmode" data-arg="' + m + '" aria-pressed="' + (mode === m) + '">' + (m === "week" ? "أسبوعي" : m === "month" ? "شهري" : "سنوي") + "</button>";
@@ -5504,8 +5546,8 @@ function campActions(P) {
   }
   function goalTime(x) {
     if (!x.dl) return null;
-    var tk = todayKey(), s0 = x.s || tk, tot = Math.max(1, Math.round((parse(x.dl) - parse(s0)) / 864e5)), el = Math.round((parse(tk) - parse(s0)) / 864e5);
-    return { left: Math.round((parse(x.dl) - parse(tk)) / 864e5), pct: Math.max(0, Math.min(100, Math.round(el / tot * 100))) };
+    var tk = todayKey2(), s0 = x.s || tk, tot = Math.max(1, Math.round((parse2(x.dl) - parse2(s0)) / 864e5)), el = Math.round((parse2(tk) - parse2(s0)) / 864e5);
+    return { left: Math.round((parse2(x.dl) - parse2(tk)) / 864e5), pct: Math.max(0, Math.min(100, Math.round(el / tot * 100))) };
   }
   function goalStat(x) {
     var t = goalTime(x);
@@ -5521,23 +5563,23 @@ function campActions(P) {
     return goals.wr && goals.wr[w] || null;
   }
   function weekPage(k) {
-    if (k !== todayKey()) return '<div class="card"><h2>مراجعة الأسبوع</h2><div class="empty">مراجعة الأسبوع بتتلخّص في يوم النهارده. ارجع للنهارده تشوفها.</div><div style="margin-top:10px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div></div>';
+    if (k !== todayKey2()) return '<div class="card"><h2>مراجعة الأسبوع</h2><div class="empty">مراجعة الأسبوع بتتلخّص في يوم النهارده. ارجع للنهارده تشوفها.</div><div style="margin-top:10px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div></div>';
     return weekCard(k);
   }
   function weekCard(k) {
     if (ui.page) return "";
-    var tk = todayKey(), ws = weekStart(tk), keys = [], i;
-    for (i = 0; i < 7; i++) keys.push(addDays(ws, i));
+    var tk = todayKey2(), ws = weekStart2(tk), keys = [], i;
+    for (i = 0; i < 7; i++) keys.push(addDays2(ws, i));
     var el = keys.filter(function(x) {
       return x <= tk;
-    }), pws = addDays(ws, -7), pel = [];
-    for (i = 0; i < el.length; i++) pel.push(addDays(pws, i));
+    }), pws = addDays2(ws, -7), pel = [];
+    for (i = 0; i < el.length; i++) pel.push(addDays2(pws, i));
     var A = agg(el), P = agg(pel), tr = [];
     el.forEach(function(x) {
       var m = dayM(x);
       if (m.tracked) tr.push({ k: x, s: m.score });
     });
-    var h = '<div class="card wk"><h2>الأسبوع ده <small class="num">' + rangeLabel(ws, addDays(ws, 6)) + "</small></h2>";
+    var h = '<div class="card wk"><h2>الأسبوع ده <small class="num">' + rangeLabel2(ws, addDays2(ws, 6)) + "</small></h2>";
     if (!A.tracked) {
       h += '<div class="muted" style="font-size:14px;margin:6px 0">لسه مفيش تسجيل الأسبوع ده. أول مهمة أو صلاة هتبدأ الملخص.</div>';
     } else {
@@ -5553,7 +5595,7 @@ function campActions(P) {
         })[0], w = tr.slice().sort(function(a, c) {
           return a.s - c.s;
         })[0];
-        if (b.k !== w.k && Math.round(b.s) !== Math.round(w.s)) h += '<div class="rw"><span>أحسن يوم</span><b>' + WD[wIdx(b.k)] + ' · <span class="num">' + Math.round(b.s) + '%</span></b></div><div class="rw"><span>أضعف يوم</span><b>' + WD[wIdx(w.k)] + ' · <span class="num">' + Math.round(w.s) + "%</span></b></div>";
+        if (b.k !== w.k && Math.round(b.s) !== Math.round(w.s)) h += '<div class="rw"><span>أحسن يوم</span><b>' + WD2[wIdx2(b.k)] + ' · <span class="num">' + Math.round(b.s) + '%</span></b></div><div class="rw"><span>أضعف يوم</span><b>' + WD2[wIdx2(w.k)] + ' · <span class="num">' + Math.round(w.s) + "%</span></b></div>";
       }
       h += '<div class="rw"><span>الصلاة</span><b class="num">' + A.pray + " من " + (elapsedN(el) || 1) * 5 + '</b></div><div class="rw"><span>المهام</span><b class="num">' + A.done + " من " + A.total + "</b></div>";
     }
@@ -5570,7 +5612,7 @@ function campActions(P) {
     });
     var pr = wkRev(pws);
     if (pr && pr.n) h += '<div class="nudge">قرّرت الأسبوع اللي فات: «' + esc(pr.n) + "»</div>";
-    var cr = wkRev(ws), isFri = parse(tk).getDay() === 5;
+    var cr = wkRev(ws), isFri = parse2(tk).getDay() === 5;
     if (ui.wrOpen) {
       h += '<label class="field-label" for="wrW">إيه اللي نجح الأسبوع ده؟</label><textarea id="wrW" maxlength="400">' + esc(ui.wrW !== void 0 ? ui.wrW : cr && cr.w || "") + '</textarea><label class="field-label" for="wrN">إيه اللي هغيّره الأسبوع الجاي؟</label><textarea id="wrN" maxlength="400">' + esc(ui.wrN !== void 0 ? ui.wrN : cr && cr.n || "") + '</textarea><div style="display:flex;gap:8px"><button class="btn primary" data-act="wrsave">حفظ المراجعة</button><button class="btn" data-act="wrcancel">إلغاء</button></div>';
     } else {
@@ -5685,9 +5727,9 @@ function campActions(P) {
     } catch (e) {
     }
   }
-  var CAL_GRID = calGrid({ parse, key, addDays, monthWeeks, get ui() {
+  var CAL_GRID = calGrid({ parse: parse2, key: key2, addDays: addDays2, monthWeeks: monthWeeks2, get ui() {
     return ui;
-  }, hm, p2: p22, esc, feedLabel, get CAL() {
+  }, hm, p2: p23, esc, feedLabel, get CAL() {
     return CAL;
   } });
   function calMs(k, hh, mm) {
@@ -5719,7 +5761,7 @@ function campActions(P) {
   }
   var APPTS = appointments({ get days() {
     return days;
-  }, key, commit, editDay: editDay2, calNative, get CAL() {
+  }, key: key2, commit, editDay: editDay2, calNative, get CAL() {
     return CAL;
   }, get ui() {
     return ui;
@@ -5789,7 +5831,7 @@ function campActions(P) {
     return days;
   }, get goals() {
     return goals;
-  }, key, editDay: editDay2, commit, render, toast, get ui() {
+  }, key: key2, editDay: editDay2, commit, render, toast, get ui() {
     return ui;
   }, icsParse: icsParse2, feedFetch: feedFetch2, feedMoodleFix: feedMoodleFix2, feedErr: feedErr2, feedEvId: feedEvId2, feedHost: feedHost2, feeds, feedById });
   function feedApply(fid, list) {
@@ -5891,11 +5933,11 @@ function campActions(P) {
   }
   var CALPAGE = calendarPage({ get CAL() {
     return CAL;
-  }, MONTHS, WDS, calAll, calCells, calEnsure, get calEvUI() {
+  }, MONTHS: MONTHS2, WDS: WDS2, calAll, calCells, calEnsure, get calEvUI() {
     return calEvUI;
   }, set calEvUI(v) {
     calEvUI = v;
-  }, calLabel, calMeta, calNative, calOwnTimes, calTarget, calTime, dayNum, daysIn, esc, evKey, evRec, feedLabel, feeds, gid, key, longDate, monthOf, p2: p22, pf, todayKey, get ui() {
+  }, calLabel, calMeta, calNative, calOwnTimes, calTarget, calTime, dayNum: dayNum2, daysIn: daysIn2, esc, evKey, evRec, feedLabel, feeds, gid, key: key2, longDate: longDate2, monthOf: monthOf2, p2: p23, pf, todayKey: todayKey2, get ui() {
     return ui;
   } });
   function calView() {
@@ -5948,7 +5990,7 @@ function campActions(P) {
   }
   function stLeft(k) {
     if (!k) return null;
-    return Math.round((parse(k) - parse(todayKey())) / 864e5);
+    return Math.round((parse2(k) - parse2(todayKey2())) / 864e5);
   }
   function stDays(n) {
     if (n === 1) return "يوم واحد";
@@ -5977,7 +6019,7 @@ function campActions(P) {
     });
   }
   function stNearest() {
-    var tk = todayKey(), best = null;
+    var tk = todayKey2(), best = null;
     stSorted().forEach(function(s) {
       if (!s.exam || s.exam < tk) return;
       if (!best || s.exam < best.exam) best = s;
@@ -6160,20 +6202,20 @@ function campActions(P) {
   var stUI = null;
   function stEdit(id) {
     var s = id ? stSub(id) : null;
-    stUI = { id: id || "", name: s ? s.name : "", exam: s && s.exam || "", note: s && s.note || "", ym: s && s.exam ? s.exam.slice(0, 7) : todayKey().slice(0, 7), pick: false };
+    stUI = { id: id || "", name: s ? s.name : "", exam: s && s.exam || "", note: s && s.note || "", ym: s && s.exam ? s.exam.slice(0, 7) : todayKey2().slice(0, 7), pick: false };
     stEditDraw();
   }
   function stCalHtml() {
-    var u = stUI, ym = u.ym || todayKey().slice(0, 7), y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
-    var lead = wIdx(y + "-" + p22(m + 1) + "-01"), n = daysIn(y, m), tk = todayKey(), h = "";
-    h += '<div class="h"><button type="button" class="btn ghost sm" data-act="dpPrev" aria-label="الشهر اللي قبله">›</button><b>' + MONTHS[m] + " " + y + '</b><button type="button" class="btn ghost sm" data-act="dpNext" aria-label="الشهر اللي بعده">‹</button></div><div class="g">';
+    var u = stUI, ym = u.ym || todayKey2().slice(0, 7), y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
+    var lead = wIdx2(y + "-" + p23(m + 1) + "-01"), n = daysIn2(y, m), tk = todayKey2(), h = "";
+    h += '<div class="h"><button type="button" class="btn ghost sm" data-act="dpPrev" aria-label="الشهر اللي قبله">›</button><b>' + MONTHS2[m] + " " + y + '</b><button type="button" class="btn ghost sm" data-act="dpNext" aria-label="الشهر اللي بعده">‹</button></div><div class="g">';
     ["سبت", "أحد", "اثن", "ثلا", "أرب", "خمي", "جمع"].forEach(function(w) {
       h += '<span class="wd">' + w + "</span>";
     });
     for (var i = 0; i < lead; i++) h += "<span></span>";
     for (var d = 1; d <= n; d++) {
-      var k = y + "-" + p22(m + 1) + "-" + p22(d);
-      h += '<button type="button" class="d' + (k === u.exam ? " on" : "") + (k === tk ? " today" : "") + '" data-act="dpPick" data-arg="' + k + '" aria-label="' + longDate(k) + '">' + d + "</button>";
+      var k = y + "-" + p23(m + 1) + "-" + p23(d);
+      h += '<button type="button" class="d' + (k === u.exam ? " on" : "") + (k === tk ? " today" : "") + '" data-act="dpPick" data-arg="' + k + '" aria-label="' + longDate2(k) + '">' + d + "</button>";
     }
     h += "</div>" + (u.exam ? '<div class="foot"><button type="button" class="btn ghost sm" data-act="dpClear">امسح اليوم</button></div>' : "");
     return h;
@@ -6182,7 +6224,7 @@ function campActions(P) {
     var u = stUI;
     if (!u) return;
     var b = gid("stE");
-    if (b) b.innerHTML = "<b>" + (u.exam ? longDate(u.exam) : "اختار اليوم") + "</b><span>" + (u.exam ? u.exam : "من غير يوم") + "</span>";
+    if (b) b.innerHTML = "<b>" + (u.exam ? longDate2(u.exam) : "اختار اليوم") + "</b><span>" + (u.exam ? u.exam : "من غير يوم") + "</span>";
     var c = gid("stCal");
     if (c) c.innerHTML = u.pick ? '<div class="dpcal">' + stCalHtml() + "</div>" : "";
   }
@@ -6204,14 +6246,14 @@ function campActions(P) {
     h += '<div class="pgh"><b>الدراسة</b><button class="btn sm" data-act="stnewsub">+ مادة</button></div>';
     if (near) {
       var nn = stLeft(near.exam), nf = stFilesOf(near.id).length;
-      h += '<div class="card stband"><div class="stband-h"><span class="tag">أقرب امتحان</span><b class="num">' + stLeftTxt(nn) + '</b></div><div class="stband-n">' + esc(near.name) + '</div><div class="stband-m">' + longDate(near.exam) + (near.note ? " · " + esc(near.note) : "") + (nf ? " · " + nf + " ملف" : " · مفيش ملفات") + "</div></div>";
+      h += '<div class="card stband"><div class="stband-h"><span class="tag">أقرب امتحان</span><b class="num">' + stLeftTxt(nn) + '</b></div><div class="stband-n">' + esc(near.name) + '</div><div class="stband-m">' + longDate2(near.exam) + (near.note ? " · " + esc(near.note) : "") + (nf ? " · " + nf + " ملف" : " · مفيش ملفات") + "</div></div>";
     }
     if (!subs.length) {
       h += '<div class="card"><div class="muted" style="font-size:14px;line-height:1.6">ابدأ بمادة واحدة: اسمها ويوم امتحانها، وبعد كده ارفع ملفاتها.</div><button class="btn primary" data-act="stnewsub" style="width:100%;margin-top:12px">+ مادة جديدة</button></div>';
     }
     subs.forEach(function(s) {
       var fs = stFilesOf(s.id), n = stLeft(s.exam);
-      h += '<div class="card stsub"><div class="stsub-h"><div style="min-width:0"><b>' + esc(s.name) + '</b><span class="stsub-m' + (n !== null && n >= 0 && n <= 3 ? " soon" : "") + '">' + (s.exam ? longDate(s.exam) + " · " + stLeftTxt(n) : "من غير يوم امتحان") + (s.note ? " · " + esc(s.note) : "") + '</span></div><span class="stbadge num">' + (fs.length ? fs.length + " ملف" : "فاضي") + "</span></div>";
+      h += '<div class="card stsub"><div class="stsub-h"><div style="min-width:0"><b>' + esc(s.name) + '</b><span class="stsub-m' + (n !== null && n >= 0 && n <= 3 ? " soon" : "") + '">' + (s.exam ? longDate2(s.exam) + " · " + stLeftTxt(n) : "من غير يوم امتحان") + (s.note ? " · " + esc(s.note) : "") + '</span></div><span class="stbadge num">' + (fs.length ? fs.length + " ملف" : "فاضي") + "</span></div>";
       if (fs.length) {
         h += '<ul class="list stfiles">' + fs.map(function(f) {
           return '<li><span class="pdfi">PDF</span><button class="tx" data-act="stopen" data-arg="' + f.id + '" style="background:none;border:0;padding:0;text-align:right;color:inherit;font:inherit;flex:1;min-width:0"><b>' + esc(stDisp(f.name)) + "</b><small>" + (stSize(f.size) || "ملف") + '</small></button><button class="x" data-act="stdel" data-arg="' + f.id + '" aria-label="احذف الملف">×</button></li>';
@@ -6265,7 +6307,7 @@ function campActions(P) {
     });
     var sd = studyData();
     sd.subs.forEach(function(s) {
-      if (hit(s.name)) add("", "مادة", s.name, s.exam ? longDate(s.exam) : "", "sgstudy", "");
+      if (hit(s.name)) add("", "مادة", s.name, s.exam ? longDate2(s.exam) : "", "sgstudy", "");
     });
     sd.files.forEach(function(f) {
       if (hit(f.name)) add("", "ملف", f.name, stSize(f.size), "sgstudy", "");
@@ -6279,7 +6321,7 @@ function campActions(P) {
     var hits = searchHits(q);
     if (!hits.length) return '<div class="card srlist"><div class="srnote">مفيش حاجة فيها «' + esc(q) + "».</div></div>";
     var h = '<div class="card srlist">' + hits.map(function(x) {
-      return '<button class="srhit" data-act="' + x.act + '" data-arg="' + esc(x.arg) + '"><span class="srkind">' + x.kind + '</span><span class="st">' + esc(x.txt) + '</span><span class="sd num">' + (x.k ? longDate(x.k) : esc(x.extra)) + "</span></button>";
+      return '<button class="srhit" data-act="' + x.act + '" data-arg="' + esc(x.arg) + '"><span class="srkind">' + x.kind + '</span><span class="st">' + esc(x.txt) + '</span><span class="sd num">' + (x.k ? longDate2(x.k) : esc(x.extra)) + "</span></button>";
     }).join("") + "</div>";
     h += '<div class="muted" style="font-size:11.5px;padding:2px 4px">' + hits.length + " نتيجة</div>";
     return h;
@@ -6564,10 +6606,10 @@ function campActions(P) {
     return days;
   }, dr, gid, get goals() {
     return goals;
-  }, habLv, hfCap, numval, queue, render, toast, todayKey, get ui() {
+  }, habLv, hfCap, numval, queue, render, toast, todayKey: todayKey2, get ui() {
     return ui;
   }, uid, val });
-  var DAY_ACTIONS = actionsFor({ editDay: editDay2, commit, todayKey, get ui() {
+  var DAY_ACTIONS = actionsFor({ editDay: editDay2, commit, todayKey: todayKey2, get ui() {
     return ui;
   } });
   function val(id) {
@@ -6615,15 +6657,15 @@ function campActions(P) {
       b.setAttribute("aria-expanded", String(!m.hidden));
     },
     dprev: function() {
-      ui.dayKey = addDays(ui.dayKey, -1);
+      ui.dayKey = addDays2(ui.dayKey, -1);
       render();
     },
     dnext: function() {
-      ui.dayKey = addDays(ui.dayKey, 1);
+      ui.dayKey = addDays2(ui.dayKey, 1);
       render();
     },
     dtoday: function() {
-      ui.dayKey = todayKey();
+      ui.dayKey = todayKey2();
       render();
     },
     sleepgo: function() {
@@ -6631,7 +6673,7 @@ function campActions(P) {
         toast("انت نايم بالفعل");
         return;
       }
-      var k = todayKey(), d = editDay2(k), sn = JSON.stringify(d);
+      var k = todayKey2(), d = editDay2(k), sn = JSON.stringify(d);
       if (!d.ev) d.ev = [];
       d.ev.push({ id: uid(), k: "sleep", at: Date.now() });
       commit(k);
@@ -6643,7 +6685,7 @@ function campActions(P) {
         toast("مفيش نوم متسجل");
         return;
       }
-      var k = todayKey(), d = editDay2(k), sn = JSON.stringify(d), n = Date.now();
+      var k = todayKey2(), d = editDay2(k), sn = JSON.stringify(d), n = Date.now();
       if (!d.ev) d.ev = [];
       d.ev.push({ id: uid(), k: "wake", at: n, dur: Math.max(0, n - o.e.at - 36e5) });
       commit(k);
@@ -6652,7 +6694,7 @@ function campActions(P) {
     evlog: function(a) {
       var k = ui.dayKey, d = editDay2(k), sn = JSON.stringify(d);
       if (!d.ev) d.ev = [];
-      var t = parse(k), n = /* @__PURE__ */ new Date();
+      var t = parse2(k), n = /* @__PURE__ */ new Date();
       t.setHours(n.getHours(), n.getMinutes(), 0, 0);
       d.ev.push({ id: uid(), k: a, at: t.getTime() });
       commit(k);
@@ -6681,7 +6723,7 @@ function campActions(P) {
         return;
       }
       goals.g = goals.g || [];
-      goals.g.push({ id: uid(), t, s: todayKey(), c: null, r: val("glRm") || null });
+      goals.g.push({ id: uid(), t, s: todayKey2(), c: null, r: val("glRm") || null });
       gid("glTx").value = "";
       var gre = gid("glRm");
       if (gre) gre.value = "";
@@ -6751,7 +6793,7 @@ function campActions(P) {
         return collectPhotos().then(function(r) {
           bk.photos = r.p;
           bkBad = r.bad;
-          return dl.save({ filename: "yawmi-backup-" + todayKey() + ".json", data: JSON.stringify(bk) });
+          return dl.save({ filename: "yawmi-backup-" + todayKey2() + ".json", data: JSON.stringify(bk) });
         }).then(function() {
           toast(bkBad ? "اتحفظت النسخة، " + bkBad + " صورة مقدرتش أجيبها كاملة" : "اتحفظت النسخة مع الصور");
         });
@@ -6778,7 +6820,7 @@ function campActions(P) {
     toggleglow: function(a) {
       (goals.g || []).forEach(function(x) {
         if (x.id !== a) return;
-        x.c = glowC(x) ? null : todayKey();
+        x.c = glowC(x) ? null : todayKey2();
       });
       commit("goals");
       0;
@@ -6837,7 +6879,7 @@ function campActions(P) {
       undoDay(k, sn);
     },
     carry: function() {
-      var yk = addDays(ui.dayKey, -1);
+      var yk = addDays2(ui.dayKey, -1);
       carryMove(yk, null, ui.dayKey);
       commit(yk);
       commit(ui.dayKey);
@@ -6856,7 +6898,7 @@ function campActions(P) {
       var p = a.split("|");
       carryMove(p[0], p[1]);
       commit(p[0]);
-      commit(todayKey());
+      commit(todayKey2());
     },
     cdel: function(a) {
       var p = a.split("|"), d = editDay2(p[0]), sn = JSON.stringify(d);
@@ -6867,30 +6909,30 @@ function campActions(P) {
       undoDay(p[0], sn);
     },
     cmvall: function() {
-      var tk = todayKey();
+      var tk = todayKey2();
       Object.keys(days).forEach(function(k) {
         if (k < tk && carryMove(k)) commit(k);
       });
       commit(tk);
     },
     gospend: function() {
-      ui.dayKey = todayKey();
+      ui.dayKey = todayKey2();
       setTab("spend");
     },
     gofun: function() {
-      ui.dayKey = todayKey();
+      ui.dayKey = todayKey2();
       setTab("fun");
     },
     /* a home-screen card was tapped: land on the page it belongs to */
     wgo: function(a) {
       if (a === "tasks") {
-        ui.dayKey = todayKey();
+        ui.dayKey = todayKey2();
         setTab("day");
         A_.openpage("tasks");
         return "tasks";
       }
       if (a === "pray") {
-        ui.dayKey = todayKey();
+        ui.dayKey = todayKey2();
         ui.dsub = "pray";
         ui.page = null;
         setTab("day");
@@ -6906,7 +6948,7 @@ function campActions(P) {
       }
       if (a === "week") {
         ui.eMode = "week";
-        ui.eAnchor = weekStart(todayKey());
+        ui.eAnchor = weekStart2(todayKey2());
         ui.eMom = false;
         ui.cs = {};
         setTab("review");
@@ -6941,7 +6983,7 @@ function campActions(P) {
       var n = /* @__PURE__ */ new Date();
       ui.cY = n.getFullYear();
       ui.cM = n.getMonth();
-      ui.cSel = todayKey();
+      ui.cSel = todayKey2();
       CAL.loadedFor = "";
       CAL.add = false;
       render();
@@ -6949,9 +6991,9 @@ function campActions(P) {
     calsel: function(a) {
       ui.cSel = a;
       CAL.add = false;
-      if (monthOf(a) !== ui.cM || +a.slice(0, 4) !== ui.cY) {
+      if (monthOf2(a) !== ui.cM || +a.slice(0, 4) !== ui.cY) {
         ui.cY = +a.slice(0, 4);
-        ui.cM = monthOf(a);
+        ui.cM = monthOf2(a);
         CAL.loadedFor = "";
       }
       render();
@@ -6966,7 +7008,7 @@ function campActions(P) {
     },
     caladdopen: function() {
       CAL.add = true;
-      CAL.addFor = ui.cSel || todayKey();
+      CAL.addFor = ui.cSel || todayKey2();
       render();
     },
     caladdclose: function() {
@@ -6989,12 +7031,12 @@ function campActions(P) {
         toast("اكتب اسم الموعد");
         return;
       }
-      var dk = val("caD") || ui.cSel || todayKey(), tm = val("caS") || "09:00";
+      var dk = val("caD") || ui.cSel || todayKey2(), tm = val("caS") || "09:00";
       if (!/^\d{1,2}:\d{2}$/.test(tm)) {
         toast("اختار وقت صحيح");
         return;
       }
-      var a = String(tm).split(":"), d = parse(dk);
+      var a = String(tm).split(":"), d = parse2(dk);
       d.setHours(+a[0], +a[1], 0, 0);
       var begin = d.getTime(), end = begin + (+CAL.dur || 60) * 6e4;
       var tg = calTarget(), calId = val("caC") || (tg ? tg.id : "") || CAL.pick || CAL.primary || "";
@@ -7004,7 +7046,7 @@ function campActions(P) {
       render();
       window.YawmiCal.add({ title: t, begin, end, calendarId: calId }).then(function(r) {
         var pid = String(r && r.id || "");
-        evSave(key(new Date(begin)), { id: uid(), t, s: begin, e: end, cal: calId, pid, loc: "" });
+        evSave(key2(new Date(begin)), { id: uid(), t, s: begin, e: end, cal: calId, pid, loc: "" });
         apptNotify();
         CAL.saving = false;
         CAL.add = false;
@@ -7060,7 +7102,7 @@ function campActions(P) {
         return;
       }
       var n = /* @__PURE__ */ new Date();
-      editDay2(ui.dayKey).notes.push({ id: uid(), at: p22(n.getHours()) + ":" + p22(n.getMinutes()), t });
+      editDay2(ui.dayKey).notes.push({ id: uid(), at: p23(n.getHours()) + ":" + p23(n.getMinutes()), t });
       (function(e) {
         e.value = "";
         e.style.height = "";
@@ -7127,7 +7169,7 @@ function campActions(P) {
         return;
       }
       var km = +b.km || 0, mn = +b.m || 0;
-      YawmiMap.open({ pts, meta: longDate(ui.dayKey) + " · " + num(km) + " كم" + (mn ? " · " + hrs(mn) + " · " + speed(km, mn) + " كم/س" : "") + (b.s && b.e ? " · " + hm(b.s) + " – " + hm(b.e) : "") });
+      YawmiMap.open({ pts, meta: longDate2(ui.dayKey) + " · " + num(km) + " كم" + (mn ? " · " + hrs(mn) + " · " + speed(km, mn) + " كم/س" : "") + (b.s && b.e ? " · " + hm(b.s) + " – " + hm(b.e) : "") });
     },
     openloc: function() {
       if (window.YawmiTrip && window.YawmiTrip.openLocationSettings) window.YawmiTrip.openLocationSettings();
@@ -7209,7 +7251,7 @@ function campActions(P) {
       }
       var cat = ui.spCat || "transport", n = /* @__PURE__ */ new Date(), note = cat === "other" ? val("spNote").trim() : "", d = editDay2(ui.dayKey);
       if (!d.expenses) d.expenses = [];
-      d.expenses.push({ id: uid(), c: cat, a: r2(Math.min(v, 1e6)), n: note, at: p22(n.getHours()) + ":" + p22(n.getMinutes()) });
+      d.expenses.push({ id: uid(), c: cat, a: r2(Math.min(v, 1e6)), n: note, at: p23(n.getHours()) + ":" + p23(n.getMinutes()) });
       ["spAmt", "spNote"].forEach(function(i) {
         var e = gid(i);
         if (e) e.value = "";
@@ -7323,7 +7365,7 @@ function campActions(P) {
         upQ.push(id);
         pumpUp();
       }
-      moms[id] = { id, k: ui.dayKey, t, at: p22(n.getHours()) + ":" + p22(n.getMinutes()), img: ui.momImg || null, u: Date.now() };
+      moms[id] = { id, k: ui.dayKey, t, at: p23(n.getHours()) + ":" + p23(n.getMinutes()), img: ui.momImg || null, u: Date.now() };
       ui.momForm = false;
       ui.momImg = null;
       commitMom(id);
@@ -7415,7 +7457,7 @@ function campActions(P) {
         m = 11;
         y--;
       }
-      u.ym = y + "-" + p22(m + 1);
+      u.ym = y + "-" + p23(m + 1);
       dpPaint();
     },
     dpNext: function() {
@@ -7426,7 +7468,7 @@ function campActions(P) {
         m = 0;
         y++;
       }
-      u.ym = y + "-" + p22(m + 1);
+      u.ym = y + "-" + p23(m + 1);
       dpPaint();
     },
     dpPick: function(a) {
@@ -7550,14 +7592,14 @@ function campActions(P) {
         return;
       }
       var cur = calEvUI, recId = cur.recId, eventId = cur.eventId;
-      var beg = +cur.begin, dk = cur.day || key(new Date(beg)), end = beg + (+cur.dur || 60) * 6e4;
+      var beg = +cur.begin, dk = cur.day || key2(new Date(beg)), end = beg + (+cur.dur || 60) * 6e4;
       if (!cur.allDay) {
-        var dkv = val("ceD") || key(new Date(beg)), tm = val("ceS") || "09:00";
+        var dkv = val("ceD") || key2(new Date(beg)), tm = val("ceS") || "09:00";
         if (!/^\d{1,2}:\d{2}$/.test(tm)) {
           toast("اختار وقت صحيح");
           return;
         }
-        var a = String(tm).split(":"), d = parse(dkv);
+        var a = String(tm).split(":"), d = parse2(dkv);
         d.setHours(+a[0], +a[1], 0, 0);
         beg = d.getTime();
         end = beg + (+cur.dur || 60) * 6e4;
@@ -7638,7 +7680,7 @@ function campActions(P) {
           if (k === "task" || k === "glow") it.r = val("edRm") || null;
           if (k === "glow") {
             var ls = val("edLs").trim();
-            if (ls !== (it.ls || "")) it.lt = todayKey();
+            if (ls !== (it.ls || "")) it.lt = todayKey2();
             it.ls = ls;
             it.nx = val("edNx").trim();
             it.hz = val("edHz") || "";
@@ -7832,7 +7874,7 @@ function campActions(P) {
         return;
       }
       goals.wr = goals.wr || {};
-      var ws = weekStart(todayKey());
+      var ws = weekStart2(todayKey2());
       goals.wr[ws] = { w, n, t: Date.now() };
       var ks = Object.keys(goals.wr).sort();
       while (ks.length > 60) delete goals.wr[ks.shift()];
@@ -7847,7 +7889,7 @@ function campActions(P) {
     },
     mstats: function() {
       ui.eMode = "month";
-      ui.eAnchor = ui.mY + "-" + p22(ui.mM + 1) + "-01";
+      ui.eAnchor = ui.mY + "-" + p23(ui.mM + 1) + "-01";
       ui.cs = {};
       ui.eMom = false;
       setTab("review");
@@ -7911,7 +7953,7 @@ function campActions(P) {
       render();
     },
     enow: function() {
-      ui.eAnchor = todayKey();
+      ui.eAnchor = todayKey2();
       ui.cs = {};
       render();
     },
@@ -7929,7 +7971,7 @@ function campActions(P) {
       render();
     },
     gnow: function() {
-      ui.gAnchor = todayKey();
+      ui.gAnchor = todayKey2();
       render();
     }
   };
@@ -8260,15 +8302,15 @@ function campActions(P) {
   document.addEventListener("change", function(e) {
     var t = e.target;
     if (!t || !t.getAttribute || t.getAttribute("data-wr") === null) return;
-    var key2 = t.getAttribute("data-wr"), v = String(t.value || "").trim();
+    var key3 = t.getAttribute("data-wr"), v = String(t.value || "").trim();
     if (!goals.wr || typeof goals.wr !== "object") goals.wr = {};
-    if (/^\d{1,2}:\d{2}$/.test(v)) goals.wr[key2] = remPad(v);
-    else delete goals.wr[key2];
+    if (/^\d{1,2}:\d{2}$/.test(v)) goals.wr[key3] = remPad(v);
+    else delete goals.wr[key3];
     goals.u = Date.now();
     saveLocal2();
     queue("goals");
     syncRem();
-    if (t.classList) t.classList.toggle("has", !!goals.wr[key2]);
+    if (t.classList) t.classList.toggle("has", !!goals.wr[key3]);
   });
   var goalTimer = null;
   document.addEventListener("input", function(e) {
@@ -8340,9 +8382,9 @@ function campActions(P) {
       dy = 0;
     });
   })();
-  var lastToday = todayKey();
+  var lastToday = todayKey2();
   function rollover() {
-    var nk = todayKey();
+    var nk = todayKey2();
     if (nk === lastToday) return;
     var old = lastToday;
     lastToday = nk;
@@ -8350,12 +8392,12 @@ function campActions(P) {
     if (ui.eAnchor === old) ui.eAnchor = nk;
     if (ui.gAnchor === old) ui.gAnchor = nk;
     var n = /* @__PURE__ */ new Date();
-    if (ui.mY === +old.slice(0, 4) && ui.mM === monthOf(old)) {
+    if (ui.mY === +old.slice(0, 4) && ui.mM === monthOf2(old)) {
       ui.mY = n.getFullYear();
       ui.mM = n.getMonth();
     }
     var tl = gid("todayLabel");
-    if (tl) tl.textContent = WD[wIdx(nk)] + " " + n.getDate() + " " + MONTHS[n.getMonth()];
+    if (tl) tl.textContent = WD2[wIdx2(nk)] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
     render();
   }
   document.addEventListener("visibilitychange", function() {
@@ -8412,7 +8454,7 @@ function campActions(P) {
     if (d.getAttribute("data-native") === "1" || d.textContent) return;
     d.textContent = "الإصدار " + APP_VER.name;
   }
-  window.YawmiApp = { remItems, ptimes, getDay: getDay3, addDays, todayKey, hhmm, remPad, remPassed, PR: PR2, WRD: WRD2, goals: function() {
+  window.YawmiApp = { remItems, ptimes, getDay: getDay3, addDays: addDays2, todayKey: todayKey2, hhmm, remPad, remPassed, PR: PR2, WRD: WRD2, goals: function() {
     return goals;
   }, days: function() {
     return days;
@@ -8420,7 +8462,7 @@ function campActions(P) {
     return st;
   }, cal: function() {
     return CAL;
-  }, bikeStats, agg, weekStart, prayN, rideW, startRide: function() {
+  }, bikeStats, agg, weekStart: weekStart2, prayN, rideW, startRide: function() {
     A_.startride();
   }, wgo: function(a) {
     return A_.wgo(a);
@@ -8473,9 +8515,9 @@ function campActions(P) {
   }
   function cmdLearnSet(s, kind, value, label) {
     if (!CMDLEARN_ON) return;
-    var key2 = cmdNorm2(s);
-    if (!key2 || !kind || value == null || value === "") return;
-    CMDLEARN[key2] = { kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
+    var key3 = cmdNorm2(s);
+    if (!key3 || !kind || value == null || value === "") return;
+    CMDLEARN[key3] = { kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
     var keys = Object.keys(CMDLEARN);
     if (keys.length > 120) {
       keys.sort(function(a, b) {
@@ -8485,9 +8527,9 @@ function campActions(P) {
     }
     cmdLearnSave();
   }
-  function cmdLearnDel(key2) {
-    if (CMDLEARN[key2]) {
-      delete CMDLEARN[key2];
+  function cmdLearnDel(key3) {
+    if (CMDLEARN[key3]) {
+      delete CMDLEARN[key3];
       cmdLearnSave();
     }
   }
@@ -8562,17 +8604,17 @@ function campActions(P) {
     if (!tm || !tm.amb) return { tm, k };
     var now = Date.now(), hh = tm.h % 12, mi = tm.mi || 0;
     if (hh === 0) hh = 12;
-    function at(h, key2) {
-      return (/* @__PURE__ */ new Date(key2 + "T00:00:00")).getTime() + (h * 60 + mi) * 6e4;
+    function at(h, key3) {
+      return (/* @__PURE__ */ new Date(key3 + "T00:00:00")).getTime() + (h * 60 + mi) * 6e4;
     }
     var per = CMDHOUR[String(hh)];
     if (per === "am" || per === "pm") {
       var hp = per === "am" ? hh === 12 ? 0 : hh : hh === 12 ? 12 : hh + 12;
-      if (at(hp, k) < now - 6e4 && !noRoll) k = addDays(k, 1);
+      if (at(hp, k) < now - 6e4 && !noRoll) k = addDays2(k, 1);
       return { tm: { h: hp, mi }, k };
     }
     var a = hh === 12 ? 0 : hh, b = hh === 12 ? 12 : hh + 12;
-    var keys = noRoll ? [k] : [k, addDays(k, 1)], best = null, i, j, hh2, t;
+    var keys = noRoll ? [k] : [k, addDays2(k, 1)], best = null, i, j, hh2, t;
     for (i = 0; i < keys.length; i++) {
       for (j = 0; j < 2; j++) {
         hh2 = j ? b : a;
@@ -8584,10 +8626,10 @@ function campActions(P) {
     return { tm: { h: best.h, mi }, k: best.k };
   }
   function cmdDays() {
-    var out = [], t = todayKey(), i, k;
+    var out = [], t = todayKey2(), i, k;
     if (typeof days === "undefined" || !days) return [t];
     for (i = -1; i <= 62; i++) {
-      k = addDays(t, i);
+      k = addDays2(t, i);
       if (days[k]) out.push(k);
     }
     if (!out.length) out.push(t);
@@ -8620,7 +8662,7 @@ function campActions(P) {
   }
   function cmdPick(list) {
     if (!list.length) return null;
-    var t = todayKey(), best = list[0], bi = 1e9, i;
+    var t = todayKey2(), best = list[0], bi = 1e9, i;
     for (i = 0; i < list.length; i++) {
       var diff = Math.abs((/* @__PURE__ */ new Date(list[i].k + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(t + "T00:00:00")).getTime());
       if (diff < bi) {
@@ -8782,20 +8824,20 @@ function campActions(P) {
   }
   var cmdDigits2 = cmdDigits, cmdClockTxt2 = cmdClockTxt, cmdDateTxt2 = cmdDateTxt;
   function cmdDayWord2(k) {
-    return cmdDayWord(k, todayKey());
+    return cmdDayWord(k, todayKey2());
   }
   var cmdClockWords2 = cmdClockWords, cmdTimeFromR2 = cmdTimeFromR, cmdTimeFromMs2 = cmdTimeFromMs;
   function cmdWhenTxt2(p) {
-    return cmdWhenTxt(p, todayKey());
+    return cmdWhenTxt(p, todayKey2());
   }
   var CMDNAV = {
     tasks: function() {
-      ui.dayKey = todayKey();
+      ui.dayKey = todayKey2();
       setTab("day");
       A_.openpage("tasks");
     },
     notes: function() {
-      ui.dayKey = todayKey();
+      ui.dayKey = todayKey2();
       setTab("day");
       A_.openpage("notes");
     },
@@ -8812,12 +8854,12 @@ function campActions(P) {
       setTab("study");
     },
     habits: function() {
-      ui.dayKey = todayKey();
+      ui.dayKey = todayKey2();
       setTab("day");
       A_.dsub("habits");
     },
     pray: function() {
-      ui.dayKey = todayKey();
+      ui.dayKey = todayKey2();
       setTab("day");
       A_.dsub("pray");
     },
@@ -8825,7 +8867,7 @@ function campActions(P) {
       A_.wgo("week");
     },
     moments: function() {
-      ui.dayKey = todayKey();
+      ui.dayKey = todayKey2();
       setTab("moments");
     },
     goals: function() {
@@ -8840,7 +8882,7 @@ function campActions(P) {
     evSave,
     evDrop,
     getDay: getDay3,
-    todayKey,
+    todayKey: todayKey2,
     cmdDayPhrase,
     num,
     r2,
@@ -8858,7 +8900,7 @@ function campActions(P) {
     cmdDo: function(pl) {
       return cmdDo(pl);
     },
-    p2: p22,
+    p2: p23,
     CMD_SECNAME: CMD_SECNAME2,
     CMDNAV,
     get last() {
@@ -9196,10 +9238,10 @@ function campActions(P) {
     cmdItemWords,
     cmdPick,
     getDay: getDay3,
-    todayKey
+    todayKey: todayKey2
   };
   function cmdSanDay2(d) {
-    return cmdSanDay(d, todayKey());
+    return cmdSanDay(d, todayKey2());
   }
   function cmdSanTime2(x) {
     return cmdSanTime(x);
@@ -9220,7 +9262,7 @@ function campActions(P) {
   function cmdTitleOk(t, sent) {
     return TITLES.cmdTitleOk(t, sent);
   }
-  var PLANS = plans({ cmdAiUrl, cmdDayGuard, cmdDayPhrase, cmdDigits: cmdDigits2, cmdDo, cmdDone, cmdDrawLog: cmdDrawLog2, cmdFind, cmdHourHit, cmdItemWords, cmdLogAdd: cmdLogAdd2, cmdMultiAsk, cmdNorm: cmdNorm2, cmdPeriodGuard, cmdPick, cmdPlanWords, cmdSanDay: cmdSanDay2, cmdSanOld: cmdSanOld2, cmdSanTime: cmdSanTime2, cmdSharedDay, cmdStripRaw: cmdStripRaw2, cmdTimeFromMs: cmdTimeFromMs2, cmdTimeFromR: cmdTimeFromR2, cmdTitleFix, cmdTitleOk, cmdWaitClear, cmdYesNo, gid, p2: p22, todayKey, val, addDays, get CMDPEND() {
+  var PLANS = plans({ cmdAiUrl, cmdDayGuard, cmdDayPhrase, cmdDigits: cmdDigits2, cmdDo, cmdDone, cmdDrawLog: cmdDrawLog2, cmdFind, cmdHourHit, cmdItemWords, cmdLogAdd: cmdLogAdd2, cmdMultiAsk, cmdNorm: cmdNorm2, cmdPeriodGuard, cmdPick, cmdPlanWords, cmdSanDay: cmdSanDay2, cmdSanOld: cmdSanOld2, cmdSanTime: cmdSanTime2, cmdSharedDay, cmdStripRaw: cmdStripRaw2, cmdTimeFromMs: cmdTimeFromMs2, cmdTimeFromR: cmdTimeFromR2, cmdTitleFix, cmdTitleOk, cmdWaitClear, cmdYesNo, gid, p2: p23, todayKey: todayKey2, val, addDays: addDays2, get CMDPEND() {
     return CMDPEND;
   }, set CMDPEND(v) {
     CMDPEND = v;
@@ -9280,7 +9322,7 @@ function campActions(P) {
   function cmdSend(txt) {
     return PLANS.cmdSend(txt);
   }
-  var GUARDS = guards({ todayKey, addDays, cmdNorm: cmdNorm2 });
+  var GUARDS = guards({ todayKey: todayKey2, addDays: addDays2, cmdNorm: cmdNorm2 });
   var CMDYES2 = GUARDS.CMDYES, CMDNO2 = GUARDS.CMDNO;
   function cmdLatin(x) {
     return GUARDS.cmdLatin(x);
@@ -9298,12 +9340,12 @@ function campActions(P) {
     return GUARDS.cmdYesNo(raw);
   }
   var SHARE_DEPS = {
-    p2: p22,
-    todayKey,
+    p2: p23,
+    todayKey: todayKey2,
     cmdDigits: cmdDigits2,
     gid,
     toast,
-    MONTHS,
+    MONTHS: MONTHS2,
     PR: PR2,
     WRD: WRD2,
     days: function() {
@@ -9355,7 +9397,7 @@ function campActions(P) {
   }
   (function() {
     var n = /* @__PURE__ */ new Date();
-    gid("todayLabel").textContent = WD[wIdx(key(n))] + " " + n.getDate() + " " + MONTHS[n.getMonth()];
+    gid("todayLabel").textContent = WD2[wIdx2(key2(n))] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
     var h = location.hash.slice(1);
     if (["day", "month", "review", "goals"].indexOf(h) >= 0) ui.tab = h;
     themeLbl();

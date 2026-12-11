@@ -133,6 +133,81 @@ function buildReminders(days2, goals, now, d) {
   return out;
 }
 
+// src/core/dates.ts
+var dates_exports = {};
+__export(dates_exports, {
+  MONTHS: () => MONTHS,
+  WD: () => WD,
+  WDS: () => WDS,
+  addDays: () => addDays,
+  dayNum: () => dayNum,
+  daysIn: () => daysIn,
+  key: () => key,
+  longDate: () => longDate,
+  monthOf: () => monthOf,
+  monthWeeks: () => monthWeeks,
+  p2: () => p22,
+  parse: () => parse,
+  rangeLabel: () => rangeLabel,
+  todayKey: () => todayKey,
+  wIdx: () => wIdx,
+  weekStart: () => weekStart
+});
+var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
+var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
+function p22(n) {
+  return n < 10 ? "0" + n : "" + n;
+}
+function key(d) {
+  return d.getFullYear() + "-" + p22(d.getMonth() + 1) + "-" + p22(d.getDate());
+}
+function parse(k) {
+  var a = k.split("-");
+  return new Date(+a[0], +a[1] - 1, +a[2], 12);
+}
+function addDays(k, n) {
+  var d = parse(k);
+  d.setDate(d.getDate() + n);
+  return key(d);
+}
+function wIdx(k) {
+  return (parse(k).getDay() + 1) % 7;
+}
+function weekStart(k) {
+  return addDays(k, -wIdx(k));
+}
+function daysIn(y, m) {
+  return new Date(y, m + 1, 0).getDate();
+}
+function dayNum(k) {
+  return +k.slice(8);
+}
+function monthOf(k) {
+  return +k.slice(5, 7) - 1;
+}
+function todayKey() {
+  return key(/* @__PURE__ */ new Date());
+}
+function longDate(k) {
+  var d = parse(k);
+  return WD[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+}
+function rangeLabel(a, b) {
+  var da = parse(a), db = parse(b);
+  if (da.getMonth() === db.getMonth()) return da.getDate() + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
+  return da.getDate() + " " + MONTHS[da.getMonth()] + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
+}
+function monthWeeks(y, m) {
+  var first = y + "-" + p22(m + 1) + "-01", last = y + "-" + p22(m + 1) + "-" + p22(daysIn(y, m));
+  var s = weekStart(first), out = [];
+  while (s <= last) {
+    out.push(s);
+    s = addDays(s, 7);
+  }
+  return out;
+}
+
 // src/bar/parse.ts
 var parse_exports = {};
 __export(parse_exports, {
@@ -473,8 +548,8 @@ function guards(P) {
     for (i = 0; i < j.actions.length; i++) {
       a = j.actions[i];
       for (f = 0; f < 2; f++) {
-        var key = f ? "newTime" : "time";
-        m = /^(\d{1,2}):(\d{2})$/.exec(String(a[key] || ""));
+        var key2 = f ? "newTime" : "time";
+        m = /^(\d{1,2}):(\d{2})$/.exec(String(a[key2] || ""));
         if (!m) continue;
         hit = true;
         var h = +m[1], mi = +m[2];
@@ -482,7 +557,7 @@ function guards(P) {
           h = neg === "pm" ? h % 12 + 12 : h % 12;
           if (noMin) mi = 0;
         } else if (noMin && mi === 30 && /بعد\s*شوي/.test(t)) mi = 0;
-        a[key] = (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
+        a[key2] = (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
       }
     }
     if (hit && dig && !neg && !mark) {
@@ -1094,12 +1169,12 @@ function calcSpTotal(D, d) {
 function calcSpGroups(D, ex) {
   var g = [], idx = {};
   ex.forEach(function(x) {
-    var n = x.c === "other" ? String(x.n || "").trim() : "", key = x.c + "|" + n;
-    if (idx[key] === void 0) {
-      idx[key] = g.length;
+    var n = x.c === "other" ? String(x.n || "").trim() : "", key2 = x.c + "|" + n;
+    if (idx[key2] === void 0) {
+      idx[key2] = g.length;
       g.push({ c: x.c, n, items: [], t: 0 });
     }
-    var o = g[idx[key]];
+    var o = g[idx[key2]];
     o.items.push(x);
     o.t = D.r2(o.t + (+x.a || 0));
   });
@@ -2059,77 +2134,63 @@ function calendarPage(P) {
   function tgt(e) {
     return e && e.target;
   }
-  var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-  var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
-  var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.59" };
-  function p22(n) {
-    return n < 10 ? "0" + n : "" + n;
+  var APP_VER = { name: "0.1.60" };
+  var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
+  function p23(n) {
+    return p22(n);
   }
-  function key(d) {
-    return d.getFullYear() + "-" + p22(d.getMonth() + 1) + "-" + p22(d.getDate());
-  }
-  function parse(k) {
-    var a = k.split("-");
-    return new Date(+a[0], +a[1] - 1, +a[2], 12);
-  }
-  function addDays(k, n) {
-    var d = parse(k);
-    d.setDate(d.getDate() + n);
+  function key2(d) {
     return key(d);
   }
-  function wIdx(k) {
-    return (parse(k).getDay() + 1) % 7;
+  function parse2(k) {
+    return parse(k);
   }
-  function weekStart(k) {
-    return addDays(k, -wIdx(k));
+  function addDays2(k, n) {
+    return addDays(k, n);
   }
-  function daysIn(y, m) {
-    return new Date(y, m + 1, 0).getDate();
+  function wIdx2(k) {
+    return wIdx(k);
   }
-  function dayNum(k) {
-    return +k.slice(8);
+  function weekStart2(k) {
+    return weekStart(k);
   }
-  function monthOf(k) {
-    return +k.slice(5, 7) - 1;
+  function daysIn2(y, m) {
+    return daysIn(y, m);
   }
-  function todayKey() {
-    return key(/* @__PURE__ */ new Date());
+  function dayNum2(k) {
+    return dayNum(k);
   }
-  function longDate(k) {
-    var d = parse(k);
-    return WD[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+  function monthOf2(k) {
+    return monthOf(k);
   }
-  function rangeLabel(a, b) {
-    var da = parse(a), db = parse(b);
-    if (da.getMonth() === db.getMonth()) return da.getDate() + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
-    return da.getDate() + " " + MONTHS[da.getMonth()] + " – " + db.getDate() + " " + MONTHS[db.getMonth()];
+  function todayKey2() {
+    return todayKey();
   }
-  function monthWeeks(y, m) {
-    var first = y + "-" + p22(m + 1) + "-01", last = y + "-" + p22(m + 1) + "-" + p22(daysIn(y, m));
-    var s = weekStart(first), out = [];
-    while (s <= last) {
-      out.push(s);
-      s = addDays(s, 7);
-    }
-    return out;
+  function longDate2(k) {
+    return longDate(k);
+  }
+  function rangeLabel2(a, b) {
+    return rangeLabel(a, b);
+  }
+  function monthWeeks2(y, m) {
+    return monthWeeks(y, m);
   }
   var gone = {};
   var ui = {
     tab: "day",
-    dayKey: todayKey(),
+    dayKey: todayKey2(),
     mY: (/* @__PURE__ */ new Date()).getFullYear(),
     mM: (/* @__PURE__ */ new Date()).getMonth(),
     sel: {},
     cY: (/* @__PURE__ */ new Date()).getFullYear(),
     cM: (/* @__PURE__ */ new Date()).getMonth(),
-    cSel: todayKey(),
+    cSel: todayKey2(),
     cs: {},
     eMode: "week",
-    eAnchor: todayKey(),
+    eAnchor: todayKey2(),
     gMode: "week",
-    gAnchor: todayKey(),
+    gAnchor: todayKey2(),
     dsub: "pray"
   };
   var col = null, synced = false, dirty = {}, ver = {}, timers = {}, chain = {}, loadTimer = null;
@@ -2152,7 +2213,7 @@ function calendarPage(P) {
   }
   function clock(ms) {
     var d = new Date(ms), h = d.getHours();
-    return (h % 12 || 12) + ":" + p22(d.getMinutes()) + " " + (h >= 12 ? "م" : "ص");
+    return (h % 12 || 12) + ":" + p23(d.getMinutes()) + " " + (h >= 12 ? "م" : "ص");
   }
   function dur(ms) {
     var t = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(t / 60), m = t % 60;
@@ -2386,17 +2447,17 @@ function calendarPage(P) {
     if (!tm || !tm.amb) return { tm, k };
     var now = Date.now(), hh = tm.h % 12, mi = tm.mi || 0;
     if (hh === 0) hh = 12;
-    function at(h, key2) {
-      return (/* @__PURE__ */ new Date(key2 + "T00:00:00")).getTime() + (h * 60 + mi) * 6e4;
+    function at(h, key3) {
+      return (/* @__PURE__ */ new Date(key3 + "T00:00:00")).getTime() + (h * 60 + mi) * 6e4;
     }
     var per = CMDHOUR[String(hh)];
     if (per === "am" || per === "pm") {
       var hp = per === "am" ? hh === 12 ? 0 : hh : hh === 12 ? 12 : hh + 12;
-      if (at(hp, k) < now - 6e4 && !noRoll) k = addDays(k, 1);
+      if (at(hp, k) < now - 6e4 && !noRoll) k = addDays2(k, 1);
       return { tm: { h: hp, mi }, k };
     }
     var a = hh === 12 ? 0 : hh, b = hh === 12 ? 12 : hh + 12;
-    var keys = noRoll ? [k] : [k, addDays(k, 1)], best = null, i, j, hh2, t;
+    var keys = noRoll ? [k] : [k, addDays2(k, 1)], best = null, i, j, hh2, t;
     for (i = 0; i < keys.length; i++) {
       for (j = 0; j < 2; j++) {
         hh2 = j ? b : a;
@@ -2408,10 +2469,10 @@ function calendarPage(P) {
     return { tm: { h: best.h, mi }, k: best.k };
   }
   function cmdDays() {
-    var out = [], t = todayKey(), i, k;
+    var out = [], t = todayKey2(), i, k;
     if (typeof days === "undefined" || !days) return [t];
     for (i = -1; i <= 62; i++) {
-      k = addDays(t, i);
+      k = addDays2(t, i);
       if (days[k]) out.push(k);
     }
     if (!out.length) out.push(t);
@@ -2444,7 +2505,7 @@ function calendarPage(P) {
   }
   function cmdPick(list) {
     if (!list.length) return null;
-    var t = todayKey(), best = list[0], bi = 1e9, i;
+    var t = todayKey2(), best = list[0], bi = 1e9, i;
     for (i = 0; i < list.length; i++) {
       var diff = Math.abs((/* @__PURE__ */ new Date(list[i].k + "T00:00:00")).getTime() - (/* @__PURE__ */ new Date(t + "T00:00:00")).getTime());
       if (diff < bi) {
@@ -2604,5 +2665,5 @@ function calendarPage(P) {
       q: head + "\n" + lines.join("\n") + "\nأنفذ؟"
     };
   }
-  globalThis.__yawmi = { p2: p22, key, parse, addDays, wIdx, weekStart, daysIn, dayNum, longDate, rangeLabel, monthWeeks, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
+  globalThis.__yawmi = { p2: p23, key: key2, parse: parse2, addDays: addDays2, wIdx: wIdx2, weekStart: weekStart2, daysIn: daysIn2, dayNum: dayNum2, longDate: longDate2, rangeLabel: rangeLabel2, monthWeeks: monthWeeks2, digits, r2, esc, norm: norm2, cmdNumConvert: cmdNumConvert2, cmdHourName, cmdLoose: cmdLoose2, P: parse_exports, W: when_exports, S: sanitize_exports, SHX: share_exports, K: calc_exports, CMP: camp_exports, ICS: ics_exports, FEED: feeds_exports, CALG: calgrid_exports, APPT: appts_exports, PHONECALX: phonecal_exports, CALPAGE_X: calendar_exports, GUARDX: guards_exports, TITLEX: titles_exports, PLANX: plans_exports, CORE: dates_exports, LRN: learn_exports, buildReminders, store, storeNorm: norm, storeGet: getDay2, storeEdit: editDay, storeSave: saveLocal, storeLoad: loadLocal };
 })();
