@@ -3415,6 +3415,229 @@ function imgStore(D) {
   return { readImg, idb, idbDo, imgPut, imgGet, imgDel, scaleImg, readImg2, assetsNs, delAsset, dataBlob, packFull, pumpUp, backfill, blobData, fullPhoto, collectPhotos, migrateImgs, commitMom };
 }
 
+// src/data/sync.ts
+function sync(D) {
+  function remItems() {
+    return D.buildReminders(D.days, D.goals, /* @__PURE__ */ new Date(), {
+      key: D.key,
+      addDays: D.addDays,
+      parse: D.parse,
+      getDay: D.getDay,
+      ptimes: D.ptimes,
+      PR: D.PR,
+      WRD: D.WRD,
+      glowC: D.glowC,
+      habEnd: D.habEnd,
+      hhmm: D.hhmm,
+      remPad: D.remPad,
+      remMins: D.remMins
+    });
+  }
+  function syncRem() {
+    clearTimeout(D.remT);
+    D.remT = setTimeout(function() {
+      var items = remItems();
+      try {
+        if (D.window.YawmiNative && YawmiNative.setTasks) YawmiNative.setTasks(items);
+      } catch (e) {
+      }
+      var w = D.window.YAWMI && YAWMI.worker;
+      if (!w || /PASTE/.test(w)) return;
+      var sig = JSON.stringify(items);
+      if (sig === D.localStorage.getItem("yawmi_rsig")) return;
+      var cu = null;
+      try {
+        cu = D.firebase.auth().currentUser;
+      } catch (e) {
+      }
+      if (!cu) return;
+      cu.getIdToken().then(function(tk) {
+        return D.fetch(w + "/sync", { method: "POST", headers: { Authorization: "Bearer " + tk }, body: JSON.stringify({ items }) }).then(function(r) {
+          if (r.ok) D.localStorage.setItem("yawmi_rsig", sig);
+        });
+      }).catch(function() {
+      });
+    }, 1500);
+  }
+  function commit(k) {
+    var now = Date.now();
+    if (k === "state") D.st.u = now;
+    else if (k === "goals") D.goals.u = now;
+    else if (D.days[k]) D.days[k].u = now;
+    D.saveLocal();
+    queue(k);
+    D.render();
+    if (/^\d{4}-/.test(k) || k === "goals") syncRem();
+  }
+  function queue(k) {
+    D.dirty[k] = true;
+    D.ver[k] = (D.ver[k] || 0) + 1;
+    D.saveOutbox();
+    clearTimeout(D.timers[k]);
+    D.timers[k] = setTimeout(function() {
+      flush(k);
+    }, 400);
+    D.showStatus();
+  }
+  function remoteOf(k) {
+    if (k === "goals") return { id: "goals", body: Object.assign({}, D.goals) };
+    if (k === "state") return { id: "state", body: { rideStart: D.st.rideStart || null, rideEnd: D.st.rideEnd || null, seed1: !!D.st.seed1, u: D.st.u } };
+    if (k.indexOf("m:") === 0) {
+      var m = D.moms[k.slice(2)];
+      return { id: "m-" + k.slice(2), del: !m, body: m && JSON.parse(JSON.stringify(m)) };
+    }
+    return { id: "d-" + k, body: Object.assign({}, D.norm(D.days[k])) };
+  }
+  function flush(k) {
+    if (!D.col || !D.dirty[k]) return;
+    var v = D.ver[k], r = remoteOf(k);
+    D.chain[k] = (D.chain[k] || Promise.resolve()).then(function() {
+      return r.del ? D.col.doc(r.id).delete() : D.col.doc(r.id).set(r.body);
+    }).then(function() {
+      if (D.ver[k] === v) {
+        delete D.dirty[k];
+        D.saveOutbox();
+      }
+      D.lastOk = Date.now();
+      D.conn.lastUp = D.lastOk;
+      D.retry.n = 0;
+      D.showStatus();
+    }).catch(function() {
+      backoff(k);
+    });
+  }
+  function backoff(k) {
+    D.retry.n++;
+    var ms = Math.min(3e5, 2e3 * Math.pow(2, Math.min(D.retry.n, 8))) * (0.7 + Math.random() * 0.6);
+    clearTimeout(D.timers[k]);
+    D.timers[k] = setTimeout(function() {
+      flush(k);
+    }, ms);
+    D.setStatus("err", "فشل الرفع، هيعيد المحاولة (" + D.pending() + ")");
+  }
+  function flushAll() {
+    D.retry.n = 0;
+    Object.keys(D.dirty).forEach(function(k) {
+      clearTimeout(D.timers[k]);
+      flush(k);
+    });
+    D.showStatus();
+  }
+  function applySnapshot(snap) {
+    try {
+      applySnapshot2(snap);
+      D.migrateImgs();
+    } catch (e) {
+      D.setStatus("err", "مشكلة في قراءة البيانات");
+    }
+  }
+  function applySnapshot2(snap) {
+    var before = JSON.stringify([D.days, D.goals, D.st, D.moms]), wasSynced = D.synced, fromCache = snap.metadata && snap.metadata.fromCache;
+    var seen = {}, behind = {};
+    snap.docs.forEach(function(doc) {
+      var id = doc.id, data = JSON.parse(JSON.stringify(doc.data() || {})), u = typeof data.u === "number" ? data.u : 0, k, cur, apply, mid;
+      if (id === "goals") {
+        k = "goals";
+        cur = D.goals.u || 0;
+        apply = function() {
+          D.goals = Object.assign({ pray: 5, taskRate: 80 }, data);
+        };
+      } else if (id === "state") {
+        k = "state";
+        cur = D.st.u || 0;
+        apply = function() {
+          D.st = { rideStart: typeof data.rideStart === "number" ? data.rideStart : null, rideEnd: typeof data.rideEnd === "number" ? data.rideEnd : null, seed1: !!data.seed1, u };
+        };
+      } else if (id.indexOf("m-") === 0) {
+        mid = id.slice(2);
+        k = "m:" + mid;
+        seen[k] = 1;
+        if (D.gone[mid]) return;
+        cur = D.moms[mid] ? D.moms[mid].u || 0 : -1;
+        apply = function() {
+          D.moms[mid] = D.normMom(data, mid);
+        };
+      } else if (id.indexOf("d-") === 0) {
+        k = id.slice(2);
+        cur = D.days[k] ? D.days[k].u || 0 : -1;
+        apply = function() {
+          D.days[k] = D.norm(data);
+        };
+      } else return;
+      seen[k] = 1;
+      if (D.dirty[k]) return;
+      if (u >= cur) apply();
+      else behind[k] = 1;
+    });
+    if (!fromCache) {
+      if (!D.synced) {
+        Object.keys(D.days).forEach(function(k) {
+          if (!seen[k] || behind[k]) queue(k);
+        });
+        if ((!seen.goals || behind.goals) && D.goals.u) queue("goals");
+        if ((!seen.state || behind.state) && D.st.u) queue("state");
+        Object.keys(D.moms).forEach(function(i) {
+          var mk = "m:" + i;
+          if (!seen[mk] || behind[mk]) queue(mk);
+        });
+        if (!D.st.seed1) {
+          D.st.seed1 = true;
+          D.st.u = Date.now();
+          queue("state");
+        }
+      } else Object.keys(D.moms).forEach(function(i) {
+        if (!seen["m:" + i] && !D.dirty["m:" + i] && Date.now() - (D.moms[i].u || 0) > 6e4) delete D.moms[i];
+      });
+      Object.keys(D.gone).forEach(function(i) {
+        if (!seen["m:" + i] && !D.dirty["m:" + i]) delete D.gone[i];
+      });
+      D.synced = true;
+      D.lastOk = Date.now();
+      clearTimeout(D.loadTimer);
+      D.saveOutbox();
+      flushAll();
+    }
+    D.saveLocal();
+    if (!D.snapShown || JSON.stringify([D.days, D.goals, D.st, D.moms]) !== before) {
+      D.snapShown = true;
+      D.render();
+    }
+  }
+  function initStore() {
+    var c = D.window.claude;
+    if (!c || !c.use) {
+      D.setStatus("err", "على الجهاز بس");
+      return;
+    }
+    D.loadTimer = setTimeout(function() {
+      if (!D.synced) D.setStatus("err", "مش قادر يتصل، بيانات الجهاز بس");
+    }, 1e4);
+    Promise.all([c.use("db"), c.use("user")]).then(function(r) {
+      var db = r[0], user = r[1];
+      if (!db || !user) {
+        D.setStatus("err", "على الجهاز بس");
+        clearTimeout(D.loadTimer);
+        return;
+      }
+      return user.id().then(function(id) {
+        if (!id) {
+          D.setStatus("err", "سجّل دخول عشان المزامنة");
+          clearTimeout(D.loadTimer);
+          return;
+        }
+        D.col = db.collection("data/users/" + id);
+        D.col.onSnapshot(applySnapshot, function() {
+          D.setStatus("err", "فشل الاتصال، بيانات الجهاز بس");
+        });
+      });
+    }).catch(function() {
+      D.setStatus("err", "على الجهاز بس");
+      clearTimeout(D.loadTimer);
+    });
+  }
+  return { remItems, syncRem, commit, queue, remoteOf, flush, backoff, flushAll, applySnapshot, applySnapshot2, initStore };
+}
+
 // src/screens/cmdbar.ts
 function cmdBar(D) {
   function cmdChipAdd(p) {
@@ -6880,7 +7103,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.96" };
+  var APP_VER = { name: "0.1.97" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -7137,231 +7360,171 @@ function campActions(P) {
   function remPassed2(t) {
     return remPassed(t);
   }
-  function remItems() {
-    return buildReminders(days, goals, /* @__PURE__ */ new Date(), {
-      key: key2,
-      addDays: addDays2,
-      parse: parse3,
-      getDay: getDay3,
-      ptimes,
-      PR: PR2,
-      WRD: WRD2,
-      glowC,
-      habEnd,
-      hhmm: hhmm2,
-      remPad: remPad2,
-      remMins: remMins2
-    });
+  var SYNCX = sync({
+    PR: PR2,
+    WRD: WRD2,
+    addDays: addDays2,
+    buildReminders,
+    get chain() {
+      return chain;
+    },
+    set chain(v) {
+      chain = v;
+    },
+    get col() {
+      return col;
+    },
+    set col(v) {
+      col = v;
+    },
+    conn,
+    get days() {
+      return days;
+    },
+    set days(v) {
+      days = v;
+    },
+    get dirty() {
+      return dirty;
+    },
+    set dirty(v) {
+      dirty = v;
+    },
+    fetch,
+    firebase,
+    getDay: getDay3,
+    glowC,
+    get goals() {
+      return goals;
+    },
+    set goals(v) {
+      goals = v;
+    },
+    get gone() {
+      return gone;
+    },
+    set gone(v) {
+      gone = v;
+    },
+    habEnd,
+    hhmm: hhmm2,
+    key: key2,
+    get lastOk() {
+      return lastOk;
+    },
+    set lastOk(v) {
+      lastOk = v;
+    },
+    get loadTimer() {
+      return loadTimer;
+    },
+    set loadTimer(v) {
+      loadTimer = v;
+    },
+    localStorage,
+    migrateImgs,
+    get moms() {
+      return moms;
+    },
+    set moms(v) {
+      moms = v;
+    },
+    norm: norm2,
+    normMom: normMom2,
+    parse: parse3,
+    pending,
+    ptimes,
+    remMins: remMins2,
+    remPad: remPad2,
+    get remT() {
+      return remT;
+    },
+    set remT(v) {
+      remT = v;
+    },
+    render,
+    get retry() {
+      return retry;
+    },
+    set retry(v) {
+      retry = v;
+    },
+    saveLocal: saveLocal2,
+    saveOutbox,
+    setStatus,
+    showStatus,
+    get snapShown() {
+      return snapShown;
+    },
+    set snapShown(v) {
+      snapShown = v;
+    },
+    get st() {
+      return st;
+    },
+    set st(v) {
+      st = v;
+    },
+    get synced() {
+      return synced;
+    },
+    set synced(v) {
+      synced = v;
+    },
+    get timers() {
+      return timers;
+    },
+    set timers(v) {
+      timers = v;
+    },
+    get ver() {
+      return ver;
+    },
+    set ver(v) {
+      ver = v;
+    },
+    window
+  });
+  function remItems(...a) {
+    return SYNCX.remItems(...a);
   }
-  function syncRem() {
-    clearTimeout(remT);
-    remT = setTimeout(function() {
-      var items = remItems();
-      try {
-        if (window.YawmiNative && YawmiNative.setTasks) YawmiNative.setTasks(items);
-      } catch (e) {
-      }
-      var w = window.YAWMI && YAWMI.worker;
-      if (!w || /PASTE/.test(w)) return;
-      var sig = JSON.stringify(items);
-      if (sig === localStorage.getItem("yawmi_rsig")) return;
-      var cu = null;
-      try {
-        cu = firebase.auth().currentUser;
-      } catch (e) {
-      }
-      if (!cu) return;
-      cu.getIdToken().then(function(tk) {
-        return fetch(w + "/sync", { method: "POST", headers: { Authorization: "Bearer " + tk }, body: JSON.stringify({ items }) }).then(function(r) {
-          if (r.ok) localStorage.setItem("yawmi_rsig", sig);
-        });
-      }).catch(function() {
-      });
-    }, 1500);
+  function syncRem(...a) {
+    return SYNCX.syncRem(...a);
+  }
+  function commit(...a) {
+    return SYNCX.commit(...a);
+  }
+  function queue(...a) {
+    return SYNCX.queue(...a);
+  }
+  function remoteOf(...a) {
+    return SYNCX.remoteOf(...a);
+  }
+  function flush(...a) {
+    return SYNCX.flush(...a);
+  }
+  function backoff(...a) {
+    return SYNCX.backoff(...a);
+  }
+  function flushAll(...a) {
+    return SYNCX.flushAll(...a);
+  }
+  function applySnapshot(...a) {
+    return SYNCX.applySnapshot(...a);
+  }
+  function applySnapshot2(...a) {
+    return SYNCX.applySnapshot2(...a);
+  }
+  function initStore(...a) {
+    return SYNCX.initStore(...a);
   }
   setTimeout(syncRem, 6e3);
-  function commit(k) {
-    var now = Date.now();
-    if (k === "state") st.u = now;
-    else if (k === "goals") goals.u = now;
-    else if (days[k]) days[k].u = now;
-    saveLocal2();
-    queue(k);
-    render();
-    if (/^\d{4}-/.test(k) || k === "goals") syncRem();
-  }
-  function queue(k) {
-    dirty[k] = true;
-    ver[k] = (ver[k] || 0) + 1;
-    saveOutbox();
-    clearTimeout(timers[k]);
-    timers[k] = setTimeout(function() {
-      flush(k);
-    }, 400);
-    showStatus();
-  }
-  function remoteOf(k) {
-    if (k === "goals") return { id: "goals", body: Object.assign({}, goals) };
-    if (k === "state") return { id: "state", body: { rideStart: st.rideStart || null, rideEnd: st.rideEnd || null, seed1: !!st.seed1, u: st.u } };
-    if (k.indexOf("m:") === 0) {
-      var m = moms[k.slice(2)];
-      return { id: "m-" + k.slice(2), del: !m, body: m && JSON.parse(JSON.stringify(m)) };
-    }
-    return { id: "d-" + k, body: Object.assign({}, norm2(days[k])) };
-  }
-  function flush(k) {
-    if (!col || !dirty[k]) return;
-    var v = ver[k], r = remoteOf(k);
-    chain[k] = (chain[k] || Promise.resolve()).then(function() {
-      return r.del ? col.doc(r.id).delete() : col.doc(r.id).set(r.body);
-    }).then(function() {
-      if (ver[k] === v) {
-        delete dirty[k];
-        saveOutbox();
-      }
-      lastOk = Date.now();
-      conn.lastUp = lastOk;
-      retry.n = 0;
-      showStatus();
-    }).catch(function() {
-      backoff(k);
-    });
-  }
-  function backoff(k) {
-    retry.n++;
-    var ms = Math.min(3e5, 2e3 * Math.pow(2, Math.min(retry.n, 8))) * (0.7 + Math.random() * 0.6);
-    clearTimeout(timers[k]);
-    timers[k] = setTimeout(function() {
-      flush(k);
-    }, ms);
-    setStatus("err", "فشل الرفع، هيعيد المحاولة (" + pending() + ")");
-  }
-  function flushAll() {
-    retry.n = 0;
-    Object.keys(dirty).forEach(function(k) {
-      clearTimeout(timers[k]);
-      flush(k);
-    });
-    showStatus();
-  }
   window.addEventListener("online", flushAll);
   window.addEventListener("offline", showStatus);
   document.addEventListener("visibilitychange", function() {
     if (!document.hidden) flushAll();
   });
-  function applySnapshot(snap) {
-    try {
-      applySnapshot2(snap);
-      migrateImgs();
-    } catch (e) {
-      setStatus("err", "مشكلة في قراءة البيانات");
-    }
-  }
-  function applySnapshot2(snap) {
-    var before = JSON.stringify([days, goals, st, moms]), wasSynced = synced, fromCache = snap.metadata && snap.metadata.fromCache;
-    var seen = {}, behind = {};
-    snap.docs.forEach(function(doc) {
-      var id = doc.id, data = JSON.parse(JSON.stringify(doc.data() || {})), u = typeof data.u === "number" ? data.u : 0, k, cur, apply, mid;
-      if (id === "goals") {
-        k = "goals";
-        cur = goals.u || 0;
-        apply = function() {
-          goals = Object.assign({ pray: 5, taskRate: 80 }, data);
-        };
-      } else if (id === "state") {
-        k = "state";
-        cur = st.u || 0;
-        apply = function() {
-          st = { rideStart: typeof data.rideStart === "number" ? data.rideStart : null, rideEnd: typeof data.rideEnd === "number" ? data.rideEnd : null, seed1: !!data.seed1, u };
-        };
-      } else if (id.indexOf("m-") === 0) {
-        mid = id.slice(2);
-        k = "m:" + mid;
-        seen[k] = 1;
-        if (gone[mid]) return;
-        cur = moms[mid] ? moms[mid].u || 0 : -1;
-        apply = function() {
-          moms[mid] = normMom2(data, mid);
-        };
-      } else if (id.indexOf("d-") === 0) {
-        k = id.slice(2);
-        cur = days[k] ? days[k].u || 0 : -1;
-        apply = function() {
-          days[k] = norm2(data);
-        };
-      } else return;
-      seen[k] = 1;
-      if (dirty[k]) return;
-      if (u >= cur) apply();
-      else behind[k] = 1;
-    });
-    if (!fromCache) {
-      if (!synced) {
-        Object.keys(days).forEach(function(k) {
-          if (!seen[k] || behind[k]) queue(k);
-        });
-        if ((!seen.goals || behind.goals) && goals.u) queue("goals");
-        if ((!seen.state || behind.state) && st.u) queue("state");
-        Object.keys(moms).forEach(function(i) {
-          var mk = "m:" + i;
-          if (!seen[mk] || behind[mk]) queue(mk);
-        });
-        if (!st.seed1) {
-          st.seed1 = true;
-          st.u = Date.now();
-          queue("state");
-        }
-      } else Object.keys(moms).forEach(function(i) {
-        if (!seen["m:" + i] && !dirty["m:" + i] && Date.now() - (moms[i].u || 0) > 6e4) delete moms[i];
-      });
-      Object.keys(gone).forEach(function(i) {
-        if (!seen["m:" + i] && !dirty["m:" + i]) delete gone[i];
-      });
-      synced = true;
-      lastOk = Date.now();
-      clearTimeout(loadTimer);
-      saveOutbox();
-      flushAll();
-    }
-    saveLocal2();
-    if (!snapShown || JSON.stringify([days, goals, st, moms]) !== before) {
-      snapShown = true;
-      render();
-    }
-  }
   var snapShown = false;
-  function initStore() {
-    var c = window.claude;
-    if (!c || !c.use) {
-      setStatus("err", "على الجهاز بس");
-      return;
-    }
-    loadTimer = setTimeout(function() {
-      if (!synced) setStatus("err", "مش قادر يتصل، بيانات الجهاز بس");
-    }, 1e4);
-    Promise.all([c.use("db"), c.use("user")]).then(function(r) {
-      var db = r[0], user = r[1];
-      if (!db || !user) {
-        setStatus("err", "على الجهاز بس");
-        clearTimeout(loadTimer);
-        return;
-      }
-      return user.id().then(function(id) {
-        if (!id) {
-          setStatus("err", "سجّل دخول عشان المزامنة");
-          clearTimeout(loadTimer);
-          return;
-        }
-        col = db.collection("data/users/" + id);
-        col.onSnapshot(applySnapshot, function() {
-          setStatus("err", "فشل الاتصال، بيانات الجهاز بس");
-        });
-      });
-    }).catch(function() {
-      setStatus("err", "على الجهاز بس");
-      clearTimeout(loadTimer);
-    });
-  }
   var MET_DEPS = {
     todayKey: todayKey3,
     weekStart: weekStart2,
@@ -9875,11 +10038,11 @@ function campActions(P) {
       var sel = ui.cs[id] != null ? ui.cs[id] : 0;
       sc.scrollLeft = Math.max(0, Math.min(max, c.W - c.pr - c.slot * (sel + 0.5) - sc.clientWidth / 2));
       sl.style.setProperty("--tw", Math.max(40, Math.round(sl.clientWidth * sc.clientWidth / sc.scrollWidth)) + "px");
-      function sync() {
+      function sync2() {
         sl.value = Math.round(sc.scrollLeft / max * 1e3);
       }
-      w._sync = sync;
-      sync();
+      w._sync = sync2;
+      sync2();
       var sd = false;
       sl.addEventListener("pointerdown", function() {
         sd = true;
@@ -9891,7 +10054,7 @@ function campActions(P) {
         sd = false;
       });
       sc.addEventListener("scroll", function() {
-        if (!sd) sync();
+        if (!sd) sync2();
       });
       sl.addEventListener("input", function() {
         sc.scrollLeft = sl.value / 1e3 * max;

@@ -6,106 +6,64 @@ function hhmm(h){ return TIME.hhmm(h,fxm) }
 function remPad(t){ return TIME.remPad(t) }
 function remMins(t){ return TIME.remMins(t) }
 function remPassed(t){ return TIME.remPassed(t) }
-function remItems(){
-  return buildReminders(days, goals, new Date(), {
-    key:key, addDays:addDays, parse:parse, getDay:getDay, ptimes:ptimes,
-    PR:PR, WRD:WRD, glowC:glowC, habEnd:habEnd, hhmm:hhmm, remPad:remPad, remMins:remMins
-  });
-}
-function syncRem(){
-  clearTimeout(remT); remT=setTimeout(function(){
-    var items=remItems();
-    try{ if(window.YawmiNative&&YawmiNative.setTasks) YawmiNative.setTasks(items) }catch(e){}
-    var w=window.YAWMI&&YAWMI.worker; if(!w||/PASTE/.test(w)) return;
-    var sig=JSON.stringify(items);
-    if(sig===localStorage.getItem('yawmi_rsig')) return;
-    var cu=null; try{ cu=firebase.auth().currentUser }catch(e){}
-    if(!cu) return;
-    cu.getIdToken().then(function(tk){
-      return fetch(w+'/sync',{method:'POST',headers:{Authorization:'Bearer '+tk},body:JSON.stringify({items:items})}).then(function(r){
-        if(r.ok) localStorage.setItem('yawmi_rsig',sig);
-      });
-    }).catch(function(){});
-  },1500);
-}
+var SYNCX = SYNCX_M.sync({
+  PR:PR,
+  WRD:WRD,
+  addDays:addDays,
+  buildReminders:buildReminders,
+  get chain(){ return chain }, set chain(v){ chain = v },
+  get col(){ return col }, set col(v){ col = v },
+  conn:conn,
+  get days(){ return days }, set days(v){ days = v },
+  get dirty(){ return dirty }, set dirty(v){ dirty = v },
+  fetch:fetch,
+  firebase:firebase,
+  getDay:getDay,
+  glowC:glowC,
+  get goals(){ return goals }, set goals(v){ goals = v },
+  get gone(){ return gone }, set gone(v){ gone = v },
+  habEnd:habEnd,
+  hhmm:hhmm,
+  key:key,
+  get lastOk(){ return lastOk }, set lastOk(v){ lastOk = v },
+  get loadTimer(){ return loadTimer }, set loadTimer(v){ loadTimer = v },
+  localStorage:localStorage,
+  migrateImgs:migrateImgs,
+  get moms(){ return moms }, set moms(v){ moms = v },
+  norm:norm,
+  normMom:normMom,
+  parse:parse,
+  pending:pending,
+  ptimes:ptimes,
+  remMins:remMins,
+  remPad:remPad,
+  get remT(){ return remT }, set remT(v){ remT = v },
+  render:render,
+  get retry(){ return retry }, set retry(v){ retry = v },
+  saveLocal:saveLocal,
+  saveOutbox:saveOutbox,
+  setStatus:setStatus,
+  showStatus:showStatus,
+  get snapShown(){ return snapShown }, set snapShown(v){ snapShown = v },
+  get st(){ return st }, set st(v){ st = v },
+  get synced(){ return synced }, set synced(v){ synced = v },
+  get timers(){ return timers }, set timers(v){ timers = v },
+  get ver(){ return ver }, set ver(v){ ver = v },
+  window:window
+});
+function remItems(...a:any[]){ return (SYNCX.remItems as any)(...a) }
+function syncRem(...a:any[]){ return (SYNCX.syncRem as any)(...a) }
+function commit(...a:any[]){ return (SYNCX.commit as any)(...a) }
+function queue(...a:any[]){ return (SYNCX.queue as any)(...a) }
+function remoteOf(...a:any[]){ return (SYNCX.remoteOf as any)(...a) }
+function flush(...a:any[]){ return (SYNCX.flush as any)(...a) }
+function backoff(...a:any[]){ return (SYNCX.backoff as any)(...a) }
+function flushAll(...a:any[]){ return (SYNCX.flushAll as any)(...a) }
+function applySnapshot(...a:any[]){ return (SYNCX.applySnapshot as any)(...a) }
+function applySnapshot2(...a:any[]){ return (SYNCX.applySnapshot2 as any)(...a) }
+function initStore(...a:any[]){ return (SYNCX.initStore as any)(...a) }
+
 setTimeout(syncRem,6000);
-function commit(k){
-  var now=Date.now();
-  if(k==='state') st.u=now; else if(k==='goals') goals.u=now; else if(days[k]) days[k].u=now;
-  saveLocal(); queue(k); render(); if(/^\d{4}-/.test(k)||k==='goals') syncRem();
-}
-function queue(k){
-  dirty[k]=true; ver[k]=(ver[k]||0)+1; saveOutbox();
-  clearTimeout(timers[k]); timers[k]=setTimeout(function(){flush(k)},400); showStatus();
-}
-function remoteOf(k){
-  if(k==='goals') return {id:'goals',body:Object.assign({},goals)};
-  if(k==='state') return {id:'state',body:{rideStart:st.rideStart||null,rideEnd:st.rideEnd||null,seed1:!!st.seed1,u:st.u}};
-  if(k.indexOf('m:')===0){var m=moms[k.slice(2)]; return {id:'m-'+k.slice(2),del:!m,body:m&&JSON.parse(JSON.stringify(m))}}
-  return {id:'d-'+k,body:Object.assign({},norm(days[k]))};
-}
-function flush(k){
-  if(!col||!dirty[k]) return;          // not connected yet: the change stays in the outbox
-  var v=ver[k], r=remoteOf(k);
-  chain[k]=(chain[k]||Promise.resolve()).then(function(){
-    return r.del?col.doc(r.id).delete():col.doc(r.id).set(r.body);
-  }).then(function(){
-    if(ver[k]===v){delete dirty[k]; saveOutbox()}
-    lastOk=Date.now(); conn.lastUp=lastOk; retry.n=0; showStatus();
-  }).catch(function(){ backoff(k) });
-}
-function backoff(k){
-  retry.n++;
-  var ms=Math.min(300000,2000*Math.pow(2,Math.min(retry.n,8)))*(0.7+Math.random()*0.6);
-  clearTimeout(timers[k]); timers[k]=setTimeout(function(){flush(k)},ms);
-  setStatus('err','فشل الرفع، هيعيد المحاولة ('+pending()+')');
-}
-function flushAll(){retry.n=0; Object.keys(dirty).forEach(function(k){clearTimeout(timers[k]); flush(k)}); showStatus()}
 window.addEventListener('online',flushAll); window.addEventListener('offline',showStatus);
 document.addEventListener('visibilitychange',function(){if(!document.hidden) flushAll()});
-function applySnapshot(snap){
-  try{applySnapshot2(snap); migrateImgs()}catch(e){setStatus('err','مشكلة في قراءة البيانات')}
-}
-function applySnapshot2(snap){
-  var before=JSON.stringify([days,goals,st,moms]), wasSynced=synced, fromCache=snap.metadata&&snap.metadata.fromCache;
-  var seen: any = {}, behind: any = {};
-  snap.docs.forEach(function(doc){
-    var id=doc.id, data=JSON.parse(JSON.stringify(doc.data()||{})), u=(typeof data.u==='number')?data.u:0, k, cur, apply, mid;
-    if(id==='goals'){k='goals'; cur=goals.u||0; apply=function(){goals=Object.assign({pray:5,taskRate:80},data)}}
-    else if(id==='state'){k='state'; cur=st.u||0; apply=function(){st={rideStart:(typeof data.rideStart==='number')?data.rideStart:null,rideEnd:(typeof data.rideEnd==='number')?data.rideEnd:null,seed1:!!data.seed1,u:u}}}
-    else if(id.indexOf('m-')===0){mid=id.slice(2); k='m:'+mid; seen[k]=1; if(gone[mid]) return; cur=moms[mid]?(moms[mid].u||0):-1; apply=function(){moms[mid]=normMom(data,mid)}}
-    else if(id.indexOf('d-')===0){k=id.slice(2); cur=days[k]?(days[k].u||0):-1; apply=function(){days[k]=norm(data)}}
-    else return;
-    seen[k]=1;
-    if(dirty[k]) return;                 // a snapshot never overwrites a change that is still waiting to upload
-    if(u>=cur) apply(); else behind[k]=1;
-  });
-  if(!fromCache){
-    if(!synced){
-      Object.keys(days).forEach(function(k){ if(!seen[k]||behind[k]) queue(k) });
-      if((!seen.goals||behind.goals)&&goals.u) queue('goals');
-      if((!seen.state||behind.state)&&st.u) queue('state');
-      Object.keys(moms).forEach(function(i){ var mk='m:'+i; if(!seen[mk]||behind[mk]) queue(mk) });
-      if(!st.seed1){st.seed1=true; st.u=Date.now(); queue('state')}
-    }else Object.keys(moms).forEach(function(i){ if(!seen['m:'+i]&&!dirty['m:'+i]&&Date.now()-(moms[i].u||0)>60000) delete moms[i] });
-    Object.keys(gone).forEach(function(i){ if(!seen['m:'+i]&&!dirty['m:'+i]) delete gone[i] });
-    synced=true; lastOk=Date.now(); clearTimeout(loadTimer); saveOutbox(); flushAll();
-  }
-  saveLocal();
-  if(!snapShown||JSON.stringify([days,goals,st,moms])!==before){snapShown=true; render()}
-}
 var snapShown=false;
-function initStore(){
-  var c=window.claude;
-  if(!c||!c.use){setStatus('err','على الجهاز بس'); return}
-  loadTimer=setTimeout(function(){ if(!synced) setStatus('err','مش قادر يتصل، بيانات الجهاز بس') },10000);
-  Promise.all([c.use('db'),c.use('user')]).then(function(r){
-    var db=r[0], user=r[1];
-    if(!db||!user){setStatus('err','على الجهاز بس'); clearTimeout(loadTimer); return}
-    return user.id().then(function(id){
-      if(!id){setStatus('err','سجّل دخول عشان المزامنة'); clearTimeout(loadTimer); return}
-      col=db.collection('data/users/'+id);
-      col.onSnapshot(applySnapshot,function(){setStatus('err','فشل الاتصال، بيانات الجهاز بس')});
-    });
-  }).catch(function(){setStatus('err','على الجهاز بس'); clearTimeout(loadTimer)});
-}

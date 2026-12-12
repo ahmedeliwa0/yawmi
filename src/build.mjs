@@ -69,6 +69,7 @@ import * as STUDYVIEWX from './screens/studyview';
 import * as HABVIEWX from './screens/habitsview';
 import * as GOALSX2M from './screens/goalsview';
 import * as IMGX_M from './data/imgstore';
+import * as SYNCX_M from './data/sync';
 import * as CMDBAR_M from './screens/cmdbar';
 import * as RENDERX_M from './screens/render';
 import * as M from './screens/moments';

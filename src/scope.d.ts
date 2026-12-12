@@ -81,6 +81,7 @@ declare var HABITSX: any;
 declare var HABVIEWX: any;
 declare var GOALSX2M: any;
 declare var IMGX_M: any;
+declare var SYNCX_M: any;
 declare var CMDBAR_M: any;
 declare var RENDERX_M: any;
 declare var RENDERX: any;
