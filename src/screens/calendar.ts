@@ -92,7 +92,7 @@ function calView(){
         return '<option value="'+P.esc(c.id)+'"'+(tg&&String(c.id)===String(tg.id)?' selected':'')+(c.writable?'':' disabled')+'>'+P.esc(P.calLabel(c))+'</option>'}).join('')+'</select>'+
         '<button class="btn ghost sm" data-act="calpick" data-arg="0" style="margin-top:8px">خليه زي ما هو</button>':
         (tg?'<div class="muted" style="font-size:13px;margin-top:10px">هيتحفظ في: '+P.esc(P.calLabel(tg))+(P.CAL.cals.length>1?' <button class="btn ghost sm" data-act="calpick" data-arg="1">تغيير</button>':'')+'</div>':''))+
-      '<div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="calsave">'+(P.CAL.saving?'بينزل…':'أضف الموعد')+'</button><button class="btn" style="flex:1" data-act="caladdclose">إلغاء</button></div>'+
+      '<div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="calsave"'+(P.CAL.saving?' disabled':'')+'>'+(P.CAL.saving?'بينزل…':'أضف الموعد')+'</button><button class="btn" style="flex:1" data-act="caladdclose">إلغاء</button></div>'+
       '<div class="muted" style="font-size:12px;margin-top:8px">الموعد بيتحفظ في تقويم الفون نفسه، فهيظهر في أي تطبيق تقويم عندك.</div></div>';
   }else{
     h+='<div class="card caladd"><button class="btn primary" data-act="caladdopen" style="width:100%">+ إضافة موعد</button></div>';

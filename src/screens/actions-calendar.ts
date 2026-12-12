@@ -39,6 +39,7 @@ export function calActions(D: CalActionDeps) {
     caladdclose:function(){D.CAL.add=false; D.render()},
     caldur:function(a){D.CAL.dur=+a||60; D.render()},
     calsave:function(){
+      if(D.CAL.saving) return;
       if(!D.calNative()||!D.CAL.granted){D.toast('التقويم مش متاح هنا'); return}
       var t=(D.val('caT')||'').trim();
       if(!t){var e=D.gid('caT'); if(e) e.focus(); D.toast('اكتب اسم الموعد'); return}

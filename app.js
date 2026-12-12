@@ -5358,7 +5358,7 @@ function calendarPage(P) {
         return '<button class="chip num" data-act="caldur" data-arg="' + x[0] + '" aria-pressed="' + (+P.CAL.dur === x[0]) + '">' + x[1] + "</button>";
       }).join("") + "</div>" + (P.CAL.cals.length > 1 && P.ui.calPick ? '<label class="field-label" for="caC" style="margin-top:10px">التقويم</label><select id="caC">' + P.CAL.cals.map(function(c) {
         return '<option value="' + P.esc(c.id) + '"' + (tg && String(c.id) === String(tg.id) ? " selected" : "") + (c.writable ? "" : " disabled") + ">" + P.esc(P.calLabel(c)) + "</option>";
-      }).join("") + '</select><button class="btn ghost sm" data-act="calpick" data-arg="0" style="margin-top:8px">خليه زي ما هو</button>' : tg ? '<div class="muted" style="font-size:13px;margin-top:10px">هيتحفظ في: ' + P.esc(P.calLabel(tg)) + (P.CAL.cals.length > 1 ? ' <button class="btn ghost sm" data-act="calpick" data-arg="1">تغيير</button>' : "") + "</div>" : "") + '<div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="calsave">' + (P.CAL.saving ? "بينزل…" : "أضف الموعد") + '</button><button class="btn" style="flex:1" data-act="caladdclose">إلغاء</button></div><div class="muted" style="font-size:12px;margin-top:8px">الموعد بيتحفظ في تقويم الفون نفسه، فهيظهر في أي تطبيق تقويم عندك.</div></div>';
+      }).join("") + '</select><button class="btn ghost sm" data-act="calpick" data-arg="0" style="margin-top:8px">خليه زي ما هو</button>' : tg ? '<div class="muted" style="font-size:13px;margin-top:10px">هيتحفظ في: ' + P.esc(P.calLabel(tg)) + (P.CAL.cals.length > 1 ? ' <button class="btn ghost sm" data-act="calpick" data-arg="1">تغيير</button>' : "") + "</div>" : "") + '<div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="calsave"' + (P.CAL.saving ? " disabled" : "") + ">" + (P.CAL.saving ? "بينزل…" : "أضف الموعد") + '</button><button class="btn" style="flex:1" data-act="caladdclose">إلغاء</button></div><div class="muted" style="font-size:12px;margin-top:8px">الموعد بيتحفظ في تقويم الفون نفسه، فهيظهر في أي تطبيق تقويم عندك.</div></div>';
     } else {
       h += '<div class="card caladd"><button class="btn primary" data-act="caladdopen" style="width:100%">+ إضافة موعد</button></div>';
     }
@@ -5500,6 +5500,7 @@ function calActions(D) {
       D.render();
     },
     calsave: function() {
+      if (D.CAL.saving) return;
       if (!D.calNative() || !D.CAL.granted) {
         D.toast("التقويم مش متاح هنا");
         return;
