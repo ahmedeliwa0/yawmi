@@ -1,5 +1,5 @@
 importScripts('config.js?v=5');
-var V='yawmi-v114', SHELL=['./','index.html','app.js','map.js','shim.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+var V='yawmi-v115', SHELL=['./','index.html','app.js','map.js','shim.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return c.addAll(SHELL)}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x!==V}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){
@@ -7,10 +7,10 @@ self.addEventListener('fetch',function(e){
   var u=new URL(r.url);
   if(u.origin!==location.origin){
     if(u.href.indexOf('gstatic.com/firebasejs')<0) return;
-    e.respondWith(caches.match(r).then(function(m){return m||fetch(r).then(function(res){var cp=res.clone(); caches.open(V).then(function(c){c.put(r,cp)}); return res})}));
+    e.respondWith(caches.match(r).then(function(m){return m||fetch(r).then(function(res){if(res&&res.ok){var cp=res.clone(); caches.open(V).then(function(c){c.put(r,cp)})} return res})}));
     return;
   }
-  e.respondWith(fetch(r,{cache:'no-cache'}).then(function(res){var cp=res.clone(); caches.open(V).then(function(c){c.put(r,cp)}); return res}).catch(function(){return caches.match(r).then(function(m){return m||caches.match('index.html')})}));
+  e.respondWith(fetch(r,{cache:'no-cache'}).then(function(res){if(res&&res.ok){var cp=res.clone(); caches.open(V).then(function(c){c.put(r,cp)})} return res}).catch(function(){return caches.match(r).then(function(m){return m||caches.match('index.html')})}));
 });
 /* /last is closed to anonymous callers; this worker proves it is a registered
    subscriber by sending the SHA-256 of its own push endpoint. */
