@@ -60,14 +60,20 @@ var fb, auth, fs, ready=new Promise(function(ok){
         }catch(e){}
       }
       setTimeout(prefill,400);
-      var M={'auth/invalid-credential':'البريد أو كلمة السر غلط','auth/wrong-password':'كلمة السر غلط','auth/user-not-found':'الحساب مش موجود','auth/invalid-email':'البريد غير صحيح','auth/email-already-in-use':'الحساب موجود، اضغط دخول','auth/weak-password':'كلمة السر لازم 6 حروف أو أكتر','auth/missing-password':'اكتب كلمة السر','auth/operation-not-allowed':'تسجيل الدخول بالبريد مش مفعّل في Firebase','auth/network-request-failed':'مفيش اتصال بالنت'};
+      var M={'auth/invalid-credential':'البريد أو كلمة السر غلط','auth/wrong-password':'كلمة السر غلط','auth/user-not-found':'الحساب مش موجود','auth/invalid-email':'البريد غير صحيح','auth/email-already-in-use':'الحساب موجود، اضغط دخول','auth/weak-password':'كلمة السر لازم 6 حروف أو أكتر','auth/missing-password':'اكتب كلمة السر','auth/operation-not-allowed':'تسجيل الدخول بالبريد مش مفعّل في Firebase','auth/too-many-requests':'محاولات كتير. استنى شوية وجرّب تاني','auth/network-request-failed':'مفيش اتصال بالنت'};
+      var signingIn=false, loginButton=document.getElementById('lgI'), createButton=document.getElementById('lgN');
       function go(create){
+        if(signingIn) return;
         var m=document.getElementById('lgM'), e=document.getElementById('lgE').value.trim(), p=document.getElementById('lgP').value;
+        signingIn=true; loginButton.disabled=createButton.disabled=true;
         m.textContent='...';
         (create?auth.createUserWithEmailAndPassword(e,p):auth.signInWithEmailAndPassword(e,p)).then(function(){
           try{ localStorage.setItem('yawmi.lastEmail',e) }catch(x){}
           try{ if(window.YawmiSecure&&window.YawmiSecure.set) window.YawmiSecure.set(p) }catch(x){}
-        }).catch(function(x){m.textContent=M[x.code]||x.code||x.message; sd('login: '+(x.code||x.message),1)});
+        }).catch(function(x){
+          signingIn=false; loginButton.disabled=createButton.disabled=false;
+          m.textContent=M[x.code]||x.code||x.message; sd('login: '+(x.code||x.message),1);
+        });
       }
       var lf=document.getElementById('lgF');
       if(lf) lf.addEventListener('submit',function(ev){ev.preventDefault(); go(false)});
