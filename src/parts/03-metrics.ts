@@ -4,8 +4,6 @@ var MET_DEPS:any = {
   todayKey:todayKey, weekStart:weekStart, addDays:addDays, parse:parse, MONTHS:MONTHS, p2:p2, r2:r2, rideW:rideW, prayN:function(d){ return prayN(d) }, wdN:function(d){ return wdN(d) }, habsActive:function(k){ return habsActive(k) }, dsc:function(k){ return dsc(k) }, daysIn:daysIn, elapsedN:function(d){ return elapsedN(d) },
   get goals(){ return goals }, get days(){ return days }
 };
-var DEF = MET.M_DEF;
-function gBase(){ return MET.mGBase(MET_DEPS) }
 function pick(map,k){ return MET.mPick(MET_DEPS,map,k) }
 function gw(k){ return MET.mGw(MET_DEPS,k) }
 function pKey(mode,a){ return MET.mPKey(MET_DEPS,mode,a) }
@@ -52,7 +50,6 @@ function setGoal(f,v){
 
 
 
-function funStrip(A,per){return '<div class="funstrip">🚲 الرحلات '+per+': '+(A.rides?'<b class="num">'+num(A.bikeKm)+' كم</b> · <b class="num">'+hrs(A.bikeMin)+'</b> · <span class="num">'+A.rides+' '+rideW(A.rides)+'</span>':'مفيش رحلات')+'</div>'}
 /* ---------- trip measurement: distance and average speed straight from the GPS ---------- */
 var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null,warn:'',hint:'',diag:null,endWhy:'',path:[],npath:''};
 var TRIP_KEY='yawmi.trip';
@@ -67,22 +64,11 @@ var TRIP_DEPS:any = {
   uid:uid, r2:r2, p2:p2
 };
 function tripNative(){ return TRIPX.tNative(TRIP_DEPS) }
-function tripDiag(){ return TRIPX.tDiag(TRIP_DEPS) }
-function tripApply(r){ return TRIPX.tApply(TRIP_DEPS,r) }
 function tripStatus(cb?){ return TRIPX.tStatus(TRIP_DEPS,cb) }
-function tripReadDiag(){ return TRIPX.tReadDiag(TRIP_DEPS) }
 function tripZeroWhy(){ return TRIPX.tZeroWhy(TRIP_DEPS) }
 function tripEnd(cb){ return TRIPX.tEnd(TRIP_DEPS,cb) }
-function tripKm(){ return TRIPX.tKm(TRIP_DEPS) }
-function tripElapsed(){ return TRIPX.tElapsed(TRIP_DEPS) }
-function tripAvg(){ return TRIPX.tAvg(TRIP_DEPS) }
-function tripRad(x){ return TRIPX.tRad(TRIP_DEPS,x) }
-function tripM(a,b){ return TRIPX.tM(TRIP_DEPS,a,b) }
 function tripSave(){ return TRIPX.tSave(TRIP_DEPS) }
 function tripLoad(){ return TRIPX.tLoad(TRIP_DEPS) }
-function tripPathAdd(lat,lon){ return TRIPX.tPathAdd(TRIP_DEPS,lat,lon) }
-function tripFix(lat,lon,acc,ts){ return TRIPX.tFix(TRIP_DEPS,lat,lon,acc,ts) }
-function tripNote(){ return TRIPX.tNote(TRIP_DEPS) }
 function tripStop(){ return TRIPX.tStop(TRIP_DEPS) }
 function tripPull(){ return TRIPX.tPull(TRIP_DEPS) }
 function tripWatch(fresh){ return TRIPX.tWatch(TRIP_DEPS,fresh) }

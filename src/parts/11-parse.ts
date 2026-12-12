@@ -41,11 +41,6 @@ function cmdPick(list){ return FIND.cmdPick(list) }
    «الغلي» معناها «الغي»، و«النهاردم» معناها «النهارده». بنصلّح بس لما الكلمة قريبة
    جدًا من كلمة أمر معروفة، وفعل قريب بنصلّحه بس لو في أول الجملة أو بعد رابط،
    عشان مانلمسش اسم زي «شاي غلي». */
-var CMD_VLEX = ['الغي', 'الغى', 'الغاء', 'الغيه', 'كنسل', 'كانسل', 'امسح', 'امسحي', 'احذف', 'شيل', 'شيلها',
-  'ضيف', 'ضيفلي', 'اضف', 'اضيف', 'زود', 'زودلي', 'حط', 'حطلي', 'سجل', 'سجللي', 'اعمل', 'خلي', 'عايز', 'عاوز',
-  'فكرني', 'ذكرني', 'نبهني', 'افتكرني', 'خلصت', 'خلص', 'علم', 'عملتها', 'تم', 'غير', 'عدل', 'اجل', 'مد', 'قدم',
-  'افتح', 'افتحلي', 'وريني', 'وديني', 'خدني', 'روح', 'خش', 'ادخل', 'اذهب', 'صرفت', 'دفعت', 'اشتريت', 'صرف', 'دفع', 'عرض'];
-var CMD_WLEX = ['النهارده', 'بكره', 'امبارح', 'غدا'];
 /* عنوان مهمة/موعد مينفعش يكون كلمة أمر أو قريبة منها: «ضيف الغلي» مش مهمة اسمها الغلي */
 /* how a plan is worded lives in src/bar/planwords.ts */
 var PLANW = PLANWORDS.planWords({ CMD_SECNAME:CMD_SECNAME, get cmdClockTxt(){ return cmdClockTxt }, get cmdClockWords(){ return cmdClockWords }, cmdDayPhrase:function(k){ return cmdDayPhrase(k) }, get cmdDigits(){ return cmdDigits }, cmdNoun:function(k){ return cmdNoun(k) }, get cmdTimeFromMs(){ return cmdTimeFromMs }, get cmdTimeFromR(){ return cmdTimeFromR }, getDay:getDay });

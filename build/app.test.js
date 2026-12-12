@@ -3448,7 +3448,7 @@ function calendarPage(P) {
     return e && e.target;
   }
   var LS2 = "yawmi.v1";
-  var APP_VER = { name: "0.1.96" };
+  var APP_VER = { name: "0.1.97" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -3752,63 +3752,6 @@ function calendarPage(P) {
   function cmdPick(list) {
     return FIND.cmdPick(list);
   }
-  var CMD_VLEX = [
-    "الغي",
-    "الغى",
-    "الغاء",
-    "الغيه",
-    "كنسل",
-    "كانسل",
-    "امسح",
-    "امسحي",
-    "احذف",
-    "شيل",
-    "شيلها",
-    "ضيف",
-    "ضيفلي",
-    "اضف",
-    "اضيف",
-    "زود",
-    "زودلي",
-    "حط",
-    "حطلي",
-    "سجل",
-    "سجللي",
-    "اعمل",
-    "خلي",
-    "عايز",
-    "عاوز",
-    "فكرني",
-    "ذكرني",
-    "نبهني",
-    "افتكرني",
-    "خلصت",
-    "خلص",
-    "علم",
-    "عملتها",
-    "تم",
-    "غير",
-    "عدل",
-    "اجل",
-    "مد",
-    "قدم",
-    "افتح",
-    "افتحلي",
-    "وريني",
-    "وديني",
-    "خدني",
-    "روح",
-    "خش",
-    "ادخل",
-    "اذهب",
-    "صرفت",
-    "دفعت",
-    "اشتريت",
-    "صرف",
-    "دفع",
-    "عرض"
-  ];
-  var CMD_WLEX = ["النهارده", "بكره", "امبارح", "غدا"];
   var PLANW = planWords({ CMD_SECNAME: CMD_SECNAME2, get cmdClockTxt() {
     return cmdClockTxt;
   }, get cmdClockWords() {

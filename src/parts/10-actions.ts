@@ -315,31 +315,6 @@ function initScrollers(){
   document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
   document.addEventListener('click',function(e){if(Date.now()-(window._pcMoved||0)<350&&tgt(e).closest&&tgt(e).closest('.pcw svg')){e.stopPropagation(); e.preventDefault()}},true);
 })();
-function initScrollersOld(){
-  Array.prototype.forEach.call(document.querySelectorAll('.pcs'),function(sc){
-    var id=sc.getAttribute('data-sc'), w=sc.closest('.pcw'), sl=w&&w.querySelector('.pc-sl'), c=CH[id]; if(!sl||!c) return;
-    var max=sc.scrollWidth-sc.clientWidth;
-    if(max<=2){sl.style.display='none'; return}
-    var sel=ui.cs[id]!=null?ui.cs[id]:0;
-    sc.scrollLeft=Math.max(0,Math.min(max,c.W-c.pr-c.slot*(sel+0.5)-sc.clientWidth/2));
-    sl.style.setProperty('--tw',Math.max(40,Math.round(sl.clientWidth*sc.clientWidth/sc.scrollWidth))+'px');
-    sl.value=Math.round(sc.scrollLeft/max*1000);
-    var lock=false;
-    var snapT=null;
-    sc.addEventListener('scroll',function(){
-      if(!lock) sl.value=Math.round(sc.scrollLeft/max*1000);
-      var i=Math.floor((c.W-c.pr-(sc.scrollLeft+sc.clientWidth/2))/c.slot); i=Math.max(0,Math.min(c.items.length-1,i));
-      pickBar(w,i);
-      clearTimeout(snapT);
-      snapT=setTimeout(function(){
-        if(lock) return;
-        var tx=Math.max(0,Math.min(max,c.W-c.pr-c.slot*(i+0.5)-sc.clientWidth/2));
-        if(Math.abs(tx-sc.scrollLeft)>1) sc.scrollTo({left:tx,behavior:'smooth'});
-      },140);
-    });
-    sl.addEventListener('input',function(){lock=true; sc.scrollLeft=sl.value/1000*max; requestAnimationFrame(function(){lock=false})});
-  });
-}
 document.addEventListener('mousedown',function(e){
   var b=tgt(e).closest&&tgt(e).closest('[data-act="saveride"],[data-act="addtask"],[data-act="addnote"]');
   if(b) e.preventDefault();
@@ -475,18 +450,5 @@ function cmdLearnList(){ return LRN.cmdLearnList(LEARN_DEPS) }
 
 function cmdLearnSave(){ try { localStorage.setItem('yawmi.cmdlearn', JSON.stringify(CMDLEARN)) } catch (e) {} }
 
-function cmdLearnSet(s, kind, value, label){
-  if (!CMDLEARN_ON) return;
-  var key = cmdNorm(s);
-  if (!key || !kind || value == null || value === '') return;
-  CMDLEARN[key] = { kind: kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
-  var keys = Object.keys(CMDLEARN);
-  if (keys.length > 120) {
-    keys.sort(function (a, b) { return (CMDLEARN[a].t || 0) - (CMDLEARN[b].t || 0) });
-    delete CMDLEARN[keys[0]];
-  }
-  cmdLearnSave();
-}
 function cmdLearnDel(key){ if (CMDLEARN[key]) { delete CMDLEARN[key]; cmdLearnSave() } }
 
-function cmdHas(s, words){ return new RegExp('(^|\\s)(?:' + words + ')(?=\\s|$)').test(s) }
