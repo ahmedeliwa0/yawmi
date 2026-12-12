@@ -590,7 +590,7 @@ function planWords(P) {
 }
 
 // src/bar/when.ts
-var MONTH = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+var MONTH = MONTHS;
 var WDAY = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
 function cmdDigits(x) {
   return String(x).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(+d));
@@ -7103,7 +7103,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.97" };
+  var APP_VER = { name: "0.1.98" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -7557,10 +7557,6 @@ function campActions(P) {
       return days;
     }
   };
-  var DEF = M_DEF;
-  function gBase() {
-    return mGBase(MET_DEPS);
-  }
   function pick(map, k) {
     return mPick(MET_DEPS, map, k);
   }
@@ -7623,11 +7619,6 @@ function campActions(P) {
     goals.u = Date.now();
     saveLocal2();
   }
-  function funStrip(A, per) {
-    return '<div class="funstrip">🚲 الرحلات ' + per + ": " + (A.rides ? '<b class="num">' + num(A.bikeKm) + ' كم</b> · <b class="num">' + hrs(A.bikeMin) + '</b> · <span class="num">' + A.rides + " " + rideW(A.rides) + "</span>" : "مفيش رحلات") + "</div>";
-  }
-  var TRIP = { on: false, dist: 0, last: null, pts: 0, acc: null, fixAt: 0, err: "", src: "", web: null, warn: "", hint: "", diag: null, endWhy: "", path: [], npath: "" };
-  var TRIP_KEY = "yawmi.trip";
   var TRIP = { on: false, dist: 0, last: null, pts: 0, acc: null, fixAt: 0, err: "", src: "", web: null, warn: "", hint: "", diag: null, endWhy: "", path: [], npath: "" };
   var TRIP_KEY = "yawmi.trip";
   var TRIP_DEPS = {
@@ -7661,17 +7652,8 @@ function campActions(P) {
   function tripNative() {
     return tNative(TRIP_DEPS);
   }
-  function tripDiag() {
-    return tDiag(TRIP_DEPS);
-  }
-  function tripApply(r) {
-    return tApply(TRIP_DEPS, r);
-  }
   function tripStatus(cb) {
     return tStatus(TRIP_DEPS, cb);
-  }
-  function tripReadDiag() {
-    return tReadDiag(TRIP_DEPS);
   }
   function tripZeroWhy() {
     return tZeroWhy(TRIP_DEPS);
@@ -7679,35 +7661,11 @@ function campActions(P) {
   function tripEnd(cb) {
     return tEnd(TRIP_DEPS, cb);
   }
-  function tripKm() {
-    return tKm(TRIP_DEPS);
-  }
-  function tripElapsed() {
-    return tElapsed(TRIP_DEPS);
-  }
-  function tripAvg() {
-    return tAvg(TRIP_DEPS);
-  }
-  function tripRad(x) {
-    return tRad(TRIP_DEPS, x);
-  }
-  function tripM(a, b) {
-    return tM(TRIP_DEPS, a, b);
-  }
   function tripSave() {
     return tSave(TRIP_DEPS);
   }
   function tripLoad() {
     return tLoad(TRIP_DEPS);
-  }
-  function tripPathAdd(lat, lon) {
-    return tPathAdd(TRIP_DEPS, lat, lon);
-  }
-  function tripFix(lat, lon, acc, ts) {
-    return tFix(TRIP_DEPS, lat, lon, acc, ts);
-  }
-  function tripNote() {
-    return tNote(TRIP_DEPS);
   }
   function tripStop() {
     return tStop(TRIP_DEPS);
@@ -8239,9 +8197,6 @@ function campActions(P) {
     }
   };
   var SPC2 = SPC, WRD2 = WRD, PR2 = PR;
-  function spName(c) {
-    return calcSpName(CALC_DEPS, c);
-  }
   function spTotal(d) {
     return calcSpTotal(CALC_DEPS, d);
   }
@@ -10100,42 +10055,6 @@ function campActions(P) {
       }
     }, true);
   })();
-  function initScrollersOld() {
-    Array.prototype.forEach.call(document.querySelectorAll(".pcs"), function(sc) {
-      var id = sc.getAttribute("data-sc"), w = sc.closest(".pcw"), sl = w && w.querySelector(".pc-sl"), c = CH[id];
-      if (!sl || !c) return;
-      var max = sc.scrollWidth - sc.clientWidth;
-      if (max <= 2) {
-        sl.style.display = "none";
-        return;
-      }
-      var sel = ui.cs[id] != null ? ui.cs[id] : 0;
-      sc.scrollLeft = Math.max(0, Math.min(max, c.W - c.pr - c.slot * (sel + 0.5) - sc.clientWidth / 2));
-      sl.style.setProperty("--tw", Math.max(40, Math.round(sl.clientWidth * sc.clientWidth / sc.scrollWidth)) + "px");
-      sl.value = Math.round(sc.scrollLeft / max * 1e3);
-      var lock = false;
-      var snapT = null;
-      sc.addEventListener("scroll", function() {
-        if (!lock) sl.value = Math.round(sc.scrollLeft / max * 1e3);
-        var i = Math.floor((c.W - c.pr - (sc.scrollLeft + sc.clientWidth / 2)) / c.slot);
-        i = Math.max(0, Math.min(c.items.length - 1, i));
-        pickBar(w, i);
-        clearTimeout(snapT);
-        snapT = setTimeout(function() {
-          if (lock) return;
-          var tx = Math.max(0, Math.min(max, c.W - c.pr - c.slot * (i + 0.5) - sc.clientWidth / 2));
-          if (Math.abs(tx - sc.scrollLeft) > 1) sc.scrollTo({ left: tx, behavior: "smooth" });
-        }, 140);
-      });
-      sl.addEventListener("input", function() {
-        lock = true;
-        sc.scrollLeft = sl.value / 1e3 * max;
-        requestAnimationFrame(function() {
-          lock = false;
-        });
-      });
-    });
-  }
   document.addEventListener("mousedown", function(e) {
     var b = tgt(e).closest && tgt(e).closest('[data-act="saveride"],[data-act="addtask"],[data-act="addnote"]');
     if (b) e.preventDefault();
@@ -10419,28 +10338,11 @@ function campActions(P) {
     } catch (e) {
     }
   }
-  function cmdLearnSet(s, kind, value, label) {
-    if (!CMDLEARN_ON) return;
-    var key3 = cmdNorm2(s);
-    if (!key3 || !kind || value == null || value === "") return;
-    CMDLEARN2[key3] = { kind, value: String(value), label: String(label || value), t: Date.now(), raw: String(s) };
-    var keys = Object.keys(CMDLEARN2);
-    if (keys.length > 120) {
-      keys.sort(function(a, b) {
-        return (CMDLEARN2[a].t || 0) - (CMDLEARN2[b].t || 0);
-      });
-      delete CMDLEARN2[keys[0]];
-    }
-    cmdLearnSave();
-  }
   function cmdLearnDel(key3) {
     if (CMDLEARN2[key3]) {
       delete CMDLEARN2[key3];
       cmdLearnSave();
     }
-  }
-  function cmdHas(s, words) {
-    return new RegExp("(^|\\s)(?:" + words + ")(?=\\s|$)").test(s);
   }
   var CMD_NUMW2 = CMD_NUMW, CMD_SECS2 = CMD_SECS, CMD_SECNAME2 = CMD_SECNAME, CMD_WDS2 = CMD_WDS;
   var cmdNumConvert2 = cmdNumConvert, cmdLoose2 = cmdLoose, cmdRe2 = cmdRe, cmdCat2 = cmdCat, cmdStripRaw2 = cmdStripRaw;
@@ -10502,63 +10404,6 @@ function campActions(P) {
   function cmdPick(list) {
     return FIND.cmdPick(list);
   }
-  var CMD_VLEX = [
-    "الغي",
-    "الغى",
-    "الغاء",
-    "الغيه",
-    "كنسل",
-    "كانسل",
-    "امسح",
-    "امسحي",
-    "احذف",
-    "شيل",
-    "شيلها",
-    "ضيف",
-    "ضيفلي",
-    "اضف",
-    "اضيف",
-    "زود",
-    "زودلي",
-    "حط",
-    "حطلي",
-    "سجل",
-    "سجللي",
-    "اعمل",
-    "خلي",
-    "عايز",
-    "عاوز",
-    "فكرني",
-    "ذكرني",
-    "نبهني",
-    "افتكرني",
-    "خلصت",
-    "خلص",
-    "علم",
-    "عملتها",
-    "تم",
-    "غير",
-    "عدل",
-    "اجل",
-    "مد",
-    "قدم",
-    "افتح",
-    "افتحلي",
-    "وريني",
-    "وديني",
-    "خدني",
-    "روح",
-    "خش",
-    "ادخل",
-    "اذهب",
-    "صرفت",
-    "دفعت",
-    "اشتريت",
-    "صرف",
-    "دفع",
-    "عرض"
-  ];
-  var CMD_WLEX = ["النهارده", "بكره", "امبارح", "غدا"];
   var PLANW = planWords({ CMD_SECNAME: CMD_SECNAME2, get cmdClockTxt() {
     return cmdClockTxt2;
   }, get cmdClockWords() {

@@ -6,7 +6,6 @@ var CALC_DEPS:any = {
   get days(){ return days }, get goals(){ return goals }
 };
 var SPC = K.SPC, WRD = K.WRD, PR = K.PR;
-function spName(c){ return K.calcSpName(CALC_DEPS,c) }
 function spTotal(d){ return K.calcSpTotal(CALC_DEPS,d) }
 function spGroups(ex){ return K.calcSpGroups(CALC_DEPS,ex) }
 function wdN(d){ return K.calcWdN(CALC_DEPS,d) }
