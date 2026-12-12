@@ -3415,6 +3415,154 @@ function imgStore(D) {
   return { readImg, idb, idbDo, imgPut, imgGet, imgDel, scaleImg, readImg2, assetsNs, delAsset, dataBlob, packFull, pumpUp, backfill, blobData, fullPhoto, collectPhotos, migrateImgs, commitMom };
 }
 
+// src/screens/cmdbar.ts
+function cmdBar(D) {
+  function cmdChipAdd(p) {
+    D.CMDHITN++;
+    D.CMDHITS["h" + D.CMDHITN] = p;
+    return "h" + D.CMDHITN;
+  }
+  function cmdRunPlan(p, lbl) {
+    if (p && p.p && p.label !== void 0) {
+      lbl = p.label;
+      p = p.p;
+    }
+    D.CMDPEND = null;
+    var label = lbl || p && p.label || "تمام";
+    D.cmdLogAdd({ w: "u", t: label });
+    var res;
+    try {
+      res = D.cmdDo(p);
+    } catch (e) {
+      res = { say: "مش قدرت أنفذ." };
+    }
+    cmdDone(label, res);
+  }
+  function cmdDrawChips() {
+    var el = D.gid("cmdChips");
+    if (!el) return;
+    var c = D.cmdChips();
+    el.innerHTML = c.map(D.cmdChipBtn).join("");
+    el.style.display = c.length ? "flex" : "none";
+  }
+  function cmdClear() {
+    if (typeof confirm === "function" && !confirm("تمسح المحادثة كلها؟")) return;
+    D.CMDLOG = [];
+    D.CMDPEND = null;
+    D.CMDLAST = null;
+    D.CMDCTX = [];
+    D.CMDUNDO = {};
+    D.CMDSEQ = 0;
+    D.CMDSLEARN = null;
+    D.CMDNOTE = null;
+    D.CMDAMB = null;
+    D.CMDSENT = "";
+    D.CMDASK = null;
+    D.CMDHITS = {};
+    D.CMDHITN = 0;
+    try {
+      localStorage.removeItem("yawmi.cmd");
+      localStorage.removeItem("yawmi.ctx");
+      localStorage.removeItem("yawmi.last");
+    } catch (e) {
+    }
+    D.cmdDrawLog();
+    D.toast("مسحت المحادثة.");
+  }
+  function cmdClose() {
+    var b = D.gid("cmdPage");
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    D.CMDGEAR = false;
+  }
+  function cmdOpen() {
+    cmdClose();
+    var mic = D.cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : "";
+    var box = document.createElement("div");
+    box.id = "cmdPage";
+    box.className = "chatpg";
+    box.setAttribute("dir", "rtl");
+    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div><div class="thread" id="cmdThread"></div><div class="lpanel" id="cmdLearn" hidden></div><div class="chatbar"><div class="qr" id="cmdChips"></div><div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off"><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
+    document.body.appendChild(box);
+    D.cmdDrawLog();
+    D.cmdDrawLearn();
+    setTimeout(function() {
+      var i = D.gid("cmdIn");
+      if (i) {
+        i.focus();
+        try {
+          i.selectionStart = i.selectionEnd = i.value.length;
+        } catch (e) {
+        }
+      }
+    }, 80);
+  }
+  function cmdWaitClear() {
+    for (var i = D.CMDLOG.length - 1; i >= 0; i--) if (D.CMDLOG[i] && D.CMDLOG[i].wait) D.CMDLOG.splice(i, 1);
+  }
+  function cmdDone(raw, res) {
+    try {
+      D.cmdCtxAdd(raw, res && res.say || "");
+    } catch (e) {
+    }
+    cmdFinish(res);
+  }
+  function cmdFinish(res) {
+    cmdWaitClear();
+    var say = String(res.say || "");
+    var m = { w: "a", t: say };
+    if (res.list && res.list.length > 1) {
+      m.list = res.list.slice();
+      m.head = res.head || "";
+      m.t = "";
+    }
+    var opts = D.cmdOptsFor();
+    if (opts) m.opts = opts;
+    D.cmdLogAdd(m);
+    if (res.undo) D.CMDUNDO[m.id] = res.undo;
+    if (D.CMDSLEARN) {
+      D.cmdLogAdd({ w: "a", t: "حفظت الجملة دي — المرة الجاية هنفذها على طول.", sys: 1 });
+      D.CMDSLEARN = null;
+    }
+    if (D.CMDNOTE) {
+      D.cmdLogAdd({ w: "a", t: D.CMDNOTE.t, sys: 1, act: D.CMDNOTE.act });
+      D.CMDNOTE = null;
+    }
+    try {
+      localStorage.setItem("yawmi.last", JSON.stringify(D.CMDLAST));
+    } catch (e) {
+    }
+    D.cmdDrawLog();
+    if (D.CMDGEAR) D.cmdDrawLearn();
+    if (res.close) {
+      cmdClose();
+      D.toast(say || "تمام");
+      return;
+    }
+    try {
+      D.hap(12);
+    } catch (e) {
+    }
+  }
+  function cmdAiReady() {
+    try {
+      return localStorage.getItem("yawmi.ai") !== "0" && !!cmdAiUrl();
+    } catch (e) {
+      return false;
+    }
+  }
+  function cmdAiUrl() {
+    try {
+      var u = localStorage.getItem("yawmi.ai.url");
+      if (u) return u;
+      var w = window.YAWMI && window.YAWMI.worker || "";
+      return w ? w.replace(/\/+$/, "") + "/ai" : "";
+    } catch (e) {
+      return "";
+    }
+  }
+  return { cmdChipAdd, cmdRunPlan, cmdDrawChips, cmdClear, cmdClose, cmdOpen, cmdWaitClear, cmdDone, cmdFinish, cmdAiReady, cmdAiUrl };
+}
+
 // src/screens/moments.ts
 function normMom(D, d, id) {
   d = d || {};
@@ -6544,7 +6692,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.94" };
+  var APP_VER = { name: "0.1.95" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -10392,62 +10540,126 @@ function campActions(P) {
     return cmdChipBtn(c, esc, cmdChipAdd);
   }
   var CMDHITS2 = {}, CMDHITN = 0;
-  function cmdChipAdd(p) {
-    CMDHITN++;
-    CMDHITS2["h" + CMDHITN] = p;
-    return "h" + CMDHITN;
+  var CMDBAR = cmdBar({
+    get CMDAMB() {
+      return CMDAMB;
+    },
+    set CMDAMB(v) {
+      CMDAMB = v;
+    },
+    get CMDASK() {
+      return CMDASK;
+    },
+    set CMDASK(v) {
+      CMDASK = v;
+    },
+    get CMDCTX() {
+      return CMDCTX;
+    },
+    set CMDCTX(v) {
+      CMDCTX = v;
+    },
+    get CMDGEAR() {
+      return CMDGEAR;
+    },
+    set CMDGEAR(v) {
+      CMDGEAR = v;
+    },
+    CMDHITN,
+    CMDHITS: CMDHITS2,
+    get CMDLAST() {
+      return CMDLAST;
+    },
+    set CMDLAST(v) {
+      CMDLAST = v;
+    },
+    get CMDLOG() {
+      return CMDLOG;
+    },
+    set CMDLOG(v) {
+      CMDLOG = v;
+    },
+    get CMDNOTE() {
+      return CMDNOTE;
+    },
+    set CMDNOTE(v) {
+      CMDNOTE = v;
+    },
+    get CMDPEND() {
+      return CMDPEND;
+    },
+    set CMDPEND(v) {
+      CMDPEND = v;
+    },
+    get CMDSENT() {
+      return CMDSENT;
+    },
+    set CMDSENT(v) {
+      CMDSENT = v;
+    },
+    get CMDSEQ() {
+      return CMDSEQ;
+    },
+    set CMDSEQ(v) {
+      CMDSEQ = v;
+    },
+    get CMDSLEARN() {
+      return CMDSLEARN;
+    },
+    set CMDSLEARN(v) {
+      CMDSLEARN = v;
+    },
+    get CMDUNDO() {
+      return CMDUNDO2;
+    },
+    set CMDUNDO(v) {
+      CMDUNDO2 = v;
+    },
+    cmdChipBtn: cmdChipBtn2,
+    cmdChips: cmdChips2,
+    cmdCtxAdd: cmdCtxAdd2,
+    cmdDo,
+    cmdDrawLearn: cmdDrawLearn2,
+    cmdDrawLog: cmdDrawLog3,
+    cmdLogAdd: cmdLogAdd3,
+    cmdOptsFor: cmdOptsFor2,
+    cmdVoiceReady: cmdVoiceReady2,
+    gid,
+    toast,
+    hap
+  });
+  function cmdChipAdd(...a) {
+    return CMDBAR.cmdChipAdd(...a);
   }
-  function cmdRunPlan(p, lbl) {
-    if (p && p.p && p.label !== void 0) {
-      lbl = p.label;
-      p = p.p;
-    }
-    CMDPEND = null;
-    var label = lbl || p && p.label || "تمام";
-    cmdLogAdd3({ w: "u", t: label });
-    var res;
-    try {
-      res = cmdDo(p);
-    } catch (e) {
-      res = { say: "مش قدرت أنفذ." };
-    }
-    cmdDone(label, res);
+  function cmdRunPlan(...a) {
+    return CMDBAR.cmdRunPlan(...a);
   }
-  function cmdDrawChips() {
-    var el = gid("cmdChips");
-    if (!el) return;
-    var c = cmdChips2();
-    el.innerHTML = c.map(cmdChipBtn2).join("");
-    el.style.display = c.length ? "flex" : "none";
+  function cmdDrawChips(...a) {
+    return CMDBAR.cmdDrawChips(...a);
   }
-  function cmdClear() {
-    if (typeof confirm === "function" && !confirm("تمسح المحادثة كلها؟")) return;
-    CMDLOG = [];
-    CMDPEND = null;
-    CMDLAST = null;
-    CMDCTX = [];
-    CMDUNDO2 = {};
-    CMDSEQ = 0;
-    CMDSLEARN = null;
-    CMDNOTE = null;
-    CMDAMB = null;
-    CMDSENT = "";
-    CMDASK = null;
-    CMDHITS2 = {};
-    CMDHITN = 0;
-    try {
-      localStorage.removeItem("yawmi.cmd");
-      localStorage.removeItem("yawmi.ctx");
-      localStorage.removeItem("yawmi.last");
-    } catch (e) {
-    }
-    cmdDrawLog3();
-    toast("مسحت المحادثة.");
+  function cmdClear(...a) {
+    return CMDBAR.cmdClear(...a);
   }
-  function cmdClose() {
-    var b = gid("cmdPage");
-    if (b && b.parentNode) b.parentNode.removeChild(b);
-    CMDGEAR = false;
+  function cmdClose(...a) {
+    return CMDBAR.cmdClose(...a);
+  }
+  function cmdOpen(...a) {
+    return CMDBAR.cmdOpen(...a);
+  }
+  function cmdWaitClear(...a) {
+    return CMDBAR.cmdWaitClear(...a);
+  }
+  function cmdDone(...a) {
+    return CMDBAR.cmdDone(...a);
+  }
+  function cmdFinish(...a) {
+    return CMDBAR.cmdFinish(...a);
+  }
+  function cmdAiReady(...a) {
+    return CMDBAR.cmdAiReady(...a);
+  }
+  function cmdAiUrl(...a) {
+    return CMDBAR.cmdAiUrl(...a);
   }
   var GEAR_DEPS = {
     gid,
@@ -10491,93 +10703,7 @@ function campActions(P) {
   function cmdVoice2() {
     return cmdVoice(VOICE_DEPS);
   }
-  function cmdOpen() {
-    cmdClose();
-    var mic = cmdVoiceReady2() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : "";
-    var box = document.createElement("div");
-    box.id = "cmdPage";
-    box.className = "chatpg";
-    box.setAttribute("dir", "rtl");
-    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div><div class="thread" id="cmdThread"></div><div class="lpanel" id="cmdLearn" hidden></div><div class="chatbar"><div class="qr" id="cmdChips"></div><div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off"><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
-    document.body.appendChild(box);
-    cmdDrawLog3();
-    cmdDrawLearn2();
-    setTimeout(function() {
-      var i = gid("cmdIn");
-      if (i) {
-        i.focus();
-        try {
-          i.selectionStart = i.selectionEnd = i.value.length;
-        } catch (e) {
-        }
-      }
-    }, 80);
-  }
   var CMDAMB = null;
-  function cmdWaitClear() {
-    for (var i = CMDLOG.length - 1; i >= 0; i--) if (CMDLOG[i] && CMDLOG[i].wait) CMDLOG.splice(i, 1);
-  }
-  function cmdDone(raw, res) {
-    try {
-      cmdCtxAdd2(raw, res && res.say || "");
-    } catch (e) {
-    }
-    cmdFinish(res);
-  }
-  function cmdFinish(res) {
-    cmdWaitClear();
-    var say = String(res.say || "");
-    var m = { w: "a", t: say };
-    if (res.list && res.list.length > 1) {
-      m.list = res.list.slice();
-      m.head = res.head || "";
-      m.t = "";
-    }
-    var opts = cmdOptsFor2();
-    if (opts) m.opts = opts;
-    cmdLogAdd3(m);
-    if (res.undo) CMDUNDO2[m.id] = res.undo;
-    if (CMDSLEARN) {
-      cmdLogAdd3({ w: "a", t: "حفظت الجملة دي — المرة الجاية هنفذها على طول.", sys: 1 });
-      CMDSLEARN = null;
-    }
-    if (CMDNOTE) {
-      cmdLogAdd3({ w: "a", t: CMDNOTE.t, sys: 1, act: CMDNOTE.act });
-      CMDNOTE = null;
-    }
-    try {
-      localStorage.setItem("yawmi.last", JSON.stringify(CMDLAST));
-    } catch (e) {
-    }
-    cmdDrawLog3();
-    if (CMDGEAR) cmdDrawLearn2();
-    if (res.close) {
-      cmdClose();
-      toast(say || "تمام");
-      return;
-    }
-    try {
-      hap(12);
-    } catch (e) {
-    }
-  }
-  function cmdAiReady() {
-    try {
-      return localStorage.getItem("yawmi.ai") !== "0" && !!cmdAiUrl();
-    } catch (e) {
-      return false;
-    }
-  }
-  function cmdAiUrl() {
-    try {
-      var u = localStorage.getItem("yawmi.ai.url");
-      if (u) return u;
-      var w = window.YAWMI && window.YAWMI.worker || "";
-      return w ? w.replace(/\/+$/, "") + "/ai" : "";
-    } catch (e) {
-      return "";
-    }
-  }
   var SAN_DEPS = {
     CMD_SECNAME: CMD_SECNAME2,
     cmdCat: cmdCat2,

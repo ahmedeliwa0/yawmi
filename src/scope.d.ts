@@ -81,6 +81,7 @@ declare var HABITSX: any;
 declare var HABVIEWX: any;
 declare var GOALSX2M: any;
 declare var IMGX_M: any;
+declare var CMDBAR_M: any;
 declare var GOALSX2: any;
 declare var CAMPSTATSX: any;
 declare var WHEREX: any;

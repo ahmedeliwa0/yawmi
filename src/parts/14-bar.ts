@@ -27,41 +27,51 @@ function cmdOptsFor(){ return C.cmdOptsFor(CMDPEND) }
 function cmdChips(){ return C.cmdChips(CMDLOG, cmdLearnList()) }
 function cmdChipBtn(c){ return C.cmdChipBtn(c, esc, cmdChipAdd) }
 var CMDHITS = {}, CMDHITN = 0;
-function cmdChipAdd(p){ CMDHITN++; CMDHITS['h' + CMDHITN] = p; return 'h' + CMDHITN }
+var CMDBAR = CMDBAR_M.cmdBar({
+  get CMDAMB(){ return CMDAMB }, set CMDAMB(v){ CMDAMB = v },
+  get CMDASK(){ return CMDASK }, set CMDASK(v){ CMDASK = v },
+  get CMDCTX(){ return CMDCTX }, set CMDCTX(v){ CMDCTX = v },
+  get CMDGEAR(){ return CMDGEAR }, set CMDGEAR(v){ CMDGEAR = v },
+  CMDHITN:CMDHITN,
+  CMDHITS:CMDHITS,
+  get CMDLAST(){ return CMDLAST }, set CMDLAST(v){ CMDLAST = v },
+  get CMDLOG(){ return CMDLOG }, set CMDLOG(v){ CMDLOG = v },
+  get CMDNOTE(){ return CMDNOTE }, set CMDNOTE(v){ CMDNOTE = v },
+  get CMDPEND(){ return CMDPEND }, set CMDPEND(v){ CMDPEND = v },
+  get CMDSENT(){ return CMDSENT }, set CMDSENT(v){ CMDSENT = v },
+  get CMDSEQ(){ return CMDSEQ }, set CMDSEQ(v){ CMDSEQ = v },
+  get CMDSLEARN(){ return CMDSLEARN }, set CMDSLEARN(v){ CMDSLEARN = v },
+  get CMDUNDO(){ return CMDUNDO }, set CMDUNDO(v){ CMDUNDO = v },
+  cmdChipBtn:cmdChipBtn,
+  cmdChips:cmdChips,
+  cmdCtxAdd:cmdCtxAdd,
+  cmdDo:cmdDo,
+  cmdDrawLearn:cmdDrawLearn,
+  cmdDrawLog:cmdDrawLog,
+  cmdLogAdd:cmdLogAdd,
+  cmdOptsFor:cmdOptsFor,
+  cmdVoiceReady:cmdVoiceReady,
+  gid:gid,
+  toast:toast,
+  hap:hap
+});
+function cmdChipAdd(...a:any[]){ return (CMDBAR.cmdChipAdd as any)(...a) }
+function cmdRunPlan(...a:any[]){ return (CMDBAR.cmdRunPlan as any)(...a) }
+function cmdDrawChips(...a:any[]){ return (CMDBAR.cmdDrawChips as any)(...a) }
+function cmdClear(...a:any[]){ return (CMDBAR.cmdClear as any)(...a) }
+function cmdClose(...a:any[]){ return (CMDBAR.cmdClose as any)(...a) }
+function cmdOpen(...a:any[]){ return (CMDBAR.cmdOpen as any)(...a) }
+function cmdWaitClear(...a:any[]){ return (CMDBAR.cmdWaitClear as any)(...a) }
+function cmdDone(...a:any[]){ return (CMDBAR.cmdDone as any)(...a) }
+function cmdFinish(...a:any[]){ return (CMDBAR.cmdFinish as any)(...a) }
+function cmdAiReady(...a:any[]){ return (CMDBAR.cmdAiReady as any)(...a) }
+function cmdAiUrl(...a:any[]){ return (CMDBAR.cmdAiUrl as any)(...a) }
+
 /* الدوسة على زرار بتنفذ الحاجة اللي اتخزنت معاه زي ما هي — مش بتعيد قراءة الكلام */
-function cmdRunPlan(p, lbl?){
-  if (p && p.p && p.label !== undefined) { lbl = p.label; p = p.p }
-  CMDPEND = null;
-  var label = lbl || (p && p.label) || 'تمام';
-  cmdLogAdd({ w: 'u', t: label });
-  var res;
-  try { res = cmdDo(p) } catch (e) { res = { say: 'مش قدرت أنفذ.' } }
-  cmdDone(label, res);
-}
-function cmdDrawChips(){
-  var el = gid('cmdChips');
-  if (!el) return;
-  var c = cmdChips();
-  el.innerHTML = c.map(cmdChipBtn).join('');
-  el.style.display = c.length ? 'flex' : 'none';
-}
 /* ---------- مسح الشات ----------
    بيمسح اللي شايفه وكمان الحالة المحفوظة اللي بتفضل بعد ما يقفل التطبيق:
    آخر أمر اتنفذ، سياق آخر الأدوار، السؤال المعلّق، والتراجع. من غير كده
    «امسح الشات» بيبقى منظر بس، والرد الجاي لسه شايف اللي قبله. */
-function cmdClear(){
-  if (typeof confirm === 'function' && !confirm('تمسح المحادثة كلها؟')) return;
-  CMDLOG = []; CMDPEND = null; CMDLAST = null; CMDCTX = []; CMDUNDO = {}; CMDSEQ = 0;
-  CMDSLEARN = null; CMDNOTE = null; CMDAMB = null; CMDSENT = ''; CMDASK = null; CMDHITS = {}; CMDHITN = 0;
-  try {
-    localStorage.removeItem('yawmi.cmd');
-    localStorage.removeItem('yawmi.ctx');
-    localStorage.removeItem('yawmi.last');
-  } catch (e) {}
-  cmdDrawLog();
-  toast('مسحت المحادثة.');
-}
-function cmdClose(){ var b = gid('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b); CMDGEAR = false }
 /* the gear panel lives in src/bar/gear.ts */
 var GEAR_DEPS:any = {
   gid:gid, esc:esc, cmdLearnList:cmdLearnList, cmdHourList:cmdHourList, cmdHourName:cmdHourName, cmdPerWord:cmdPerWord,
@@ -78,60 +88,8 @@ var VOICE_DEPS:any = {
 function cmdWebSpeech(){ return V.cmdWebSpeech(VOICE_DEPS) }
 function cmdVoiceReady(){ return V.cmdVoiceReady(VOICE_DEPS) }
 function cmdVoice(){ return V.cmdVoice(VOICE_DEPS) }
-function cmdOpen(){
-  cmdClose();
-  var mic = cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : '';
-  var box = document.createElement('div');
-  box.id = 'cmdPage'; box.className = 'chatpg'; box.setAttribute('dir', 'rtl');
-  box.innerHTML =
-    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div>' +
-    '<div class="thread" id="cmdThread"></div>' +
-    '<div class="lpanel" id="cmdLearn" hidden></div>' +
-    '<div class="chatbar"><div class="qr" id="cmdChips"></div>' +
-    '<div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off">' +
-    '<button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + '</div></div>';
-  document.body.appendChild(box);
-  cmdDrawLog();
-  cmdDrawLearn();
-  setTimeout(function () { var i = gid('cmdIn'); if (i) { i.focus(); try { i.selectionStart = i.selectionEnd = i.value.length } catch (e) {} } }, 80);
-}
 var CMDAMB = null;
 /* سطر مؤقت بيقول إنه بيفكر، عشان الشريط ما يبقاش ساكت والمستخدم يفتكره واقف */
-function cmdWaitClear() {
-  for (var i = CMDLOG.length - 1; i >= 0; i--) if (CMDLOG[i] && CMDLOG[i].wait) CMDLOG.splice(i, 1);
-}
-function cmdDone(raw, res){
-  try { cmdCtxAdd(raw, (res && res.say) || '') } catch (e) {}
-  cmdFinish(res);
-}
-function cmdFinish(res){
-  cmdWaitClear();
-  var say = String(res.say || '');
-  var m: any = { w: 'a', t: say };
-  if (res.list && res.list.length > 1) { m.list = res.list.slice(); m.head = res.head || ''; m.t = '' }
-  var opts = cmdOptsFor();
-  if (opts) m.opts = opts;
-  cmdLogAdd(m);
-  if (res.undo) CMDUNDO[m.id] = res.undo;
-  if (CMDSLEARN) { cmdLogAdd({ w: 'a', t: 'حفظت الجملة دي — المرة الجاية هنفذها على طول.', sys: 1 }); CMDSLEARN = null }
-  if (CMDNOTE) { cmdLogAdd({ w: 'a', t: CMDNOTE.t, sys: 1, act: CMDNOTE.act }); CMDNOTE = null }
-  try { localStorage.setItem('yawmi.last', JSON.stringify(CMDLAST)) } catch (e) {}
-  cmdDrawLog();
-  if (CMDGEAR) cmdDrawLearn();
-  if (res.close) { cmdClose(); toast(say || 'تمام'); return }
-  try { hap(12) } catch (e) {}
-}
-function cmdAiReady(){
-  try { return localStorage.getItem('yawmi.ai') !== '0' && !!cmdAiUrl() } catch (e) { return false }
-}
-function cmdAiUrl(){
-  try {
-    var u = localStorage.getItem('yawmi.ai.url');
-    if (u) return u;
-    var w = (window.YAWMI && window.YAWMI.worker) || '';
-    return w ? w.replace(/\/+$/, '') + '/ai' : '';
-  } catch (e) { return '' }
-}
 /* the sanitizers live in src/bar/sanitize.ts */
 var SAN_DEPS:any = {
   CMD_SECNAME:CMD_SECNAME, cmdCat:cmdCat, cmdDayPhrase:cmdDayPhrase, cmdDigits:cmdDigits, cmdFind:cmdFind,

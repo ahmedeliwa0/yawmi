@@ -1,0 +1,115 @@
+/* The bar's own page: opening and closing it, the chips under it, running a stored plan, the thinking line, and clearing the conversation. */
+export interface CmdBarDeps {
+  CMDAMB: any;
+  CMDASK: any;
+  CMDCTX: any;
+  CMDGEAR: any;
+  CMDHITN: any;
+  CMDHITS: any;
+  CMDLAST: any;
+  CMDLOG: any;
+  CMDNOTE: any;
+  CMDPEND: any;
+  CMDSENT: any;
+  CMDSEQ: any;
+  CMDSLEARN: any;
+  CMDUNDO: any;
+  cmdChipBtn: any;
+  cmdChips: any;
+  cmdCtxAdd: any;
+  cmdDo: any;
+  cmdDrawLearn: any;
+  cmdDrawLog: any;
+  cmdLogAdd: any;
+  cmdOptsFor: any;
+  cmdVoiceReady: any;
+  gid: any;
+  toast: any;
+  hap: any;
+}
+
+export function cmdBar(D: CmdBarDeps) {
+function cmdChipAdd(p){ D.CMDHITN++; D.CMDHITS['h' + D.CMDHITN] = p; return 'h' + D.CMDHITN }
+function cmdRunPlan(p, lbl?){
+  if (p && p.p && p.label !== undefined) { lbl = p.label; p = p.p }
+  D.CMDPEND = null;
+  var label = lbl || (p && p.label) || 'تمام';
+  D.cmdLogAdd({ w: 'u', t: label });
+  var res;
+  try { res = D.cmdDo(p) } catch (e) { res = { say: 'مش قدرت أنفذ.' } }
+  cmdDone(label, res);
+}
+function cmdDrawChips(){
+  var el = D.gid('cmdChips');
+  if (!el) return;
+  var c = D.cmdChips();
+  el.innerHTML = c.map(D.cmdChipBtn).join('');
+  el.style.display = c.length ? 'flex' : 'none';
+}
+function cmdClear(){
+  if (typeof confirm === 'function' && !confirm('تمسح المحادثة كلها؟')) return;
+  D.CMDLOG = []; D.CMDPEND = null; D.CMDLAST = null; D.CMDCTX = []; D.CMDUNDO = {}; D.CMDSEQ = 0;
+  D.CMDSLEARN = null; D.CMDNOTE = null; D.CMDAMB = null; D.CMDSENT = ''; D.CMDASK = null; D.CMDHITS = {}; D.CMDHITN = 0;
+  try {
+    localStorage.removeItem('yawmi.cmd');
+    localStorage.removeItem('yawmi.ctx');
+    localStorage.removeItem('yawmi.last');
+  } catch (e) {}
+  D.cmdDrawLog();
+  D.toast('مسحت المحادثة.');
+}
+function cmdClose(){ var b = D.gid('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b); D.CMDGEAR = false }
+function cmdOpen(){
+  cmdClose();
+  var mic = D.cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : '';
+  var box = document.createElement('div');
+  box.id = 'cmdPage'; box.className = 'chatpg'; box.setAttribute('dir', 'rtl');
+  box.innerHTML =
+    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div>' +
+    '<div class="thread" id="cmdThread"></div>' +
+    '<div class="lpanel" id="cmdLearn" hidden></div>' +
+    '<div class="chatbar"><div class="qr" id="cmdChips"></div>' +
+    '<div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off">' +
+    '<button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + '</div></div>';
+  document.body.appendChild(box);
+  D.cmdDrawLog();
+  D.cmdDrawLearn();
+  setTimeout(function () { var i = D.gid('cmdIn'); if (i) { i.focus(); try { i.selectionStart = i.selectionEnd = i.value.length } catch (e) {} } }, 80);
+}
+function cmdWaitClear() {
+  for (var i = D.CMDLOG.length - 1; i >= 0; i--) if (D.CMDLOG[i] && D.CMDLOG[i].wait) D.CMDLOG.splice(i, 1);
+}
+function cmdDone(raw, res){
+  try { D.cmdCtxAdd(raw, (res && res.say) || '') } catch (e) {}
+  cmdFinish(res);
+}
+function cmdFinish(res){
+  cmdWaitClear();
+  var say = String(res.say || '');
+  var m: any = { w: 'a', t: say };
+  if (res.list && res.list.length > 1) { m.list = res.list.slice(); m.head = res.head || ''; m.t = '' }
+  var opts = D.cmdOptsFor();
+  if (opts) m.opts = opts;
+  D.cmdLogAdd(m);
+  if (res.undo) D.CMDUNDO[m.id] = res.undo;
+  if (D.CMDSLEARN) { D.cmdLogAdd({ w: 'a', t: 'حفظت الجملة دي — المرة الجاية هنفذها على طول.', sys: 1 }); D.CMDSLEARN = null }
+  if (D.CMDNOTE) { D.cmdLogAdd({ w: 'a', t: D.CMDNOTE.t, sys: 1, act: D.CMDNOTE.act }); D.CMDNOTE = null }
+  try { localStorage.setItem('yawmi.last', JSON.stringify(D.CMDLAST)) } catch (e) {}
+  D.cmdDrawLog();
+  if (D.CMDGEAR) D.cmdDrawLearn();
+  if (res.close) { cmdClose(); D.toast(say || 'تمام'); return }
+  try { D.hap(12) } catch (e) {}
+}
+function cmdAiReady(){
+  try { return localStorage.getItem('yawmi.ai') !== '0' && !!cmdAiUrl() } catch (e) { return false }
+}
+function cmdAiUrl(){
+  try {
+    var u = localStorage.getItem('yawmi.ai.url');
+    if (u) return u;
+    var w = (window.YAWMI && window.YAWMI.worker) || '';
+    return w ? w.replace(/\/+$/, '') + '/ai' : '';
+  } catch (e) { return '' }
+}
+  return { cmdChipAdd, cmdRunPlan, cmdDrawChips, cmdClear, cmdClose, cmdOpen, cmdWaitClear, cmdDone, cmdFinish, cmdAiReady, cmdAiUrl };
+}
