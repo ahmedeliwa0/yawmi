@@ -5280,12 +5280,17 @@ function cmdLearnList(D) {
 
 // src/screens/actions-day.ts
 function actionsFor(D) {
+  var lastHabitTap = null;
   return {
-    togglehab: function(a) {
-      var d = D.editDay(D.ui.dayKey);
+    togglehab: function(a, button) {
+      var k = D.ui.dayKey, now = Date.now();
+      if (lastHabitTap && lastHabitTap.k === k && lastHabitTap.id === a && now - lastHabitTap.at < 400) return;
+      lastHabitTap = { k, id: a, at: now };
+      var d = D.editDay(k), shown = button && button.getAttribute("aria-checked");
       if (!d.hb) d.hb = {};
-      d.hb[a] = d.hb[a] ? false : 1;
-      D.commit(D.ui.dayKey);
+      var checked = shown === "true" || shown === "false" ? shown === "true" : !!d.hb[a];
+      d.hb[a] = checked ? false : 1;
+      D.commit(k);
     },
     hlevel: function(a) {
       var q = a.split(":"), d = D.editDay(D.ui.dayKey);
