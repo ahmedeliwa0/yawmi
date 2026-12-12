@@ -659,7 +659,7 @@ __export(when_exports, {
   cmdTimeFromR: () => cmdTimeFromR2,
   cmdWhenTxt: () => cmdWhenTxt
 });
-var MONTH = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+var MONTH = MONTHS;
 var WDAY = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
 function cmdDigits2(x) {
   return String(x).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(+d));

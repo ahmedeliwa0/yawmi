@@ -54,8 +54,6 @@ function setGoal(f,v){
 var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null,warn:'',hint:'',diag:null,endWhy:'',path:[],npath:''};
 var TRIP_KEY='yawmi.trip';
 /* ---------- trip measurement: the tracker itself lives in src/data/trip.ts ---------- */
-var TRIP={on:false,dist:0,last:null,pts:0,acc:null,fixAt:0,err:'',src:'',web:null,warn:'',hint:'',diag:null,endWhy:'',path:[],npath:''};
-var TRIP_KEY='yawmi.trip';
 var TRIP_DEPS:any = {
   TRIP:TRIP, TRIP_KEY:TRIP_KEY,
   st:function(){ return st }, ui:function(){ return ui },

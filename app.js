@@ -590,7 +590,7 @@ function planWords(P) {
 }
 
 // src/bar/when.ts
-var MONTH = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+var MONTH = MONTHS;
 var WDAY = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
 function cmdDigits(x) {
   return String(x).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(+d));
@@ -7619,8 +7619,6 @@ function campActions(P) {
     goals.u = Date.now();
     saveLocal2();
   }
-  var TRIP = { on: false, dist: 0, last: null, pts: 0, acc: null, fixAt: 0, err: "", src: "", web: null, warn: "", hint: "", diag: null, endWhy: "", path: [], npath: "" };
-  var TRIP_KEY = "yawmi.trip";
   var TRIP = { on: false, dist: 0, last: null, pts: 0, acc: null, fixAt: 0, err: "", src: "", web: null, warn: "", hint: "", diag: null, endWhy: "", path: [], npath: "" };
   var TRIP_KEY = "yawmi.trip";
   var TRIP_DEPS = {

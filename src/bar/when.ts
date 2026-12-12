@@ -1,7 +1,8 @@
 /* How the bar says a date and a time back to him, in his words: «بكره ١٠ ديسمبر الساعة ٥
    بالليل». Pure functions: give them the day key and today's key and they answer. */
 
-const MONTH = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+import { MONTHS } from '../core/dates';
+const MONTH = MONTHS;
 const WDAY = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 
 export interface Clock { h: number; mi: number }
