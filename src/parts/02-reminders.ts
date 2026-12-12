@@ -7,8 +7,8 @@ function remPad(t){ return TIME.remPad(t) }
 function remMins(t){ return TIME.remMins(t) }
 function remPassed(t){ return TIME.remPassed(t) }
 var SYNCX = SYNCX_M.sync({
-  PR:PR,
-  WRD:WRD,
+  get PR(){ return PR },
+  get WRD(){ return WRD },
   addDays:addDays,
   buildReminders:buildReminders,
   get chain(){ return chain }, set chain(v){ chain = v },

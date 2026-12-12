@@ -7103,7 +7103,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.98" };
+  var APP_VER = { name: "0.1.99" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -7361,8 +7361,12 @@ function campActions(P) {
     return remPassed(t);
   }
   var SYNCX = sync({
-    PR: PR2,
-    WRD: WRD2,
+    get PR() {
+      return PR2;
+    },
+    get WRD() {
+      return WRD2;
+    },
     addDays: addDays2,
     buildReminders,
     get chain() {
