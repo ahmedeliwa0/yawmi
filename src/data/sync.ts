@@ -1,6 +1,5 @@
 /* The sync engine: what the phone should buzz for, committing a change, the outbox queue, uploading to the cloud with retry, and applying a snapshot back into the store. */
 export interface SyncDeps {
-  PR: any;
   WRD: any;
   addDays: any;
   buildReminders: any;
@@ -16,7 +15,6 @@ export interface SyncDeps {
   goals: any;
   gone: any;
   habEnd: any;
-  hhmm: any;
   key: any;
   lastOk: any;
   loadTimer: any;
@@ -27,7 +25,6 @@ export interface SyncDeps {
   normMom: any;
   parse: any;
   pending: any;
-  ptimes: any;
   remMins: any;
   remPad: any;
   remT: any;
@@ -48,8 +45,8 @@ export interface SyncDeps {
 export function sync(D: SyncDeps) {
 function remItems(){
   return D.buildReminders(D.days, D.goals, new Date(), {
-    key:D.key, addDays:D.addDays, parse:D.parse, getDay:D.getDay, ptimes:D.ptimes,
-    PR:D.PR, WRD:D.WRD, glowC:D.glowC, habEnd:D.habEnd, hhmm:D.hhmm, remPad:D.remPad, remMins:D.remMins
+    key:D.key, addDays:D.addDays, parse:D.parse, getDay:D.getDay,
+    WRD:D.WRD, glowC:D.glowC, habEnd:D.habEnd, remPad:D.remPad, remMins:D.remMins
   });
 }
 function syncRem(){

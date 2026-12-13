@@ -73,27 +73,6 @@ var NAV_ACTIONS = NAVACT.navActions({
   weekStart:weekStart
 });
 Object.assign(A_, NAV_ACTIONS);
-var STUDY_ACTIONS = STUDYACT.studyActions({
-  A_:A_,
-  STV:STV,
-  commit:commit,
-  dpPaint:dpPaint,
-  fileDel:fileDel,
-  gid:gid,
-  p2:p2,
-  stEdit:stEdit,
-  stFileRec:stFileRec,
-  stFilesOf:stFilesOf,
-  stSub:stSub,
-  get stUI(){ return stUI }, set stUI(v){ stUI=v },
-  studyData:studyData,
-  stvClose:stvClose,
-  stvOpen:stvOpen,
-  stvPage:stvPage,
-  toast:toast,
-  uid:uid
-});
-Object.assign(A_, STUDY_ACTIONS);
 var SLEEP_ACTIONS = SLEEPACT.sleepActions({
   commit:commit,
   editDay:editDay,

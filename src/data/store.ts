@@ -17,7 +17,6 @@ export function norm(d?: any): Day {
   try { d = JSON.parse(JSON.stringify(d || {})); } catch (e) { d = {}; }
   return {
     u: (typeof d.u === 'number') ? d.u : 0,
-    study: Array.isArray(d.study) ? d.study : [],
     tasks: Array.isArray(d.tasks) ? d.tasks : [],
     notes: Array.isArray(d.notes) ? d.notes : [],
     bike: Array.isArray(d.bike) ? d.bike : [],

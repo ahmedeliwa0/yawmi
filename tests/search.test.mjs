@@ -14,8 +14,6 @@ function mk(over = {}) {
     get goals() { return over.goals || { g: [], habs: [] } },
     longDate: (k) => k,
     get moms() { return over.moms || {} },
-    stSize: (n) => n + ' ب',
-    studyData: () => over.study || { subs: [], files: [] },
     get ui() { return { sq: '' } },
   });
 }
@@ -34,12 +32,6 @@ test('a task is found by a word in it', () => {
   assert.equal(hits.length, 1);
   assert.equal(hits[0].kind, 'مهمة');
   assert.equal(hits[0].k, tk);
-});
-
-test('a subject is found and opens the study page', () => {
-  const hits = mk({ study: { subs: [{ id: 's1', name: 'فيزياء ١', exam: '2026-12-12' }], files: [] } }).searchHits('فيزياء');
-  assert.equal(hits.length, 1);
-  assert.equal(hits[0].act, 'sgstudy');
 });
 
 test('no match says so in words instead of an empty list', () => {

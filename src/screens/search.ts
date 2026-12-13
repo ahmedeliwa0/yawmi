@@ -1,4 +1,4 @@
-/* Search across everything: tasks, notes, appointments, expenses, moments, subjects and files. */
+/* Search across everything: tasks, notes, appointments, expenses and moments. */
 
 export interface SearchDeps {
   days: any;
@@ -6,8 +6,6 @@ export interface SearchDeps {
   goals: any;
   longDate(k: string): string;
   moms: any;
-  stSize(n: number): string;
-  studyData(): any;
   ui: any;
 }
 
@@ -30,13 +28,10 @@ function searchHits(q){
   Object.keys(P.moms).forEach(function(id){ var m=P.moms[id]; if(hit(m.t)) add(m.k,'لحظة',m.t,m.at||'') });
   (P.goals.g||[]).forEach(function(x){ if(hit(x.t)) add('','هدف',x.t,'','sggoals','') });
   (P.goals.habs||[]).forEach(function(x){ if(hit(x.t)) add('','عادة',x.t,'','sggoals','') });
-  var sd=P.studyData();
-  sd.subs.forEach(function(s){ if(hit(s.name)) add('','مادة',s.name,s.exam?P.longDate(s.exam):'','sgstudy','') });
-  sd.files.forEach(function(f){ if(hit(f.name)) add('','ملف',f.name,P.stSize(f.size),'sgstudy','') });
   return out.sort(function(a,b){ return (b.k||'')<(a.k||'')?-1:(b.k||'')>(a.k||'')?1:0 }).slice(0,80);
 }
 function searchBody(q){
-  if(sqNorm(q).length<2) return '<div class="card srlist"><div class="srnote">اكتب حرفين على الأقل. البحث بيلف على كل المهام والملاحظات والمواعيد والمصروفات واللحظات والمواد، من أول يوم لآخر يوم.</div></div>';
+  if(sqNorm(q).length<2) return '<div class="card srlist"><div class="srnote">اكتب حرفين على الأقل. البحث بيلف على كل المهام والملاحظات والمواعيد والمصروفات واللحظات، من أول يوم لآخر يوم.</div></div>';
   var hits=searchHits(q);
   if(!hits.length) return '<div class="card srlist"><div class="srnote">مفيش حاجة فيها «'+P.esc(q)+'».</div></div>';
   var h='<div class="card srlist">'+hits.map(function(x){
@@ -49,7 +44,7 @@ function searchView(){
   var q=P.ui.sq||'';
   return '<div class="pgh"><b>بحث</b></div>'+
     '<div class="card"><div class="sqbox"><span class="si"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>'+
-    '<input type="search" id="sq" value="'+P.esc(q)+'" placeholder="مهمة، ملاحظة، موعد، ملف…" autocomplete="off" enterkeyhint="search"></div></div>'+
+    '<input type="search" id="sq" value="'+P.esc(q)+'" placeholder="مهمة، ملاحظة، موعد، مصروف…" autocomplete="off" enterkeyhint="search"></div></div>'+
     '<div id="sres">'+searchBody(q)+'</div>';
 }
   return { sqNorm, searchHits, searchBody, searchView };

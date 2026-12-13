@@ -7,7 +7,6 @@ function remPad(t){ return TIME.remPad(t) }
 function remMins(t){ return TIME.remMins(t) }
 function remPassed(t){ return TIME.remPassed(t) }
 var SYNCX = SYNCX_M.sync({
-  get PR(){ return PR },
   get WRD(){ return WRD },
   addDays:addDays,
   buildReminders:buildReminders,
@@ -23,7 +22,6 @@ var SYNCX = SYNCX_M.sync({
   get goals(){ return goals }, set goals(v){ goals = v },
   get gone(){ return gone }, set gone(v){ gone = v },
   habEnd:habEnd,
-  hhmm:hhmm,
   key:key,
   get lastOk(){ return lastOk }, set lastOk(v){ lastOk = v },
   get loadTimer(){ return loadTimer }, set loadTimer(v){ loadTimer = v },
@@ -34,7 +32,6 @@ var SYNCX = SYNCX_M.sync({
   normMom:normMom,
   parse:parse,
   pending:pending,
-  ptimes:ptimes,
   remMins:remMins,
   remPad:remPad,
   get remT(){ return remT }, set remT(v){ remT = v },

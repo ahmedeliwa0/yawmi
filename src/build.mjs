@@ -18,7 +18,7 @@ if (!all.length) throw new Error('no parts in src/parts');
 const testMode = process.argv.includes('--test');
 const parts = testMode ? all.filter((f) => /^(01-core|11-parse)\.ts$/.test(f)) : all;
 const hook = testMode
-  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,CMP,ICS,FEED,CALG,APPT,PHONECALX,CALPAGE_X,GUARDX,TITLEX,PLANX,CORE,TIME,HOURX,FINDX,PLANWORDS,CHART,REVIEWX,PRAYX,SPENDX,DAYPANELX,DAYVIEWX,MONTHVIEWX,CARRYX,SLEEPX,CAMPVIEWX,HABITSX,HABVIEWX,CAMPSTATSX,WHEREX,SEARCHX,FEEDSVIEWX,STUDY2,STUDYVIEWX,LRN,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
+  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,CMP,ICS,FEED,CALG,APPT,PHONECALX,CALPAGE_X,GUARDX,TITLEX,PLANX,CORE,TIME,HOURX,FINDX,PLANWORDS,CHART,REVIEWX,PRAYX,SPENDX,DAYPANELX,DAYVIEWX,MONTHVIEWX,CARRYX,SLEEPX,CAMPVIEWX,HABITSX,HABVIEWX,CAMPSTATSX,WHEREX,SEARCHX,FEEDSVIEWX,LRN,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad};`
   : '';
 
 const body = parts
@@ -64,8 +64,6 @@ import * as CAMPSTATSX from './data/campstats';
 import * as WHEREX from './screens/whereview';
 import * as SEARCHX from './screens/search';
 import * as FEEDSVIEWX from './screens/feedsview';
-import * as STUDY2 from './data/study';
-import * as STUDYVIEWX from './screens/studyview';
 import * as HABVIEWX from './screens/habitsview';
 import * as GOALSX2M from './screens/goalsview';
 import * as IMGX_M from './data/imgstore';
@@ -90,7 +88,6 @@ import * as RIDEACT from './screens/actions-ride';
 import * as LISTACT from './screens/actions-list';
 import * as SPENDACT from './screens/actions-spend';
 import * as NAVACT from './screens/actions-nav';
-import * as STUDYACT from './screens/actions-study';
 import * as SLEEPACT from './screens/actions-sleep';
 import * as CALEVACT from './screens/actions-calev';
 import * as MOMACT from './screens/actions-moments';

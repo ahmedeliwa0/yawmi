@@ -5,13 +5,11 @@ export interface Task { id: string; t: string; d?: boolean; r?: number | string;
 export interface Appt { id: string; t: string; s?: string; e?: string; del?: boolean; w?: string; pid?: string; [k: string]: any }
 export interface Expense { id: string; t: string; a: number; [k: string]: any }
 export interface Ride { id: string; d?: number; m?: number; [k: string]: any }
-export interface Study { id: string; t: string; m?: number; [k: string]: any }
 export interface Note { id: string; t: string; [k: string]: any }
 
 /** One day of his data, keyed by "YYYY-MM-DD" in `days`. */
 export interface Day {
   u: number;
-  study: Study[];
   tasks: Task[];
   notes: Note[];
   bike: Ride[];
