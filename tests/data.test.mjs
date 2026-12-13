@@ -100,3 +100,17 @@ test('saving writes days, goals and state back to the device', () => {
   Y.storeSave(() => {});
   assert.ok(written && written.days && written.goals && written.state);
 });
+
+test('the day strip on the wird page switches the day instead of throwing', () => {
+  // openday used to call a page-level soft() that was never passed into the module
+  const ui = { tab: 'day', dayKey: '2026-12-13', dsub: 'wr' };
+  const A = Y.PERACT.periodActions({
+    commit: () => {}, get goals() { return {} }, p2: (n) => String(n), render: () => {},
+    setTab: () => {}, soft: () => 'soft', swap: () => {}, swapLite: () => 'lite',
+    toast: () => {}, todayKey: () => '2026-12-13', get ui() { return ui },
+  });
+  assert.doesNotThrow(() => A.openday('2026-12-10'));
+  assert.equal(ui.dayKey, '2026-12-10', 'the day moved');
+  assert.doesNotThrow(() => A.dsub('pray'));
+  assert.equal(ui.dsub, 'pray');
+});

@@ -1,5 +1,8 @@
 /* The bar's buttons: opening and closing it, sending, the quick chips, voice, the gear panel, and forgetting a learned hour or sentence. Also the feeds page opener. */
 export interface CmdActionDeps {
+  cmdLogAdd: any;
+  cmdDrawLog: any;
+  cmdNoteOnce: any;
   cmdClear: any;
   cmdClose: any;
   cmdDrawLearn: any;
@@ -39,12 +42,12 @@ export function cmdActions(D: CmdActionDeps) {
     var say='تراجعت.';
     try{fn()}catch(e){}
     if(fn.say) say=fn.say;
-    cmdLogAdd({w:'a',t:say,sys:1}); cmdDrawLog();
+    D.cmdLogAdd({w:'a',t:say,sys:1}); D.cmdDrawLog();
   },
   cmdnoteonce:function(a){
     var q=String(a||'').split('|');
-    cmdLogAdd({w:'a',t:cmdNoteOnce({kind:'once',h:q[0],prev:q[1]}),sys:1});
-    cmdDrawLog();
+    D.cmdLogAdd({w:'a',t:D.cmdNoteOnce({kind:'once',h:q[0],prev:q[1]}),sys:1});
+    D.cmdDrawLog();
   },
   };
 }

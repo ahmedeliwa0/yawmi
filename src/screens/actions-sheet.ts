@@ -1,5 +1,6 @@
 /* The edit sheet's buttons and the page it opens: editing or deleting the thing he tapped, saving, cancelling, and jumping to a day or the goals page. */
 export interface SheetActionDeps {
+  rideCheck: any;
   commit: any;
   edClose: any;
   edOpen: any;
@@ -49,7 +50,7 @@ export function sheetActions(D: SheetActionDeps) {
       if(sp){sp.c=D.val('edCat')||sp.c; sp.a=D.r2(v); sp.n=(sp.c==='other')?D.val('edNote').trim():''}
     }else if(k==='bike'){
       var b=f(d.bike), km=D.numval('edKm'), hh=D.numval('edH')||0, mn=D.numval('edM')||0, tot=Math.round(hh*60+mn);
-      var bad=rideCheck(km,tot); if(bad){D.toast(bad); return}
+      var bad=D.rideCheck(km,tot); if(bad){D.toast(bad); return}
       if(!(km>0)){D.toast('اكتب المسافة بالكيلو'); return}
       if(b){b.km=D.r2(Math.min(km,1000)); if(tot!==(b.m||0)){b.s=null; b.e=null} b.m=Math.max(0,Math.min(tot,1440))}
     }
