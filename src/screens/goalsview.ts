@@ -132,6 +132,7 @@ function settingsView(){
      '<input type="file" id="impF" accept=".json,application/json" hidden>'+
      '<div class="muted" style="font-size:13px;margin-top:10px">'+(n?('مستني يرفع: '+n+' تعديل. سيب التطبيق مفتوح على النت لحد ما يخلص.'):'كل حاجة متزامنة مع حسابك.')+'</div></div>';
   h+='<div class="card"><h2>مشاركة البيانات</h2><div class="muted" style="font-size:13px;margin-top:8px">اختار كل البيانات أو أقسام معينة، وابعتها لأي مكان بنفسك.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="shareopen">مشاركة البيانات</button></div></div>';
+  h+='<div class="card"><h2>استخدام التطبيقات</h2><div class="muted" style="font-size:13px;margin-top:8px">قد إيه قعدت على كل تطبيق في آخر ٢٤ ساعة، من سجل أندرويد نفسه. محتاج صلاحية «الوصول للاستخدام».</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="tab" data-arg="usage">افتح سجل الاستخدام</button></div></div>';
   h+='<div class="card"><h2>المظهر</h2><button class="btn" data-act="theme" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>المظهر</span><b id="themeL" style="font-weight:500;color:var(--accent)"></b></button></div>';
   h+='<div class="card"><h2>الحساب</h2>'+
      '<div class="muted" style="font-size:13px;margin-top:8px">الخروج بيرجّعك لشاشة الدخول. بياناتك بتفضل على الجهاز زي ما هي، ومفيش حاجة بتتمسح.</div>'+

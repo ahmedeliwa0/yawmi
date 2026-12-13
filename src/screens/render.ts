@@ -16,6 +16,8 @@ export interface RenderDeps {
   pillInit: any;
   reviewView: any;
   searchView: any;
+  usageView: any;
+  usagePaint: any;
   settingsView: any;
   softT: any;
   themeLbl: any;
@@ -29,7 +31,7 @@ export interface RenderDeps {
 
 export function renderer(D: RenderDeps) {
 function movePill(){
-  var ap=D.gid('app'); if(ap) ap.classList.toggle('sub',!!D.ui.page); if(ap) ap.classList.toggle('sec',D.ui.tab==='review'||D.ui.tab==='goals'||D.ui.tab==='where'||D.ui.tab==='camp'||D.ui.tab==='conn'||D.ui.tab==='sync'||D.ui.tab==='habsx'||D.ui.tab==='spend'||D.ui.tab==='moments'||D.ui.tab==='fun'||D.ui.tab==='cal'||D.ui.tab==='settings'||D.ui.tab==='search');
+  var ap=D.gid('app'); if(ap) ap.classList.toggle('sub',!!D.ui.page); if(ap) ap.classList.toggle('sec',D.ui.tab==='review'||D.ui.tab==='goals'||D.ui.tab==='where'||D.ui.tab==='camp'||D.ui.tab==='conn'||D.ui.tab==='sync'||D.ui.tab==='habsx'||D.ui.tab==='spend'||D.ui.tab==='moments'||D.ui.tab==='fun'||D.ui.tab==='cal'||D.ui.tab==='settings'||D.ui.tab==='usage'||D.ui.tab==='search');
   var b=document.querySelector('.tabs button[aria-selected="true"]'), p=D.gid('pill');
   if(p) p.style.opacity=b?1:0;
   Array.prototype.forEach.call(document.querySelectorAll('#menuP button'),function(x){x.setAttribute('aria-current',String(x.getAttribute('data-arg')===D.ui.tab||x.getAttribute('data-act')==='go'+D.ui.tab))});
@@ -47,7 +49,7 @@ function render(){
     keep.push({id:el.id,v:el.value,f:document.activeElement===el,s:el.selectionStart,e:el.selectionEnd});
   });
   var scrollY=window.scrollY;
-  var html=D.ui.page==='feeds'?D.feedsView():D.ui.tab==='day'?D.dayView():D.ui.tab==='month'?D.monthView():D.ui.tab==='review'?D.reviewView():D.ui.tab==='where'?D.whereView():D.ui.tab==='camp'?D.campView():D.ui.tab==='conn'?D.connView():D.ui.tab==='sync'?D.syncView():D.ui.tab==='habsx'?D.habsxView():(D.ui.tab==='spend'||D.ui.tab==='moments'||D.ui.tab==='fun')?D.dayView():D.ui.tab==='cal'?D.calView():D.ui.tab==='search'?D.searchView():D.ui.tab==='settings'?D.settingsView():D.goalsView();
+  var html=D.ui.page==='feeds'?D.feedsView():D.ui.tab==='day'?D.dayView():D.ui.tab==='month'?D.monthView():D.ui.tab==='review'?D.reviewView():D.ui.tab==='where'?D.whereView():D.ui.tab==='camp'?D.campView():D.ui.tab==='conn'?D.connView():D.ui.tab==='sync'?D.syncView():D.ui.tab==='habsx'?D.habsxView():(D.ui.tab==='spend'||D.ui.tab==='moments'||D.ui.tab==='fun')?D.dayView():D.ui.tab==='cal'?D.calView():D.ui.tab==='search'?D.searchView():D.ui.tab==='usage'?D.usageView():D.ui.tab==='settings'?D.settingsView():D.goalsView();
   D.view.innerHTML=html;
   try{ D.view.setAttribute('data-tab',D.ui.tab) }catch(e){}
   keep.forEach(function(o){
@@ -65,6 +67,7 @@ function render(){
   try{D.initScrollers()}catch(e){}
   try{if(window.YawmiMap) YawmiMap.autoMount()}catch(e){}
   if(D.ui.tab==='settings') setTimeout(function(){ try{D.alarmPaint()}catch(e){} },60);
+  if(D.ui.tab==='usage') setTimeout(function(){ try{D.usagePaint()}catch(e){} },60);
 }
 function fadeIn(ms,dir){
   if(!D.view.animate||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)) return;

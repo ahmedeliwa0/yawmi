@@ -14,3 +14,4 @@ android/capacitor-cordova-android-plugins/
 .DS_Store
 dist/
 build/app.test.js
+node_modules

@@ -1,4 +1,10 @@
 /* ---------- render ---------- */
+/* the app-usage page: how long each app was on screen, read from Android's own log
+   through the YawmiUsage plugin. It needs the special Usage access permission, which
+   only he can switch on, so the page explains that and opens the screen for him. */
+var USAGEV = USAGEVIEWX.usageView({ esc:esc, gid:gid, toast:toast, window:window });
+function usageView(){ return USAGEV.usageView() }
+function usagePaint(){ return USAGEV.paint() }
 var view=gid('view');
 var pillInit=false;
 var RENDERX = RENDERX_M.renderer({
@@ -28,7 +34,9 @@ var RENDERX = RENDERX_M.renderer({
   whereView:whereView,
   window:window,
   calView:calView,
-  syncView:syncView
+  syncView:syncView,
+  usageView:usageView,
+  usagePaint:usagePaint
 });
 function movePill(...a:any[]){ return (RENDERX.movePill as any)(...a) }
 function render(...a:any[]){ return (RENDERX.render as any)(...a) }
