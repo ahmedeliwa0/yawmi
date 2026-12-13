@@ -92,7 +92,7 @@ var SLEEP_ACTIONS = SLEEPACT.sleepActions({
 });
 Object.assign(A_, SLEEP_ACTIONS);
 var CALEV_ACTIONS = CALEVACT.calEvActions({
-  CAL:CAL, get days(){ return days },
+evMarkDel:evMarkDel,   CAL:CAL, get days(){ return days },
   apptNotify:apptNotify,
   calEvClose:calEvClose,
   calEvOpen:calEvOpen,
@@ -147,7 +147,7 @@ var SETTINGS_ACTIONS = SETACT.settingsActions({
 });
 Object.assign(A_, SETTINGS_ACTIONS);
 var FEEDS_ACTIONS = FEEDACT.feedsActions({
-  feedById:feedById,
+feedAddFromUrl:feedAddFromUrl, feedAddFromText:feedAddFromText,   feedById:feedById,
   feedDrop:feedDrop,
   feedRefresh:feedRefresh,
   render:render,
@@ -167,19 +167,21 @@ var WIRD_ACTIONS = WIRDACT.wirdActions({
 });
 Object.assign(A_, WIRD_ACTIONS);
 var PERIOD_ACTIONS = PERACT.periodActions({
-  commit:commit,
+shiftAnchor:shiftAnchor, gShift:gShift,   commit:commit,
   get goals(){ return goals },
   p2:p2,
   render:render,
   setTab:setTab,
+  soft:soft,
   swap:swap,
+  swapLite:swapLite,
   toast:toast,
   todayKey:todayKey,
   get ui(){ return ui }
 });
 Object.assign(A_, PERIOD_ACTIONS);
 var SHEET_ACTIONS = SHEETACT.sheetActions({
-  commit:commit,
+rideCheck:rideCheck,   commit:commit,
   edClose:edClose,
   edOpen:edOpen,
   edState:function(){ return edState() },
@@ -200,7 +202,7 @@ var SHEET_ACTIONS = SHEETACT.sheetActions({
 });
 Object.assign(A_, SHEET_ACTIONS);
 var CMD_ACTIONS = CMDACT.cmdActions({
-  cmdClear:cmdClear,
+cmdLogAdd:cmdLogAdd, cmdDrawLog:cmdDrawLog, cmdNoteOnce:cmdNoteOnce,   cmdClear:cmdClear,
   cmdClose:cmdClose,
   cmdDrawLearn:cmdDrawLearn,
   cmdGearToggle:cmdGearToggle,
@@ -257,7 +259,14 @@ document.addEventListener('click',function(e){
     setTimeout(function(){if(t.classList.contains('arm')){t.classList.remove('arm'); t.textContent=t.getAttribute('data-old')||'\u00d7'}},3000);
     return;
   }
-  if(t){var f=A_[t.getAttribute('data-act')]; if(f){try{f(t.getAttribute('data-arg'),t)}catch(err){toast('حصلت مشكلة، حاول تاني'); try{render()}catch(x){}}} return}
+  if(t){var f=A_[t.getAttribute('data-act')]; if(f){try{f(t.getAttribute('data-arg'),t)}catch(err){
+      /* the button, and the real message: a bare name that was never passed into a module
+         shows up here as "<name> is not defined", which is useless without the button */
+      var nm=t.getAttribute('data-act');
+      try{ console.error('[yawmi] action "'+nm+'" failed', err) }catch(x){}
+      toast('«'+nm+'»: '+((err&&(err.message||err))||'خطأ'));
+      try{render()}catch(x){}
+    }} return}
   var st=tgt(e).closest('[data-step]');
   if(st){var sw=st.closest('.pcw'); if(sw){var sc=CH[sw.getAttribute('data-ch')]; if(sc){var ni=(ui.cs[sw.getAttribute('data-ch')]||0)+(+st.getAttribute('data-step')); if(ni>=0&&ni<sc.items.length){pickBar(sw,ni); revealBar(sw,ni)}}} return}
   var pk=tgt(e).closest('[data-pick]');
@@ -307,7 +316,10 @@ document.addEventListener('keydown',function(e){
   var ta=tgt(e).tagName==='TEXTAREA';
   if(e.key==='Enter'&&(ta?(e.ctrlKey||e.metaKey):!e.shiftKey)){
     var a=tgt(e).getAttribute&&tgt(e).getAttribute('data-enter');
-    if(a&&A_[a]){e.preventDefault(); try{A_[a]()}catch(err){toast('حصلت مشكلة، حاول تاني')}}
+    if(a&&A_[a]){e.preventDefault(); try{A_[a]()}catch(err){
+      try{ console.error('[yawmi] action "'+a+'" failed', err) }catch(x){}
+      toast('«'+a+'»: '+((err&&(err.message||err))||'خطأ'));
+    }}
   }
 });
 document.addEventListener('change',function(e){

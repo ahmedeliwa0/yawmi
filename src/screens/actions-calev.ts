@@ -1,5 +1,6 @@
 /* The appointment sheet's buttons: opening an appointment, changing its length, saving the edit back to يومي and the phone's calendar, and deleting it. */
 export interface CalEvActionDeps {
+  evMarkDel: any;
   apptNotify: any;
   calEvClose: any;
   calEvOpen: any;
@@ -58,11 +59,11 @@ export function calEvActions(D: CalEvActionDeps) {
       window.YawmiCal.del({eventId:eventId})
         .then(function(){ if(recId) D.evDrop(dk,recId); done('اتحذف الموعد') })
         .catch(function(){
-          if(recId){ evMarkDel(dk,recId); done('اتشال من يومي، وتقويم الفون رفض الحذف') }
+          if(recId){ D.evMarkDel(dk,recId); done('اتشال من يومي، وتقويم الفون رفض الحذف') }
           else D.toast('التقويم رفض الحذف');
         });
     }else{
-      if(recId) evMarkDel(dk,recId);
+      if(recId) D.evMarkDel(dk,recId);
       done('اتحذف الموعد');
     }
   },

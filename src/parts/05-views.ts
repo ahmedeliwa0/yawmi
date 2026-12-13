@@ -39,7 +39,7 @@ var DAYPANEL = DAYPANELX.dayPanel({ bikeStats:function(d){ return bikeStats(d) }
 function dayPanel(...a){ return DAYPANEL.dayPanel(...a) }
 
 /* the month view lives in src/screens/monthview.ts */
-var MONTHVIEW = MONTHVIEWX.monthView({ addDays:addDays, key:key, p2:p2, todayKey:todayKey, daysIn:daysIn, monthOf:monthOf, dayNum:dayNum, longDate:longDate, monthWeeks:monthWeeks, weekStart:weekStart, rangeLabel:rangeLabel, MONTHS:MONTHS, WDS:WDS, agg:agg, num:num, dayM:function(k){ return dayM(k) }, dayPanel:function(k){ return dayPanel(k) }, periodKeys:function(m,a){ return periodKeys(m,a) }, get ui(){ return ui } });
+var MONTHVIEW = MONTHVIEWX.monthView({ parse:parse, addDays:addDays, key:key, p2:p2, todayKey:todayKey, daysIn:daysIn, monthOf:monthOf, dayNum:dayNum, longDate:longDate, monthWeeks:monthWeeks, weekStart:weekStart, rangeLabel:rangeLabel, MONTHS:MONTHS, WDS:WDS, agg:agg, num:num, dayM:function(k){ return dayM(k) }, dayPanel:function(k){ return dayPanel(k) }, periodKeys:function(m,a){ return periodKeys(m,a) }, get ui(){ return ui } });
 function monthView(...a:any[]){ return (MONTHVIEW.monthView as any)(...a) }
 function evalKeys(...a:any[]){ return (MONTHVIEW.evalKeys as any)(...a) }
 function shiftAnchor(...a:any[]){ return (MONTHVIEW.shiftAnchor as any)(...a) }

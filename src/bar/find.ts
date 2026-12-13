@@ -36,7 +36,7 @@ function cmdFind(kind, q, dayHint){
 }
 function cmdPick(list){
   if (!list.length) return null;
-  var t = todayKey(), best = list[0], bi = 1e9, i;
+  var t = P.todayKey(), best = list[0], bi = 1e9, i;
   for (i = 0; i < list.length; i++) {
     var diff = Math.abs(new Date(list[i].k + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime());
     if (diff < bi) { bi = diff; best = list[i] }

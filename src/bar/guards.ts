@@ -5,6 +5,7 @@ const CMDYES = /^(تمام|تم|ايوه|ايوا|ايوة|ماشي|يلا|نف�
 const CMDNO = /^(لا|لاء|سيب|سيبها|سيبهم|سيبيه|بلاش|مش|استني|استنى|كنسل|الغيه)$/;
 
 export interface GuardDeps {
+  p2: any;
   todayKey(): string;
   addDays(k: string, n: number): string;
   cmdNorm(s: string): string;
@@ -65,7 +66,7 @@ function cmdPeriodGuard(raw, j){
       if (dd !== P.todayKey()) continue;
       var mi2 = +mm[2], c1 = (hn % 12) * 60 + mi2, c2 = c1 + 720, pick = c1 > nowM ? c1 : c2 > nowM ? c2 : -1;
       if (pick < 0) { pick = c1; a[dk] = P.addDays(P.todayKey(), 1); if (a.newTime && !a.newDay) a.newDay = a[dk] }
-      a[tk] = p2(Math.floor(pick / 60)) + ':' + p2(pick % 60);
+      a[tk] = P.p2(Math.floor(pick / 60)) + ':' + P.p2(pick % 60);
     }
   }
   return j;

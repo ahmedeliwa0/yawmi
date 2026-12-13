@@ -9,7 +9,7 @@ function cmdFindLoose(kind,ti,k?){ return TITLES.cmdFindLoose(kind,ti,k) }
 function cmdTitleFix(t){ return TITLES.cmdTitleFix(t) }
 function cmdTitleOk(t,sent){ return TITLES.cmdTitleOk(t,sent) }
 /* the plan path lives in src/bar/plans.ts */
-var PLANS = PLANX.plans({ cmdAiUrl:cmdAiUrl, cmdDayGuard:cmdDayGuard, cmdDayPhrase:cmdDayPhrase, cmdDigits:cmdDigits, cmdDo:cmdDo, cmdDone:cmdDone, cmdDrawLog:cmdDrawLog, cmdFind:cmdFind, cmdHourHit:cmdHourHit, cmdItemWords:cmdItemWords, cmdLogAdd:cmdLogAdd, cmdMultiAsk:cmdMultiAsk, cmdNorm:cmdNorm, cmdPeriodGuard:cmdPeriodGuard, cmdPick:cmdPick, cmdPlanWords:cmdPlanWords, cmdSanDay:cmdSanDay, cmdSanOld:cmdSanOld, cmdSanTime:cmdSanTime, cmdSharedDay:cmdSharedDay, cmdStripRaw:cmdStripRaw, cmdTimeFromMs:cmdTimeFromMs, cmdTimeFromR:cmdTimeFromR, cmdTitleFix:cmdTitleFix, cmdTitleOk:cmdTitleOk, cmdWaitClear:cmdWaitClear, cmdYesNo:cmdYesNo, gid:gid, p2:p2, todayKey:todayKey, val:val, addDays:addDays, get CMDPEND(){ return CMDPEND }, set CMDPEND(v){ CMDPEND=v }, get CMDLAST(){ return CMDLAST }, set CMDLAST(v){ CMDLAST=v }, get CMDCTX(){ return CMDCTX }, set CMDCTX(v){ CMDCTX=v }, get CMDLOG(){ return CMDLOG }, set CMDLOG(v){ CMDLOG=v }, get CMDSENT(){ return CMDSENT }, set CMDSENT(v){ CMDSENT=v }, get CMDASK(){ return CMDASK }, set CMDASK(v){ CMDASK=v }, get CMD_SECNAME(){ return CMD_SECNAME }, set CMD_SECNAME(v){ CMD_SECNAME=v }, });
+var PLANS = PLANX.plans({ getDay:getDay, cmdFindLoose:cmdFindLoose, cmdAiUrl:cmdAiUrl, cmdDayGuard:cmdDayGuard, cmdDayPhrase:cmdDayPhrase, cmdDigits:cmdDigits, cmdDo:cmdDo, cmdDone:cmdDone, cmdDrawLog:cmdDrawLog, cmdFind:cmdFind, cmdHourHit:cmdHourHit, cmdItemWords:cmdItemWords, cmdLogAdd:cmdLogAdd, cmdMultiAsk:cmdMultiAsk, cmdNorm:cmdNorm, cmdPeriodGuard:cmdPeriodGuard, cmdPick:cmdPick, cmdPlanWords:cmdPlanWords, cmdSanDay:cmdSanDay, cmdSanOld:cmdSanOld, cmdSanTime:cmdSanTime, cmdSharedDay:cmdSharedDay, cmdStripRaw:cmdStripRaw, cmdTimeFromMs:cmdTimeFromMs, cmdTimeFromR:cmdTimeFromR, cmdTitleFix:cmdTitleFix, cmdTitleOk:cmdTitleOk, cmdWaitClear:cmdWaitClear, cmdYesNo:cmdYesNo, gid:gid, p2:p2, todayKey:todayKey, val:val, addDays:addDays, get CMDPEND(){ return CMDPEND }, set CMDPEND(v){ CMDPEND=v }, get CMDLAST(){ return CMDLAST }, set CMDLAST(v){ CMDLAST=v }, get CMDCTX(){ return CMDCTX }, set CMDCTX(v){ CMDCTX=v }, get CMDLOG(){ return CMDLOG }, set CMDLOG(v){ CMDLOG=v }, get CMDSENT(){ return CMDSENT }, set CMDSENT(v){ CMDSENT=v }, get CMDASK(){ return CMDASK }, set CMDASK(v){ CMDASK=v }, get CMD_SECNAME(){ return CMD_SECNAME }, set CMD_SECNAME(v){ CMD_SECNAME=v }, });
 var CMD_OOS = PLANS.CMD_OOS;
 function cmdActPlan(a){ return PLANS.cmdActPlan(a) }
 function cmdSan(j){ return PLANS.cmdSan(j) }
@@ -25,7 +25,7 @@ function cmdSend(txt?){ return PLANS.cmdSend(txt) }
 /* Send a compact index only when the model asks for it. */
 /* Time period guard: the model may misread «مش الصبح» or guess a bare hour. */
 /* the bar's text guards live in src/bar/guards.ts */
-var GUARDS = GUARDX.guards({ todayKey:todayKey, addDays:addDays, cmdNorm:cmdNorm });
+var GUARDS = GUARDX.guards({ p2:p2, todayKey:todayKey, addDays:addDays, cmdNorm:cmdNorm });
 var CMDYES = GUARDS.CMDYES, CMDNO = GUARDS.CMDNO;
 function cmdLatin(x){ return GUARDS.cmdLatin(x) }
 function cmdDayNorm(x){ return GUARDS.cmdDayNorm(x) }

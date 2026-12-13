@@ -4,6 +4,8 @@
 const CMD_OOS = 'الشريط للمواعيد والمهام بس، والباقي من زر المشاركة';
 
 export interface PlanDeps {
+  getDay: any;
+  cmdFindLoose: any;
   cmdAiUrl: any;
   cmdDayGuard: any;
   cmdDayPhrase: any;
@@ -72,19 +74,19 @@ function cmdActPlan(a) {
   if (op === 'list' || op === 'query') return { intent: 'brief', k: k, kind: kind };
   /* الباقي محتاج نلاقي الحاجة في بياناته */
   var scopeDay = String(a.scope || '') === 'day', hit = [];
-  if (kind === 'expense') hit = cmdFindLoose('expense', ti || note, k);
+  if (kind === 'expense') hit = P.cmdFindLoose('expense', ti || note, k);
   else if (ti) {
-    hit = cmdFindLoose(kind || 'event', ti, k);
+    hit = P.cmdFindLoose(kind || 'event', ti, k);
     /* اليوم اللي قاله المخ مش مضمون — بندوّر في كل الأيام قبل ما نقول مش لاقي */
-    if (!hit.length) hit = cmdFindLoose(kind || 'event', ti).concat(cmdFindLoose('task', ti)).concat(cmdFindLoose('event', ti));
+    if (!hit.length) hit = P.cmdFindLoose(kind || 'event', ti).concat(P.cmdFindLoose('task', ti)).concat(P.cmdFindLoose('event', ti));
   }
   if (!hit.length && tm && kind !== 'expense') {
     hit = P.cmdHourHit(kind || 'event', tm, k);
     if (!hit.length) hit = P.cmdHourHit('event', tm, k);
   }
   if (scopeDay && !ti && !tm) {
-    var arr = kind === 'task' ? (getDay(k).tasks || []).filter(function (x) { return !x.d })
-      : (getDay(k).evs || []).filter(function (x) { return !x.del });
+    var arr = kind === 'task' ? (P.getDay(k).tasks || []).filter(function (x) { return !x.d })
+      : (P.getDay(k).evs || []).filter(function (x) { return !x.del });
     var nounS = kind === 'task' ? 'مهام' : 'مواعيد';
     if (!arr.length) return { intent: 'ask', q: 'مفيش ' + nounS + ' ' + P.cmdDayPhrase(k) + ' — مفيش حاجة ألغيها.' };
     return { intent: 'ask', kind: 'delall',
@@ -140,7 +142,7 @@ function cmdDataCtx(){
   var out = {}, nm = ['النهارده', 'بكره'], i, k, d;
   for (i = 0; i < 2; i++) {
     k = i ? P.addDays(P.todayKey(), 1) : P.todayKey();
-    d = getDay(k) || {};
+    d = P.getDay(k) || {};
     var evs = (d.evs || []).filter(function (x) { return !x.del }), tasks = d.tasks || [];
     out[nm[i]] = {
       ne: evs.length, nt: tasks.length,

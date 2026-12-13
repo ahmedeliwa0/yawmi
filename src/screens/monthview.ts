@@ -2,6 +2,7 @@
    charts use. */
 
 export interface MonthViewDeps {
+  parse: any;
   MONTHS: any;
   WDS: any;
   addDays: any;
@@ -55,14 +56,14 @@ function evalKeys(anchor,mode){
   if(mode==='year') return P.periodKeys('year',anchor);
   var out=[];
   if(mode==='week'){var s=P.weekStart(anchor); for(var i=0;i<7;i++) out.push(P.addDays(s,i))}
-  else{var d=parse(anchor), y=d.getFullYear(), m=d.getMonth(); for(var j=1;j<=P.daysIn(y,m);j++) out.push(y+'-'+P.p2(m+1)+'-'+P.p2(j))}
+  else{var d=P.parse(anchor), y=d.getFullYear(), m=d.getMonth(); for(var j=1;j<=P.daysIn(y,m);j++) out.push(y+'-'+P.p2(m+1)+'-'+P.p2(j))}
   return out;
 }
 function shiftAnchor(anchor,mode,dir){
   if(mode==='day') return P.addDays(anchor,dir);
   if(mode==='week') return P.addDays(anchor,7*dir);
   if(mode==='year') return (+anchor.slice(0,4)+dir)+'-01-01';
-  var d=parse(anchor); d.setDate(1); d.setMonth(d.getMonth()+dir); return P.key(d);
+  var d=P.parse(anchor); d.setDate(1); d.setMonth(d.getMonth()+dir); return P.key(d);
 }
   return { monthView, evalKeys, shiftAnchor };
 }
