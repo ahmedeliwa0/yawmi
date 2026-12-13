@@ -2671,7 +2671,7 @@ function habitsView(P) {
         dots += '<i class="hd' + (P.habDone(x, dk) ? " on" : "") + '"></i>';
       }
       if (!x.perm && x.s && x.n) {
-        var dn2 = Math.min(x.n, Math.round((parse(k) - parse(x.s)) / 864e5) + 1);
+        var dn2 = Math.min(x.n, Math.round((P.parse(k) - P.parse(x.s)) / 864e5) + 1);
         sub = "يوم " + dn2 + " من " + x.n;
       } else sub = s ? x.q ? "امتنعت " + s + " يوم" : "عملتها " + s + " يوم" : "لسه ما بدأتش";
       var sg = P.habStage(x), lv = "";
@@ -2706,7 +2706,7 @@ function habitsView(P) {
     h += hb.map(function(x) {
       var e = P.habEnd(x), fin = e && tk > e, pend = x.s && tk < x.s, tot = P.habStreak(x.id), cur = P.habCur(x), bar = "", info;
       if (e) {
-        var passed2 = Math.max(0, Math.min(x.n, Math.round((parse(tk) - parse(x.s)) / 864e5) + 1)), left = Math.max(0, x.n - passed2);
+        var passed2 = Math.max(0, Math.min(x.n, Math.round((P.parse(tk) - P.parse(x.s)) / 864e5) + 1)), left = Math.max(0, x.n - passed2);
         var pct = Math.round(tot / x.n * 100);
         bar = '<div class="track" style="margin:10px 0 4px"><span style="width:' + Math.min(100, pct) + '%;background:var(--camp)"></span></div>';
         info = (x.q ? "امتنعت " : "عملتها ") + tot + " من " + x.n + " يوم · " + pct + "%" + (fin ? " · خلصت" : " · باقي " + left + " يوم");
@@ -6793,7 +6793,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.101" };
+  var APP_VER = { name: "0.1.102" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -8426,7 +8426,7 @@ function campActions(P) {
     return habStage(x);
   }, habStreak: function(id) {
     return habStreak(id);
-  }, shortD, todayKey: todayKey3, get ui() {
+  }, parse: parse3, shortD, todayKey: todayKey3, get ui() {
     return ui;
   } });
   function habsActive(...a) {
