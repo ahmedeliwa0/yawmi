@@ -68,7 +68,7 @@ test('a day always comes back with every field it should have', () => {
   assert.equal(d.cash, null);
   assert.deepEqual(d.pray, {});
   assert.equal(d.evs.length, 1);
-  for (const k of ['study', 'notes', 'bike', 'expenses', 'ev', 'evs']) assert.ok(Array.isArray(d[k]), k);
+  for (const k of ['notes', 'bike', 'expenses', 'ev', 'evs']) assert.ok(Array.isArray(d[k]), k);
   for (const k of ['pray', 'glow', 'hb', 'cg', 'wd', 'rv']) assert.equal(typeof d[k], 'object', k);
 });
 

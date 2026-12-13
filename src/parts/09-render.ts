@@ -21,7 +21,6 @@ var RENDERX = RENDERX_M.renderer({
   searchView:searchView,
   settingsView:settingsView,
   get softT(){ return softT }, set softT(v){ softT = v },
-  studyView:studyView,
   themeLbl:themeLbl,
   get ui(){ return ui },
   view:view,

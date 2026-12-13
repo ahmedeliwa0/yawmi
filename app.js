@@ -14,7 +14,6 @@ function norm(d) {
   }
   return {
     u: typeof d.u === "number" ? d.u : 0,
-    study: Array.isArray(d.study) ? d.study : [],
     tasks: Array.isArray(d.tasks) ? d.tasks : [],
     notes: Array.isArray(d.notes) ? d.notes : [],
     bike: Array.isArray(d.bike) ? d.bike : [],
@@ -99,17 +98,6 @@ function buildReminders(days, goals, now, d) {
       if (n < 1 || n > c.d) continue;
       out.push({ id: "c" + k2, date: k2, time: c.r, title: "🏕️ " + (c.n || "المعسكر"), body: "يوم " + n + " من " + c.d + (c.t ? " · " + c.t : "") });
     }
-  }
-  for (let pi = 0; pi < 3; pi++) {
-    const pk = d.addDays(today, pi);
-    const PT = d.ptimes(pk);
-    const pd = d.getDay(pk);
-    d.PR.forEach((p) => {
-      if (pd.pray && pd.pray[p[0]]) return;
-      const tm = d.hhmm(PT[p[0]]);
-      if (pi === 0 && passed(tm, now, d.remMins)) return;
-      out.push({ id: "p-" + pk + "-" + p[0], date: pk, time: tm, title: "🕌 " + p[1], body: "وقت صلاة " + p[1] + " · مطاي" });
-    });
   }
   const WRt = goals.wr && typeof goals.wr === "object" ? goals.wr : {};
   d.WRD.forEach((w) => {
@@ -297,7 +285,6 @@ var CMD_SECS = [
   ["spend", "المصاريف|مصاريف|المصروف|مصروفي|الفلوس|الميزانيه|الميزانية|الخزنه|الحساب"],
   ["fun", "الرحلات|رحلات|الرحله|الركوب|العجله|الدراجه|التراك"],
   ["cal", "التقويم|المواعيد|مواعيدي|الكالندر|الكاليندر|الاجنده|الاجندة"],
-  ["study", "الدراسه|المذاكره|المواد|الامتحانات|الكورسات"],
   ["habits", "العادات|عاداتي|العاده"],
   ["pray", "الصلاه|الصلوات|صلاتي"],
   ["week", "الاسبوع|مراجعه الاسبوع"],
@@ -310,7 +297,6 @@ var CMD_SECNAME = {
   spend: "المصاريف",
   fun: "الرحلات",
   cal: "التقويم",
-  study: "الدراسة",
   habits: "العادات",
   pray: "الصلاة",
   week: "مراجعة الأسبوع",
@@ -1771,7 +1757,6 @@ var SHARE_SEC = [
   ["trips", "الرحلات", ["bike"]],
   ["pray", "الصلاة والأذكار", ["pray", "wd"]],
   ["habits", "العادات والأهداف", ["hb", "glow", "cg"]],
-  ["study", "الدراسة", ["study"]],
   ["notes", "الملاحظات واللحظات", ["notes"]],
   ["perf", "الأداء والمراجعة", ["rv"]],
   ["events", "الأحداث (نوم وأكل وغيره)", ["ev"]]
@@ -1790,11 +1775,6 @@ function shareLine(D, f, it) {
   if (f === "expenses") return "مصروف " + (it.a || 0) + " جنيه " + (it.n || it.c || "") + (it.at ? " " + it.at : "");
   if (f === "bike") return "رحلة " + (it.km || 0) + " كم في " + (it.m || 0) + " دقيقة" + (it.s ? " من " + it.s + " لـ " + (it.e || "") : "");
   if (f === "notes") return "ملاحظة " + (it.at ? it.at + " " : "") + (it.t || "");
-  if (f === "study") return "دراسة " + Object.keys(it || {}).filter(function(x) {
-    return x !== "id" && it[x] !== "" && it[x] != null;
-  }).map(function(x) {
-    return x + ": " + it[x];
-  }).join("، ");
   if (f === "ev") return "حدث " + (it.k || "") + (it.at ? " " + shareClock(D, it.at) : "");
   return JSON.stringify(it);
 }
@@ -2624,19 +2604,12 @@ function search(P) {
     (P.goals.habs || []).forEach(function(x) {
       if (hit(x.t)) add("", "عادة", x.t, "", "sggoals", "");
     });
-    var sd = P.studyData();
-    sd.subs.forEach(function(s) {
-      if (hit(s.name)) add("", "مادة", s.name, s.exam ? P.longDate(s.exam) : "", "sgstudy", "");
-    });
-    sd.files.forEach(function(f) {
-      if (hit(f.name)) add("", "ملف", f.name, P.stSize(f.size), "sgstudy", "");
-    });
     return out.sort(function(a, b) {
       return (b.k || "") < (a.k || "") ? -1 : (b.k || "") > (a.k || "") ? 1 : 0;
     }).slice(0, 80);
   }
   function searchBody(q) {
-    if (sqNorm(q).length < 2) return '<div class="card srlist"><div class="srnote">اكتب حرفين على الأقل. البحث بيلف على كل المهام والملاحظات والمواعيد والمصروفات واللحظات والمواد، من أول يوم لآخر يوم.</div></div>';
+    if (sqNorm(q).length < 2) return '<div class="card srlist"><div class="srnote">اكتب حرفين على الأقل. البحث بيلف على كل المهام والملاحظات والمواعيد والمصروفات واللحظات، من أول يوم لآخر يوم.</div></div>';
     var hits = searchHits(q);
     if (!hits.length) return '<div class="card srlist"><div class="srnote">مفيش حاجة فيها «' + P.esc(q) + "».</div></div>";
     var h = '<div class="card srlist">' + hits.map(function(x) {
@@ -2647,7 +2620,7 @@ function search(P) {
   }
   function searchView() {
     var q = P.ui.sq || "";
-    return '<div class="pgh"><b>بحث</b></div><div class="card"><div class="sqbox"><span class="si"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><input type="search" id="sq" value="' + P.esc(q) + '" placeholder="مهمة، ملاحظة، موعد، ملف…" autocomplete="off" enterkeyhint="search"></div></div><div id="sres">' + searchBody(q) + "</div>";
+    return '<div class="pgh"><b>بحث</b></div><div class="card"><div class="sqbox"><span class="si"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><input type="search" id="sq" value="' + P.esc(q) + '" placeholder="مهمة، ملاحظة، موعد، مصروف…" autocomplete="off" enterkeyhint="search"></div></div><div id="sres">' + searchBody(q) + "</div>";
   }
   return { sqNorm, searchHits, searchBody, searchView };
 }
@@ -2676,157 +2649,6 @@ function feedsPage(P) {
     return h;
   }
   return { feedsView };
-}
-
-// src/data/study.ts
-function study(P) {
-  function studyData() {
-    if (!P.goals.study || typeof P.goals.study !== "object") P.goals.study = {};
-    var s = P.goals.study;
-    if (!Array.isArray(s.subs)) s.subs = [];
-    if (!Array.isArray(s.files)) s.files = [];
-    s.subs = s.subs.filter(function(x) {
-      return x && x.id;
-    }).map(function(x) {
-      return { id: String(x.id), name: String(x.name || "مادة"), exam: /^\d{4}-\d{2}-\d{2}$/.test(String(x.exam || "")) ? x.exam : "", note: String(x.note || "") };
-    });
-    s.files = s.files.filter(function(x) {
-      return x && x.id && x.sub;
-    }).map(function(x) {
-      return { id: String(x.id), sub: String(x.sub), name: String(x.name || "ملف"), size: +x.size || 0, added: +x.added || 0 };
-    });
-    return s;
-  }
-  function stSub(id) {
-    return studyData().subs.filter(function(x) {
-      return x.id === String(id);
-    })[0] || null;
-  }
-  function stFileRec(id) {
-    return studyData().files.filter(function(x) {
-      return x.id === String(id);
-    })[0] || null;
-  }
-  function stFilesOf(sub) {
-    return studyData().files.filter(function(x) {
-      return x.sub === String(sub);
-    }).sort(function(a, b) {
-      return b.added - a.added;
-    });
-  }
-  function stLeft(k) {
-    if (!k) return null;
-    return Math.round((P.parse(k) - P.parse(P.todayKey())) / 864e5);
-  }
-  function stDays(n) {
-    if (n === 1) return "يوم واحد";
-    if (n === 2) return "يومين";
-    if (n >= 3 && n <= 10) return n + " أيام";
-    return n + " يوم";
-  }
-  function stLeftTxt(n) {
-    if (n === null) return "من غير يوم";
-    if (n === 0) return "النهارده";
-    if (n === 1) return "بكرة";
-    if (n === 2) return "بعد بكرة";
-    if (n > 0) return "باقي " + stDays(n);
-    if (n === -1) return "كان امبارح";
-    return "عدّى من " + stDays(Math.abs(n));
-  }
-  function stDisp(n) {
-    return String(n || "").replace(/\.pdf$/i, "");
-  }
-  function stSorted() {
-    return studyData().subs.slice().sort(function(a, b) {
-      if (!a.exam && !b.exam) return a.name < b.name ? -1 : 1;
-      if (!a.exam) return 1;
-      if (!b.exam) return -1;
-      return a.exam < b.exam ? -1 : a.exam > b.exam ? 1 : 0;
-    });
-  }
-  function stNearest() {
-    var tk = P.todayKey(), best = null;
-    stSorted().forEach(function(s) {
-      if (!s.exam || s.exam < tk) return;
-      if (!best || s.exam < best.exam) best = s;
-    });
-    return best;
-  }
-  function stSize(n) {
-    if (!n) return "";
-    if (n < 1048576) return Math.max(1, Math.round(n / 1024)) + " كيلو";
-    return Math.round(n / 1048576 * 10) / 10 + " ميجا";
-  }
-  return { studyData, stSub, stFileRec, stFilesOf, stLeft, stDays, stLeftTxt, stDisp, stSorted, stNearest, stSize };
-}
-
-// src/screens/studyview.ts
-function studyView(P) {
-  function stEdit(id) {
-    var s = id ? P.stSub(id) : null;
-    P.stUI = { id: id || "", name: s ? s.name : "", exam: s && s.exam || "", note: s && s.note || "", ym: s && s.exam ? s.exam.slice(0, 7) : P.todayKey().slice(0, 7), pick: false };
-    stEditDraw();
-  }
-  function stCalHtml() {
-    var u = P.stUI, ym = u.ym || P.todayKey().slice(0, 7), y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
-    var lead = P.wIdx(y + "-" + P.p2(m + 1) + "-01"), n = P.daysIn(y, m), tk = P.todayKey(), h = "";
-    h += '<div class="h"><button type="button" class="btn ghost sm" data-act="dpPrev" aria-label="الشهر اللي قبله">›</button><b>' + P.MONTHS[m] + " " + y + '</b><button type="button" class="btn ghost sm" data-act="dpNext" aria-label="الشهر اللي بعده">‹</button></div><div class="g">';
-    ["سبت", "أحد", "اثن", "ثلا", "أرب", "خمي", "جمع"].forEach(function(w) {
-      h += '<span class="wd">' + w + "</span>";
-    });
-    for (var i = 0; i < lead; i++) h += "<span></span>";
-    for (var d = 1; d <= n; d++) {
-      var k = y + "-" + P.p2(m + 1) + "-" + P.p2(d);
-      h += '<button type="button" class="d' + (k === u.exam ? " on" : "") + (k === tk ? " today" : "") + '" data-act="dpPick" data-arg="' + k + '" aria-label="' + P.longDate(k) + '">' + d + "</button>";
-    }
-    h += "</div>" + (u.exam ? '<div class="foot"><button type="button" class="btn ghost sm" data-act="dpClear">امسح اليوم</button></div>' : "");
-    return h;
-  }
-  function dpPaint() {
-    var u = P.stUI;
-    if (!u) return;
-    var b = P.gid("stE");
-    if (b) b.innerHTML = "<b>" + (u.exam ? P.longDate(u.exam) : "اختار اليوم") + "</b><span>" + (u.exam ? u.exam : "من غير يوم") + "</span>";
-    var c = P.gid("stCal");
-    if (c) c.innerHTML = u.pick ? '<div class="dpcal">' + stCalHtml() + "</div>" : "";
-  }
-  function stEditDraw() {
-    var old = P.gid("stBox");
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    var u = P.stUI;
-    if (!u) return;
-    var box = document.createElement("div");
-    box.id = "stBox";
-    box.className = "edb";
-    box.innerHTML = '<div class="sh" role="dialog" aria-label="مادة"><h3>' + (u.id ? "تعديل المادة" : "مادة جديدة") + '</h3><div class="bd"><div><label class="field-label" for="stN">اسم المادة</label><input type="text" id="stN" value="' + P.esc(u.name) + '" placeholder="مثال: فيزياء ١" autocomplete="off"></div><div><span class="field-label">يوم الامتحان</span><button type="button" class="dp" id="stE" data-act="dpOpen"><b>—</b><span></span></button><div id="stCal"></div></div><div><label class="field-label" for="stM">ملاحظة (اختياري)</label><input type="text" id="stM" value="' + P.esc(u.note) + '" placeholder="الوقت أو اللجنة"></div></div><div class="acts"><button class="btn primary" data-act="stsave">حفظ</button><button class="btn" data-act="stcancel">إلغاء</button>' + (u.id ? '<button class="btn" data-act="stdelsub" style="color:var(--danger)">احذف</button>' : "") + "</div></div>";
-    document.body.appendChild(box);
-    dpPaint();
-  }
-  function studyView2() {
-    P.stSeed();
-    var subs = P.stSorted(), near = P.stNearest(), h = "";
-    h += '<div class="pgh"><b>الدراسة</b><button class="btn sm" data-act="stnewsub">+ مادة</button></div>';
-    if (near) {
-      var nn = P.stLeft(near.exam), nf = P.stFilesOf(near.id).length;
-      h += '<div class="card stband"><div class="stband-h"><span class="tag">أقرب امتحان</span><b class="num">' + P.stLeftTxt(nn) + '</b></div><div class="stband-n">' + P.esc(near.name) + '</div><div class="stband-m">' + P.longDate(near.exam) + (near.note ? " · " + P.esc(near.note) : "") + (nf ? " · " + nf + " ملف" : " · مفيش ملفات") + "</div></div>";
-    }
-    if (!subs.length) {
-      h += '<div class="card"><div class="muted" style="font-size:14px;line-height:1.6">ابدأ بمادة واحدة: اسمها ويوم امتحانها، وبعد كده ارفع ملفاتها.</div><button class="btn primary" data-act="stnewsub" style="width:100%;margin-top:12px">+ مادة جديدة</button></div>';
-    }
-    subs.forEach(function(s) {
-      var fs = P.stFilesOf(s.id), n = P.stLeft(s.exam);
-      h += '<div class="card stsub"><div class="stsub-h"><div style="min-width:0"><b>' + P.esc(s.name) + '</b><span class="stsub-m' + (n !== null && n >= 0 && n <= 3 ? " soon" : "") + '">' + (s.exam ? P.longDate(s.exam) + " · " + P.stLeftTxt(n) : "من غير يوم امتحان") + (s.note ? " · " + P.esc(s.note) : "") + '</span></div><span class="stbadge num">' + (fs.length ? fs.length + " ملف" : "فاضي") + "</span></div>";
-      if (fs.length) {
-        h += '<ul class="list stfiles">' + fs.map(function(f) {
-          return '<li><span class="pdfi">PDF</span><button class="tx" data-act="stopen" data-arg="' + f.id + '" style="background:none;border:0;padding:0;text-align:right;color:inherit;font:inherit;flex:1;min-width:0"><b>' + P.esc(P.stDisp(f.name)) + "</b><small>" + (P.stSize(f.size) || "ملف") + '</small></button><button class="x" data-act="stdel" data-arg="' + f.id + '" aria-label="احذف الملف">×</button></li>';
-        }).join("") + "</ul>";
-      }
-      h += '<div class="row" style="gap:8px;margin-top:' + (fs.length ? "8px" : "12px") + '"><button class="btn sm" data-act="stpick" data-arg="' + s.id + '">+ ارفع PDF</button><button class="btn ghost sm" data-act="stedit" data-arg="' + s.id + '">تعديل</button></div><input class="stfile" type="file" accept="application/pdf,.pdf" id="stf-' + s.id + '"></div>';
-    });
-    h += '<div class="muted" style="font-size:11.5px;line-height:1.6;padding:2px 4px">الملفات محفوظة على الجهاز اللي رفعتها منه. المواد وأيام الامتحانات وقايمة الملفات بتتزامن مع كل أجهزتك.</div>';
-    return h;
-  }
-  return { stEdit, stCalHtml, dpPaint, stEditDraw, studyView: studyView2 };
 }
 
 // src/screens/habitsview.ts
@@ -3063,7 +2885,7 @@ function goalsViewFactory(D) {
     var n = D.pending();
     var h = '<div class="pgh"><b>الإعدادات</b></div>';
     h += '<div class="card"><h2>حالة الاتصال</h2><div id="cnBody">' + D.connBody() + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="retrynow">إعادة المحاولة الآن</button></div></div>';
-    h += '<div class="card"><h2>الإشعارات</h2><div class="muted" style="font-size:13px;margin-top:8px">تذكيرات الصلاة والأوراد بتتجدول على الموبايل نفسه، وبتشتغل والتطبيق مقفول.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" data-act="notif">تفعيل الإشعارات</button><button class="btn" data-act="notifstatus">حالة الإشعارات</button></div></div>';
+    h += '<div class="card"><h2>الإشعارات</h2><div class="muted" style="font-size:13px;margin-top:8px">تذكيرات الأوراد والمهام والمواعيد بتتجدول على الموبايل نفسه، وبتشتغل والتطبيق مقفول.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" data-act="notif">تفعيل الإشعارات</button><button class="btn" data-act="notifstatus">حالة الإشعارات</button></div></div>';
     if (window.yawmiAlarmState) {
       h += '<div class="card"><h2>منبه المواعيد</h2><div id="alarmBody" class="muted" style="font-size:13px;margin-top:8px">جارٍ الفحص…</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="alarmtest">جرّب التنبيه دلوقتي</button><button class="btn" data-act="alarmset">إعدادات الشاشة الكاملة</button></div></div>';
     }
@@ -3184,7 +3006,6 @@ function imgStore(D) {
         r.onupgradeneeded = function() {
           var d = r.result;
           if (!d.objectStoreNames.contains("f")) d.createObjectStore("f");
-          if (!d.objectStoreNames.contains("pdf")) d.createObjectStore("pdf");
         };
         r.onsuccess = function() {
           ok(r.result);
@@ -3423,12 +3244,9 @@ function sync(D) {
       addDays: D.addDays,
       parse: D.parse,
       getDay: D.getDay,
-      ptimes: D.ptimes,
-      PR: D.PR,
       WRD: D.WRD,
       glowC: D.glowC,
       habEnd: D.habEnd,
-      hhmm: D.hhmm,
       remPad: D.remPad,
       remMins: D.remMins
     });
@@ -3791,7 +3609,7 @@ function renderer(D) {
   function movePill() {
     var ap = D.gid("app");
     if (ap) ap.classList.toggle("sub", !!D.ui.page);
-    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "study" || D.ui.tab === "search");
+    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "search");
     var b = document.querySelector('.tabs button[aria-selected="true"]'), p = D.gid("pill");
     if (p) p.style.opacity = b ? 1 : 0;
     Array.prototype.forEach.call(document.querySelectorAll("#menuP button"), function(x) {
@@ -3823,7 +3641,7 @@ function renderer(D) {
       keep.push({ id: el.id, v: el.value, f: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd });
     });
     var scrollY = window.scrollY;
-    var html = D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "study" ? D.studyView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "settings" ? D.settingsView() : D.goalsView();
+    var html = D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "settings" ? D.settingsView() : D.goalsView();
     D.view.innerHTML = html;
     try {
       D.view.setAttribute("data-tab", D.ui.tab);
@@ -5979,136 +5797,6 @@ function navActions(D) {
   };
 }
 
-// src/screens/actions-study.ts
-function studyActions(D) {
-  return {
-    stnewsub: function() {
-      D.stEdit("");
-    },
-    dpOpen: function() {
-      if (!D.stUI) return;
-      D.stUI.pick = !D.stUI.pick;
-      if (D.stUI.exam) D.stUI.ym = D.stUI.exam.slice(0, 7);
-      D.dpPaint();
-    },
-    dpPrev: function() {
-      var u = D.stUI;
-      if (!u) return;
-      var y = +u.ym.slice(0, 4), m = +u.ym.slice(5, 7) - 2;
-      if (m < 0) {
-        m = 11;
-        y--;
-      }
-      u.ym = y + "-" + D.p2(m + 1);
-      D.dpPaint();
-    },
-    dpNext: function() {
-      var u = D.stUI;
-      if (!u) return;
-      var y = +u.ym.slice(0, 4), m = +u.ym.slice(5, 7);
-      if (m > 11) {
-        m = 0;
-        y++;
-      }
-      u.ym = y + "-" + D.p2(m + 1);
-      D.dpPaint();
-    },
-    dpPick: function(a) {
-      var u = D.stUI;
-      if (!u) return;
-      u.exam = String(a || "");
-      u.ym = u.exam.slice(0, 7);
-      u.pick = false;
-      D.dpPaint();
-    },
-    dpClear: function() {
-      var u = D.stUI;
-      if (!u) return;
-      u.exam = "";
-      u.pick = false;
-      D.dpPaint();
-    },
-    stedit: function(a) {
-      D.stEdit(a);
-    },
-    stcancel: function() {
-      D.stUI = null;
-      var b = D.gid("stBox");
-      if (b && b.parentNode) b.parentNode.removeChild(b);
-    },
-    stsave: function() {
-      var u = D.stUI;
-      if (!u) return;
-      var n = D.gid("stN"), m = D.gid("stM");
-      var name = (n && n.value || "").trim();
-      if (!name) {
-        D.toast("اكتب اسم المادة");
-        return;
-      }
-      var s = D.studyData(), exam = u.exam || "", note = (m && m.value || "").trim();
-      if (u.id) {
-        var x = D.stSub(u.id);
-        if (x) {
-          x.name = name;
-          x.exam = exam;
-          x.note = note;
-        }
-      } else s.subs.push({ id: D.uid(), name, exam, note });
-      D.A_.stcancel();
-      D.commit("goals");
-      D.toast("اتحفظت");
-    },
-    stdelsub: function() {
-      var u = D.stUI;
-      if (!u || !u.id) return;
-      var sub = D.stSub(u.id), nf = D.stFilesOf(u.id).length;
-      if (!confirm("تحذف مادة «" + (sub && sub.name || "") + "»؟\n\nهيتشال معاها " + nf + " ملف محفوظ على الجهاز، والحذف مش بيترجع.")) return;
-      var s = D.studyData();
-      s.files.filter(function(f) {
-        return f.sub === u.id;
-      }).forEach(function(f) {
-        D.fileDel(f.id);
-      });
-      s.files = s.files.filter(function(f) {
-        return f.sub !== u.id;
-      });
-      s.subs = s.subs.filter(function(x) {
-        return x.id !== u.id;
-      });
-      D.A_.stcancel();
-      D.commit("goals");
-      D.toast("اتشالت");
-    },
-    stpick: function(a) {
-      var el = D.gid("stf-" + a);
-      if (el) el.click();
-    },
-    stopen: function(a) {
-      D.stvOpen(a);
-    },
-    stclose: function() {
-      D.stvClose();
-    },
-    stprev: function() {
-      if (D.STV.doc) D.stvPage(D.STV.page - 1);
-    },
-    stnext: function() {
-      if (D.STV.doc) D.stvPage(D.STV.page + 1);
-    },
-    stdel: function(a) {
-      var f = D.stFileRec(a);
-      if (!f) return;
-      var s = D.studyData();
-      s.files = s.files.filter(function(x) {
-        return x.id !== f.id;
-      });
-      D.fileDel(f.id);
-      D.commit("goals");
-      D.toast("اتشال: " + f.name);
-    }
-  };
-}
-
 // src/screens/actions-sleep.ts
 function sleepActions(D) {
   return {
@@ -6172,7 +5860,6 @@ function calEvActions(D) {
     calev: function(a) {
       D.calEvOpen(a);
     },
-    /* ---- الدراسة ---- */
     calstop: function() {
     },
     calevcancel: function() {
@@ -6702,9 +6389,6 @@ function sheetActions(D) {
       D.ui.dayKey = a;
       D.setTab("day");
     },
-    sgstudy: function() {
-      D.setTab("study");
-    },
     sggoals: function() {
       D.setTab("goals");
     },
@@ -7103,7 +6787,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.99" };
+  var APP_VER = { name: "0.1.101" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -7361,9 +7045,6 @@ function campActions(P) {
     return remPassed(t);
   }
   var SYNCX = sync({
-    get PR() {
-      return PR2;
-    },
     get WRD() {
       return WRD2;
     },
@@ -7411,7 +7092,6 @@ function campActions(P) {
       gone = v;
     },
     habEnd,
-    hhmm: hhmm2,
     key: key2,
     get lastOk() {
       return lastOk;
@@ -7437,7 +7117,6 @@ function campActions(P) {
     normMom: normMom2,
     parse: parse3,
     pending,
-    ptimes,
     remMins: remMins2,
     remPad: remPad2,
     get remT() {
@@ -9029,260 +8708,12 @@ function campActions(P) {
     return CALPAGE.calEvOpen(a, dur2);
   }
   var calEvUI = null;
-  var STUDY_SEED = LS3 + ".study.seed";
-  var STUDY = study({ get goals() {
-    return goals;
-  }, parse: parse3, todayKey: todayKey3 });
-  function studyData(...a) {
-    return STUDY.studyData(...a);
-  }
-  function stSub(...a) {
-    return STUDY.stSub(...a);
-  }
-  function stFileRec(...a) {
-    return STUDY.stFileRec(...a);
-  }
-  function stFilesOf(...a) {
-    return STUDY.stFilesOf(...a);
-  }
-  function stLeft(...a) {
-    return STUDY.stLeft(...a);
-  }
-  function stDays(...a) {
-    return STUDY.stDays(...a);
-  }
-  function stLeftTxt(...a) {
-    return STUDY.stLeftTxt(...a);
-  }
-  function stDisp(...a) {
-    return STUDY.stDisp(...a);
-  }
-  function stSorted(...a) {
-    return STUDY.stSorted(...a);
-  }
-  function stNearest(...a) {
-    return STUDY.stNearest(...a);
-  }
-  function stSize(...a) {
-    return STUDY.stSize(...a);
-  }
-  function stSeed() {
-    try {
-      if (localStorage.getItem(STUDY_SEED)) return;
-    } catch (e) {
-    }
-    var s = studyData();
-    if (s.subs.length) {
-      try {
-        localStorage.setItem(STUDY_SEED, "1");
-      } catch (e) {
-      }
-      return;
-    }
-    s.subs = [
-      { id: uid(), name: "فيزياء ١", exam: "2026-12-12", note: "عملي وشفوي · 12:15 م" },
-      { id: uid(), name: "أخلاق مهنية", exam: "2026-12-14", note: "11:15 ص" },
-      { id: uid(), name: "تجارة إلكترونية", exam: "2026-12-15", note: "10:15 ص" },
-      { id: uid(), name: "إنجليزي", exam: "2026-12-16", note: "1:15 م" },
-      { id: uid(), name: "مقدمة في علوم الحاسب", exam: "2026-12-19", note: "حسب لجنة الامتحان · 9:30–1:30" },
-      { id: uid(), name: "رياضة", exam: "", note: "التحريري يبدأ 26 ديسمبر" }
-    ];
-    try {
-      localStorage.setItem(STUDY_SEED, "1");
-    } catch (e) {
-    }
-    goals.u = Date.now();
-    saveLocal2();
-    queue("goals");
-  }
-  function idbPdf(mode, fn) {
-    return idb().then(function(db) {
-      return new Promise(function(ok, no) {
-        var tx = db.transaction("pdf", mode), q = fn(tx.objectStore("pdf"));
-        tx.oncomplete = function() {
-          ok(q && q.result);
-        };
-        tx.onerror = tx.onabort = function() {
-          no(tx.error);
-        };
-      });
-    });
-  }
-  function filePut(id, b) {
-    return idbPdf("readwrite", function(s) {
-      return s.put(b, id);
-    });
-  }
-  function fileGet(id) {
-    return idbPdf("readonly", function(s) {
-      return s.get(id);
-    }).catch(function() {
-      return null;
-    });
-  }
-  function fileDel(id) {
-    return idbPdf("readwrite", function(s) {
-      return s.delete(id);
-    }).catch(function() {
-    });
-  }
-  var pdfP = null, STV = { doc: null, page: 1, pages: 0, id: "" };
-  function pdfLib() {
-    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-    if (pdfP) return pdfP;
-    pdfP = new Promise(function(ok, no) {
-      var s = document.createElement("script");
-      s.src = "pdf.min.js";
-      s.onload = function() {
-        try {
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
-        } catch (e) {
-        }
-        ;
-        ok(window.pdfjsLib);
-      };
-      s.onerror = function() {
-        pdfP = null;
-        no(new Error("no-lib"));
-      };
-      document.head.appendChild(s);
-    });
-    return pdfP;
-  }
-  function stvClose() {
-    var b = gid("stView");
-    if (b && b.parentNode) b.parentNode.removeChild(b);
-    STV = { doc: null, page: 1, pages: 0, id: "" };
-  }
-  function stvPage(p) {
-    if (!STV.doc) return;
-    p = Math.max(1, Math.min(STV.pages, p));
-    STV.page = p;
-    var body = gid("stvB"), lab = gid("stvN");
-    if (lab) lab.textContent = p + " / " + STV.pages;
-    if (!body) return;
-    STV.doc.getPage(p).then(function(pg) {
-      var w = Math.max(120, (body.clientWidth || 320) - 20), vp = pg.getViewport({ scale: 1 }), dpr = Math.min(2, window.devicePixelRatio || 1);
-      var sc = Math.max(0.2, w / vp.width) * dpr, v = pg.getViewport({ scale: sc }), c = document.createElement("canvas");
-      c.width = Math.round(v.width);
-      c.height = Math.round(v.height);
-      pg.render({ canvasContext: c.getContext("2d"), viewport: v }).promise.then(function() {
-        var im = document.createElement("img");
-        im.className = "stv-pg";
-        im.alt = "";
-        im.src = c.toDataURL("image/png");
-        im.style.width = Math.round(v.width / dpr) + "px";
-        body.innerHTML = "";
-        body.appendChild(im);
-        c.width = 0;
-        c.height = 0;
-      }).catch(function() {
-      });
-    }).catch(function() {
-      body.innerHTML = '<div class="stv-msg">مش قادر أعرض الصفحة دي.</div>';
-    });
-  }
-  function stvOpen(id) {
-    var f = stFileRec(id);
-    if (!f) return;
-    var box = document.createElement("div");
-    box.id = "stView";
-    box.className = "stv";
-    box.innerHTML = '<div class="stv-top"><button class="x" data-act="stclose" aria-label="اقفل">×</button><b>' + esc(stDisp(f.name)) + '</b><span class="num" id="stvN" dir="ltr">…</span></div><div class="stv-body" id="stvB"><div class="stv-msg">بجهّز الملف…</div></div><div class="stv-foot"><button class="btn sm" data-act="stprev">‹ اللي قبله</button><a class="btn sm" id="stvDl" download="' + esc(f.name) + '">نزّله</a><button class="btn sm" data-act="stnext">اللي بعده ›</button></div>';
-    document.body.appendChild(box);
-    var body = gid("stvB");
-    Promise.all([fileGet(id), pdfLib()]).then(function(r) {
-      var blob = r[0], lib = r[1];
-      if (!blob) {
-        body.innerHTML = '<div class="stv-msg">الملف نفسه مش على الجهاز ده.<br>القايمة بتتزامن مع أجهزتك، والملف بيتحفظ على الجهاز اللي رفعته منه.<br>ارفع نفس الملف تاني من المادة.</div>';
-        return;
-      }
-      var url = URL.createObjectURL(blob), dl = gid("stvDl");
-      if (dl) dl.href = url;
-      return blob.arrayBuffer().then(function(buf) {
-        return lib.getDocument({ data: buf }).promise;
-      }).then(function(doc) {
-        STV.doc = doc;
-        STV.pages = doc.numPages;
-        STV.id = id;
-        stvPage(1);
-      });
-    }).catch(function() {
-      body.innerHTML = '<div class="stv-msg">مش قادر أفتح الملف ده.</div>';
-    });
-  }
-  function stUpload(input, subId) {
-    var f = input.files && input.files[0];
-    if (!f) return;
-    if (!/pdf$/i.test(f.name) && f.type !== "application/pdf") {
-      toast("الملف لازم يكون PDF");
-      input.value = "";
-      return;
-    }
-    if (f.size > 83886080) {
-      toast("الملف أكبر من ٨٠ ميجا");
-      input.value = "";
-      return;
-    }
-    var id = uid();
-    filePut(id, f).then(function() {
-      studyData().files.push({ id, sub: String(subId), name: f.name, size: f.size, added: Date.now() });
-      commit("goals");
-      toast("اتضاف: " + f.name);
-    }).catch(function() {
-      toast("مش قادر أحفظ الملف على الجهاز");
-    });
-    input.value = "";
-  }
-  var stUI = null;
-  var STUDYVIEW = studyView({ MONTHS: MONTHS2, daysIn: daysIn2, esc, gid, longDate: longDate2, p2: p23, todayKey: todayKey3, wIdx: wIdx2, stDisp: function(x) {
-    return stDisp(x);
-  }, stFilesOf: function(x) {
-    return stFilesOf(x);
-  }, stLeft: function(k) {
-    return stLeft(k);
-  }, stLeftTxt: function(n) {
-    return stLeftTxt(n);
-  }, stNearest: function() {
-    return stNearest();
-  }, stSeed: function() {
-    return stSeed();
-  }, stSize: function(n) {
-    return stSize(n);
-  }, stSorted: function() {
-    return stSorted();
-  }, stSub: function(id) {
-    return stSub(id);
-  }, get stUI() {
-    return stUI;
-  }, set stUI(v) {
-    stUI = v;
-  } });
-  function stEdit(...a) {
-    return STUDYVIEW.stEdit(...a);
-  }
-  function stCalHtml() {
-    return STUDYVIEW.stCalHtml();
-  }
-  function dpPaint() {
-    return STUDYVIEW.dpPaint();
-  }
-  function stEditDraw() {
-    return STUDYVIEW.stEditDraw();
-  }
-  function studyView2() {
-    return STUDYVIEW.studyView();
-  }
   var SEARCH = search({ get days() {
     return days;
   }, esc, get goals() {
     return goals;
   }, longDate: longDate2, get moms() {
     return moms;
-  }, stSize: function(n) {
-    return stSize(n);
-  }, studyData: function() {
-    return studyData();
   }, get ui() {
     return ui;
   } });
@@ -9298,10 +8729,6 @@ function campActions(P) {
   function searchView() {
     return SEARCH.searchView();
   }
-  document.addEventListener("change", function(e) {
-    var t = e.target;
-    if (t && t.classList && t.classList.contains("stfile")) stUpload(t, String(t.id || "").replace(/^stf-/, ""));
-  });
   document.addEventListener("input", function(e) {
     var t = e.target;
     if (t && t.id === "sq") {
@@ -9357,7 +8784,6 @@ function campActions(P) {
     set softT(v) {
       softT = v;
     },
-    studyView: studyView2,
     themeLbl,
     get ui() {
       return ui;
@@ -9635,32 +9061,6 @@ function campActions(P) {
     weekStart: weekStart2
   });
   Object.assign(A_, NAV_ACTIONS);
-  var STUDY_ACTIONS = studyActions({
-    A_,
-    STV,
-    commit,
-    dpPaint,
-    fileDel,
-    gid,
-    p2: p23,
-    stEdit,
-    stFileRec,
-    stFilesOf,
-    stSub,
-    get stUI() {
-      return stUI;
-    },
-    set stUI(v) {
-      stUI = v;
-    },
-    studyData,
-    stvClose,
-    stvOpen,
-    stvPage,
-    toast,
-    uid
-  });
-  Object.assign(A_, STUDY_ACTIONS);
   var SLEEP_ACTIONS = sleepActions({
     commit,
     editDay: editDay2,
@@ -10469,9 +9869,6 @@ function campActions(P) {
     cal: function() {
       setTab("cal");
     },
-    study: function() {
-      setTab("study");
-    },
     habits: function() {
       ui.dayKey = todayKey3();
       setTab("day");
@@ -11000,7 +10397,6 @@ function campActions(P) {
     themeLbl();
     loadLocal2();
     loadOutbox();
-    stSeed();
     render();
     addVerLine();
     setStatus("wait", "جاري الاتصال");

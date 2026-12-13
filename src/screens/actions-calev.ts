@@ -20,7 +20,6 @@ export function calEvActions(D: CalEvActionDeps) {
   return {
   calpick:function(a){D.ui.calPick=(String(a)!=='0'); D.render()},
   calev:function(a){D.calEvOpen(a)},
-  /* ---- الدراسة ---- */
   calstop:function(){},
   calevcancel:function(){D.calEvClose()},
   calevdur:function(a){if(!D.calEvUI) return; D.calEvOpen(String(D.calEvUI.eventId)+'|'+(+D.calEvUI.begin),+a||60)},

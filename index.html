@@ -83,7 +83,7 @@
   --ink:#0f1c1a; --ink2:#4c5f5b; --muted:#7f918d; --line:#dce3e1; --grid:#e6ebe9;
   --accent:#0f6b5c; --accent-ink:#ffffff; --accent-soft:#dcefea;
   --score:#33423f;
-  --study:#2a78d6; --task:#eb6834; --good:#1baf7a;
+--task:#eb6834; --good:#1baf7a;
   --danger:#c23b3b;
   --font-body:'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;
   --font-display:'Reem Kufi','IBM Plex Sans Arabic',Tahoma,sans-serif;
@@ -94,7 +94,7 @@
     --ink:#e9f1ef; --ink2:#b3c4c0; --muted:#7f918d; --line:#26332f; --grid:#222d2b;
     --accent:#4fcdb5; --accent-ink:#06201b; --accent-soft:#17352f;
     --score:#cfe0dc;
-    --study:#3987e5; --task:#d95926; --good:#199e70;
+--task:#d95926; --good:#199e70;
     --danger:#ef7a7a;
     color-scheme:dark;
   }
@@ -104,7 +104,7 @@
   --ink:#e9f1ef; --ink2:#b3c4c0; --muted:#7f918d; --line:#26332f; --grid:#222d2b;
   --accent:#4fcdb5; --accent-ink:#06201b; --accent-soft:#17352f;
   --score:#cfe0dc;
-  --study:#3987e5; --task:#d95926; --good:#199e70;
+--task:#d95926; --good:#199e70;
   --danger:#ef7a7a;
   color-scheme:dark;
 }
@@ -250,7 +250,6 @@ input::placeholder,textarea::placeholder{color:var(--muted)}
 .tx small{display:block; color:var(--muted); font-size:12px; margin-top:2px}
 li.done .tx{text-decoration:line-through; color:var(--muted)}
 .tag{font-size:12px; padding:1px 9px; border-radius:999px; background:var(--sunk); color:var(--ink2); white-space:nowrap}
-.tag.study{background:color-mix(in srgb, var(--study) 16%, transparent); color:var(--study)}
 .notetime{font-size:13px; color:var(--muted); min-width:48px}
 .subj-sum{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
 
@@ -367,7 +366,7 @@ svg .hit:hover{fill:color-mix(in srgb, var(--ink) 7%, transparent)}
   --bg:#F4EFE6; --surface:#FFFDF8; --sunk:#EBE4D6;
   --ink:#231F1A; --ink2:#5E564B; --muted:#7A7062; --line:#E0D7C6; --grid:#EAE2D3;
   --accent:#B5482A; --accent-ink:#FFFDF8; --accent-soft:#F6DCCF;
-  --score:#5E4B3A; --study:#2F6FB5; --task:#D9692B; --good:#2E8B6E; --danger:#C23B3B;
+  --score:#5E4B3A; --task:#D9692B; --good:#2E8B6E; --danger:#C23B3B;
   --fun:#7A4FC4; --fun-soft:#EFE7FA; --fun-ink:#FFFDF8;
   --log:#A5650A; --log-soft:#FBEED3;
   --pc-pray:#2E8B6E; --spend:#1F86A3; --glow:#C93A78; --camp:#6B5BD1; --on-pc:#FFFDF8;
@@ -377,7 +376,7 @@ svg .hit:hover{fill:color-mix(in srgb, var(--ink) 7%, transparent)}
   --bg:#15120F; --surface:#1E1A16; --sunk:#27221C;
   --ink:#F3EBDD; --ink2:#B9AE9D; --muted:#8C8171; --line:#302A23; --grid:#262019;
   --accent:#E8946A; --accent-ink:#1A0F08; --accent-soft:#3A2418;
-  --score:#E3D3BC; --study:#6FA8E8; --task:#F08A4B; --good:#4FC4A0; --danger:#F08080;
+  --score:#E3D3BC; --task:#F08A4B; --good:#4FC4A0; --danger:#F08080;
   --fun:#C9A2F2; --fun-soft:#241A33; --fun-ink:#1D0F2E;
   --log:#F0B252; --log-soft:#2A2010;
   --pc-pray:#4FC4A0; --spend:#5CC6DC; --glow:#F27DB0; --camp:#A99BF0; --on-pc:#15120F;
@@ -585,18 +584,6 @@ label.btn{display:inline-block; cursor:pointer}
 .edb .fr>div{flex:1; min-width:0}
 .edb .acts{display:flex; gap:8px}
 .edb .acts .btn{flex:1; height:42px}
-.dp{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; background:var(--sunk); border:1px solid var(--line); border-radius:12px; padding:11px 12px; font:inherit; color:inherit; text-align:start}
-.dp b{font-size:14px; font-weight:600}
-.dp span{font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums}
-.dpcal{margin-top:8px; background:var(--sunk); border:1px solid var(--line); border-radius:12px; padding:10px 10px 12px}
-.dpcal .h{display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px}
-.dpcal .h b{font-size:13.5px}
-.dpcal .g{display:grid; grid-template-columns:repeat(7,1fr); gap:3px}
-.dpcal .wd{font-size:10px; color:var(--muted); text-align:center; padding-bottom:3px}
-.dpcal .d{height:34px; border-radius:9px; border:1px solid transparent; background:transparent; color:inherit; font:inherit; font-size:13px; font-variant-numeric:tabular-nums; padding:0}
-.dpcal .d.on{background:var(--accent); color:var(--accent-ink); font-weight:700}
-.dpcal .d.today{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
-.dpcal .foot{margin-top:8px; display:flex; justify-content:flex-end}
 .edb textarea{min-height:90px}
 
 
@@ -650,41 +637,6 @@ label.btn{display:inline-block; cursor:pointer}
 .calday h2{font-size:15px; margin:0 0 2px}
 .caladd{padding:10px}
 
-/* ---------- الدراسة tab ---------- */
-.sthero{padding:15px}
-.sthero-h{display:flex; align-items:baseline; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--muted)}
-.sthero-h b{font-size:12.5px; color:var(--accent); font-weight:600}
-.sthero-n{font-size:19px; font-weight:700; margin-top:7px; line-height:1.25}
-.sthero-m{font-size:12.5px; color:var(--muted); margin-top:4px; line-height:1.4}
-.sthero .bar{height:6px; border-radius:3px; background:var(--sunk); margin-top:12px; overflow:hidden}
-.sthero .bar span{display:block; height:100%; border-radius:3px; background:var(--accent)}
-.stsub{padding:14px}
-.stsub-h{display:flex; align-items:flex-start; justify-content:space-between; gap:10px}
-.stsub-h b{font-size:16px; font-weight:600}
-.stsub-m{display:block; font-size:12px; color:var(--muted); margin-top:3px; line-height:1.4}
-.stsub-m.soon{color:var(--accent)}
-.stband{background:color-mix(in srgb,var(--study) 13%,var(--surface)); border:1px solid color-mix(in srgb,var(--study) 38%,var(--line)); border-inline-start:5px solid var(--study); padding:14px 15px}
-.stband-h{display:flex; align-items:baseline; justify-content:space-between; gap:10px}
-.stband-h .tag{font-size:11px; font-weight:700; color:var(--study); background:color-mix(in srgb,var(--study) 15%,transparent); border-radius:6px; padding:3px 8px}
-.stband-h b{font-size:13px; font-weight:700; color:var(--study)}
-.stband-n{font-size:20px; font-weight:700; margin-top:8px; line-height:1.25}
-.stband-m{font-size:12.5px; color:var(--muted); margin-top:4px; line-height:1.45}
-.stbadge{font-size:11.5px; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); white-space:nowrap; flex:none}
-.stfiles{margin-top:4px}
-.stfiles li{align-items:center; padding:8px 0; gap:10px}
-.pdfi{width:28px; height:32px; border-radius:6px; background:var(--sunk); border:1px solid var(--line); display:grid; place-items:center; font-size:8.5px; font-weight:700; color:var(--muted); flex:none; letter-spacing:.4px; direction:ltr}
-.stfiles .tx{display:flex; flex-direction:column; gap:1px; min-width:0}
-.stfiles .tx b{font-size:14px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.stfiles .tx small{font-size:11.5px; color:var(--muted)}
-.stfile{display:none}
-.stv{position:fixed; inset:0; z-index:80; background:var(--bg); display:flex; flex-direction:column}
-.stv-top{display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line)}
-.stv-top b{flex:1; min-width:0; font-size:13.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.stv-body{flex:1; overflow:auto; padding:10px; display:flex; justify-content:center; align-items:flex-start; background:var(--sunk); -webkit-overflow-scrolling:touch}
-.stv-body canvas,.stv-body img.stv-pg{max-width:100%; height:auto; border-radius:6px; box-shadow:0 2px 14px rgba(0,0,0,.35); background:#fff}
-.stv-msg{color:var(--muted); font-size:13px; padding:26px 10px; text-align:center; line-height:1.6}
-.stv-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-top:1px solid var(--line)}
-.stv-foot .num{font-size:13px; color:var(--muted)}
 
 /* ---------- search ---------- */
 .sqbox{display:flex; align-items:center; gap:9px; padding:10px 12px; border:1px solid var(--line); background:var(--bg); border-radius:11px}
@@ -723,7 +675,6 @@ label.btn{display:inline-block; cursor:pointer}
         <h1>يومي</h1>
         <button class="homeb" data-act="tab" data-arg="day" aria-label="الرئيسية" title="الرئيسية"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
         <button class="homeb" data-act="tab" data-arg="cal" aria-label="التقويم" title="التقويم"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg></button>
-        <button class="homeb" data-act="tab" data-arg="study" aria-label="الدراسة" title="الدراسة"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.6C10.6 5.2 8.6 4.6 5 4.6v13c3.6 0 5.6.6 7 2 1.4-1.4 3.4-2 7-2v-13c-3.6 0-5.6.6-7 2z"/><path d="M12 6.6v13"/></svg></button>
       </div>
       <div class="mwrap">
         <button class="mbtn" id="menuB" data-act="menu" aria-label="القائمة" aria-expanded="false"><span><i></i><i></i><i></i></span></button>
@@ -741,7 +692,6 @@ label.btn{display:inline-block; cursor:pointer}
           <button data-act="gomoments">لحظات مثيرة</button>
           <button data-act="gofun">الرحلات</button>
           <button data-act="tab" data-arg="cal">التقويم</button>
-          <button data-act="tab" data-arg="study">الدراسة</button>
           <button data-act="tab" data-arg="search">بحث</button>
           <button data-act="tab" data-arg="month">الشهر</button>
           <button class="setb" data-act="tab" data-arg="settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.6a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"/></svg><span>الإعدادات</span></button>
@@ -753,6 +703,6 @@ label.btn{display:inline-block; cursor:pointer}
 </div>
 
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=12"></script><script src="native.js?v=5"></script><script src="map.js?v=1"></script>
-<script src="app.js?v=54"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=12"></script><script src="native.js?v=6"></script><script src="map.js?v=1"></script>
+<script src="app.js?v=56"></script>
 </body></html>

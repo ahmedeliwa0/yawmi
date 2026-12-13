@@ -27,7 +27,6 @@ export const SHARE_SEC: any[][] = [
   ['trips', 'الرحلات', ['bike']],
   ['pray', 'الصلاة والأذكار', ['pray', 'wd']],
   ['habits', 'العادات والأهداف', ['hb', 'glow', 'cg']],
-  ['study', 'الدراسة', ['study']],
   ['notes', 'الملاحظات واللحظات', ['notes']],
   ['perf', 'الأداء والمراجعة', ['rv']],
   ['events', 'الأحداث (نوم وأكل وغيره)', ['ev']]
@@ -41,7 +40,6 @@ export function shareLine(D: ShareDeps, f, it) {
   if (f === 'expenses') return 'مصروف ' + (it.a || 0) + ' جنيه ' + (it.n || it.c || '') + (it.at ? ' ' + it.at : '');
   if (f === 'bike') return 'رحلة ' + (it.km || 0) + ' كم في ' + (it.m || 0) + ' دقيقة' + (it.s ? ' من ' + it.s + ' لـ ' + (it.e || '') : '');
   if (f === 'notes') return 'ملاحظة ' + (it.at ? it.at + ' ' : '') + (it.t || '');
-  if (f === 'study') return 'دراسة ' + Object.keys(it || {}).filter(function (x) { return x !== 'id' && it[x] !== '' && it[x] != null }).map(function (x) { return x + ': ' + it[x] }).join('، ');
   if (f === 'ev') return 'حدث ' + (it.k || '') + (it.at ? ' ' + shareClock(D, it.at) : '');
   return JSON.stringify(it);
 }

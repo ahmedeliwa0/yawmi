@@ -1,4 +1,4 @@
-/* The edit sheet's buttons and the page it opens: editing or deleting the thing he tapped, saving, cancelling, and jumping to a day, the study page or the goals page. */
+/* The edit sheet's buttons and the page it opens: editing or deleting the thing he tapped, saving, cancelling, and jumping to a day or the goals page. */
 export interface SheetActionDeps {
   commit: any;
   edClose: any;
@@ -32,7 +32,6 @@ export function sheetActions(D: SheetActionDeps) {
     D.edClose(); D.commit(dk); D.undoDay(dk,sn);
   },
   sjump:function(a){ if(!a) return; D.ui.dayKey=a; D.setTab('day') },
-  sgstudy:function(){ D.setTab('study') },
   sggoals:function(){ D.setTab('goals') },
   edstop:function(){},
   edcancel:function(){D.edClose()},

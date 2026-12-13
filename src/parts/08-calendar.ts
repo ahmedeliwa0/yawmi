@@ -126,141 +126,15 @@ function calEvOpen(a,dur?){ return CALPAGE.calEvOpen(a,dur) }
    It may be a phone-calendar event, a record يومي keeps (web too), or both. */
 var calEvUI=null;
 
-/* ================= الدراسة: المواد وملفاتها وأيام الامتحانات =================
-   المواد وسجلات الملفات بتتحفظ جوه goals.study، فبتركب نفس مستند Firestore بتاع
-   باقي التطبيق وبتظهر على كل أجهزته. ملفات الـPDF نفسها لأ: بتتحفظ في IndexedDB
-   على الجهاز اللي اترفعت منه (نفس قاعدة بيانات صور اللحظات)، لأن مستند Firestore
-   سقفه 1 ميجا وكتاب مادة أكبر من كده بكتير. يعني القايمة في كل حتة، والملف في
-   المكان اللي رفعته منه. */
-var STUDY_SEED=LS+'.study.seed';
-/* the study data lives in src/data/study.ts */
-var STUDY = STUDY2.study({ get goals(){ return goals }, parse:parse, todayKey:todayKey });
-function studyData(...a:any[]){ return (STUDY.studyData as any)(...a) }
-function stSub(...a:any[]){ return (STUDY.stSub as any)(...a) }
-function stFileRec(...a:any[]){ return (STUDY.stFileRec as any)(...a) }
-function stFilesOf(...a:any[]){ return (STUDY.stFilesOf as any)(...a) }
-function stLeft(...a:any[]){ return (STUDY.stLeft as any)(...a) }
-function stDays(...a:any[]){ return (STUDY.stDays as any)(...a) }
-function stLeftTxt(...a:any[]){ return (STUDY.stLeftTxt as any)(...a) }
-function stDisp(...a:any[]){ return (STUDY.stDisp as any)(...a) }
-function stSorted(...a:any[]){ return (STUDY.stSorted as any)(...a) }
-function stNearest(...a:any[]){ return (STUDY.stNearest as any)(...a) }
-function stSize(...a:any[]){ return (STUDY.stSize as any)(...a) }
-/* the badge already says PDF, so the row shows the name without the extension */
-/* مواد الفرقة الأولى وأيام امتحانها من جدول العملي والشفوي اللي بعته يوم 6 ديسمبر.
-   بتتحط مرة واحدة، ويقدر يغيّر اسمها أو تاريخها أو يشيلها. */
-function stSeed(){
-  try{ if(localStorage.getItem(STUDY_SEED)) return }catch(e){}
-  var s=studyData();
-  if(s.subs.length){ try{localStorage.setItem(STUDY_SEED,'1')}catch(e){} return }
-  s.subs=[
-    {id:uid(),name:'فيزياء ١',exam:'2026-12-12',note:'عملي وشفوي · 12:15 م'},
-    {id:uid(),name:'أخلاق مهنية',exam:'2026-12-14',note:'11:15 ص'},
-    {id:uid(),name:'تجارة إلكترونية',exam:'2026-12-15',note:'10:15 ص'},
-    {id:uid(),name:'إنجليزي',exam:'2026-12-16',note:'1:15 م'},
-    {id:uid(),name:'مقدمة في علوم الحاسب',exam:'2026-12-19',note:'حسب لجنة الامتحان · 9:30–1:30'},
-    {id:uid(),name:'رياضة',exam:'',note:'التحريري يبدأ 26 ديسمبر'}
-  ];
-  try{localStorage.setItem(STUDY_SEED,'1')}catch(e){}
-  goals.u=Date.now(); saveLocal(); queue('goals');
-}
-
-/* الملفات نفسها: مخزن 'pdf' جوه نفس قاعدة بيانات الصور */
-function idbPdf(mode,fn){
-  return idb().then(function(db){return new Promise(function(ok,no){
-    var tx=db.transaction('pdf',mode), q=fn(tx.objectStore('pdf'));
-    tx.oncomplete=function(){ok(q&&q.result)}; tx.onerror=tx.onabort=function(){no(tx.error)};
-  })});
-}
-function filePut(id,b){return idbPdf('readwrite',function(s){return s.put(b,id)})}
-function fileGet(id){return idbPdf('readonly',function(s){return s.get(id)}).catch(function(){return null})}
-function fileDel(id){return idbPdf('readwrite',function(s){return s.delete(id)}).catch(function(){})}
-
-/* قراءة الـPDF: pdf.js بيتحمّل أول مرة يفتح ملف بس، فمش بيتقل التطبيق */
-var pdfP=null, STV={doc:null,page:1,pages:0,id:''};
-function pdfLib(){
-  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-  if(pdfP) return pdfP;
-  pdfP=new Promise(function(ok,no){
-    var s=document.createElement('script'); s.src='pdf.min.js';
-    s.onload=function(){ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js' }catch(e){}; ok(window.pdfjsLib) };
-    s.onerror=function(){ pdfP=null; no(new Error('no-lib')) };
-    document.head.appendChild(s);
-  });
-  return pdfP;
-}
-function stvClose(){ var b=gid('stView'); if(b&&b.parentNode) b.parentNode.removeChild(b); STV={doc:null,page:1,pages:0,id:''} }
-function stvPage(p){
-  if(!STV.doc) return;
-  p=Math.max(1,Math.min(STV.pages,p)); STV.page=p;
-  var body=gid('stvB'), lab=gid('stvN');
-  if(lab) lab.textContent=p+' / '+STV.pages;
-  if(!body) return;
-  STV.doc.getPage(p).then(function(pg){
-    var w=Math.max(120,(body.clientWidth||320)-20), vp=pg.getViewport({scale:1}), dpr=Math.min(2,window.devicePixelRatio||1);
-    var sc=Math.max(0.2,w/vp.width)*dpr, v=pg.getViewport({scale:sc}), c=document.createElement('canvas');
-    c.width=Math.round(v.width); c.height=Math.round(v.height);
-    pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise.then(function(){
-      var im=document.createElement('img'); im.className='stv-pg'; im.alt='';
-      im.src=c.toDataURL('image/png');
-      im.style.width=Math.round(v.width/dpr)+'px';
-      body.innerHTML=''; body.appendChild(im);
-      c.width=0; c.height=0;
-    }).catch(function(){});
-  }).catch(function(){ body.innerHTML='<div class="stv-msg">مش قادر أعرض الصفحة دي.</div>' });
-}
-function stvOpen(id){
-  var f=stFileRec(id); if(!f) return;
-  var box=document.createElement('div'); box.id='stView'; box.className='stv';
-  box.innerHTML='<div class="stv-top"><button class="x" data-act="stclose" aria-label="اقفل">×</button><b>'+esc(stDisp(f.name))+'</b><span class="num" id="stvN" dir="ltr">…</span></div>'+
-    '<div class="stv-body" id="stvB"><div class="stv-msg">بجهّز الملف…</div></div>'+
-    '<div class="stv-foot"><button class="btn sm" data-act="stprev">‹ اللي قبله</button><a class="btn sm" id="stvDl" download="'+esc(f.name)+'">نزّله</a><button class="btn sm" data-act="stnext">اللي بعده ›</button></div>';
-  document.body.appendChild(box);
-  var body=gid('stvB');
-  Promise.all([fileGet(id),pdfLib()]).then(function(r){
-    var blob=r[0], lib=r[1];
-    if(!blob){ body.innerHTML='<div class="stv-msg">الملف نفسه مش على الجهاز ده.<br>القايمة بتتزامن مع أجهزتك، والملف بيتحفظ على الجهاز اللي رفعته منه.<br>ارفع نفس الملف تاني من المادة.</div>'; return }
-    var url=URL.createObjectURL(blob), dl=gid('stvDl'); if(dl) dl.href=url;
-    return blob.arrayBuffer().then(function(buf){ return lib.getDocument({data:buf}).promise }).then(function(doc){
-      STV.doc=doc; STV.pages=doc.numPages; STV.id=id; stvPage(1);
-    });
-  }).catch(function(){ body.innerHTML='<div class="stv-msg">مش قادر أفتح الملف ده.</div>' });
-}
-function stUpload(input,subId){
-  var f=input.files&&input.files[0]; if(!f) return;
-  if(!/pdf$/i.test(f.name)&&f.type!=='application/pdf'){ toast('الملف لازم يكون PDF'); input.value=''; return }
-  if(f.size>83886080){ toast('الملف أكبر من ٨٠ ميجا'); input.value=''; return }
-  var id=uid();
-  filePut(id,f).then(function(){
-    studyData().files.push({id:id,sub:String(subId),name:f.name,size:f.size,added:Date.now()});
-    commit('goals'); toast('اتضاف: '+f.name);
-  }).catch(function(){ toast('مش قادر أحفظ الملف على الجهاز') });
-  input.value='';
-}
-
-/* شيت تعديل المادة */
-var stUI=null;
-/* the study page and editor live in src/screens/studyview.ts */
-var STUDYVIEW = STUDYVIEWX.studyView({ MONTHS:MONTHS, daysIn:daysIn, esc:esc, gid:gid, longDate:longDate, p2:p2, todayKey:todayKey, wIdx:wIdx, stDisp:function(x){ return stDisp(x) }, stFilesOf:function(x){ return stFilesOf(x) }, stLeft:function(k){ return stLeft(k) }, stLeftTxt:function(n){ return stLeftTxt(n) }, stNearest:function(){ return stNearest() }, stSeed:function(){ return stSeed() }, stSize:function(n){ return stSize(n) }, stSorted:function(){ return stSorted() }, stSub:function(id){ return stSub(id) }, get stUI(){ return stUI }, set stUI(v){ stUI=v } });
-function stEdit(...a:any[]){ return (STUDYVIEW.stEdit as any)(...a) }
-function stCalHtml(){ return STUDYVIEW.stCalHtml() }
-function dpPaint(){ return STUDYVIEW.dpPaint() }
-function stEditDraw(){ return STUDYVIEW.stEditDraw() }
-function studyView(){ return STUDYVIEW.studyView() }
-/* one month of tappable days; picking a day never raises the keyboard */
 
 
 /* ================= بحث في كل حاجة ================= */
 /* the search views live in src/screens/search.ts */
-var SEARCH = SEARCHX.search({ get days(){ return days }, esc:esc, get goals(){ return goals }, longDate:longDate, get moms(){ return moms }, stSize:function(n){ return stSize(n) }, studyData:function(){ return studyData() }, get ui(){ return ui } });
+var SEARCH = SEARCHX.search({ get days(){ return days }, esc:esc, get goals(){ return goals }, longDate:longDate, get moms(){ return moms }, get ui(){ return ui } });
 function sqNorm(...a:any[]){ return (SEARCH.sqNorm as any)(...a) }
 function searchHits(...a:any[]){ return (SEARCH.searchHits as any)(...a) }
 function searchBody(...a:any[]){ return (SEARCH.searchBody as any)(...a) }
 function searchView(){ return SEARCH.searchView() }
-document.addEventListener('change',function(e){
-  var t:any=(e.target as any);
-  if(t&&t.classList&&t.classList.contains('stfile')) stUpload(t,String(t.id||'').replace(/^stf-/,''));
-});
 document.addEventListener('input',function(e){
   var t=(e.target as any);
   if(t&&t.id==='sq'){ ui.sq=t.value; var r=gid('sres'); if(r) r.innerHTML=searchBody(t.value) }

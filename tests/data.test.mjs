@@ -14,12 +14,9 @@ const hhmm = (h) => { const H = Math.floor(h); return p2(H) + ':' + p2(Math.roun
 const deps = (days, over = {}) => ({
   key, addDays, parse,
   getDay: (k) => days[k] || Y.storeNorm(),
-  ptimes: () => ({ fajr: 5, dhuhr: 12, asr: 15, maghrib: 18, isha: 19 }),
-  PR: [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']],
   WRD: [['quran', 'ورد القرآن']],
   glowC: () => false,
   habEnd: () => null,
-  hhmm,
   remPad: (t) => { const a = String(t).split(':'); return p2(+a[0]) + ':' + p2(+a[1]); },
   remMins: (t) => { const a = String(t).split(':'); return +a[0] * 60 + +a[1]; },
   ...over,
@@ -50,19 +47,12 @@ test('yesterday is ignored, tomorrow is kept', () => {
   assert.ok(out.some((x) => x.id === 'new'));
 });
 
-test('a prayer that already passed today is not scheduled again, tomorrow is', () => {
+test('no prayer reminder is ever scheduled, only the wird stays', () => {
   const days = {};
-  const out = Y.buildReminders(days, { pray: 5, taskRate: 80 }, NOON, deps(days));
-  assert.ok(!out.some((x) => x.id === 'p-2026-12-10-fajr'), 'فجر النهاردة عدّى');
-  assert.ok(out.some((x) => x.id === 'p-2026-12-10-asr'), 'العصر لسه جاي');
-  assert.ok(out.some((x) => x.id === 'p-2026-12-11-fajr'), 'فجر بكرة');
-  assert.ok(out.some((x) => x.id === 'p-2026-12-12-isha'), 'عشاء بعده');
-});
-
-test('a prayer he marked done is skipped', () => {
-  const days = { '2026-12-10': Y.norm({ pray: { asr: true } }) };
-  const out = Y.buildReminders(days, { pray: 5, taskRate: 80 }, NOON, deps(days));
-  assert.ok(!out.some((x) => x.id === 'p-2026-12-10-asr'));
+  const goals = { pray: 5, taskRate: 80, wr: { quran: '21:30' } };
+  const out = Y.buildReminders(days, goals, NOON, deps(days));
+  assert.ok(!out.some((x) => String(x.id).startsWith('p-')), 'مفيش تذكير صلاة');
+  assert.ok(out.some((x) => x.id === 'w-quran-2026-12-10'), 'الورد لسه بيتجدول');
 });
 
 test('wird reminders cover three days at the time he set, and skip a day he marked', () => {

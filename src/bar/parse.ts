@@ -39,7 +39,6 @@ export const CMD_SECS: string[][] = [
   ['spend', 'المصاريف|مصاريف|المصروف|مصروفي|الفلوس|الميزانيه|الميزانية|الخزنه|الحساب'],
   ['fun', 'الرحلات|رحلات|الرحله|الركوب|العجله|الدراجه|التراك'],
   ['cal', 'التقويم|المواعيد|مواعيدي|الكالندر|الكاليندر|الاجنده|الاجندة'],
-  ['study', 'الدراسه|المذاكره|المواد|الامتحانات|الكورسات'],
   ['habits', 'العادات|عاداتي|العاده'],
   ['pray', 'الصلاه|الصلوات|صلاتي'],
   ['week', 'الاسبوع|مراجعه الاسبوع'],
@@ -49,7 +48,7 @@ export const CMD_SECS: string[][] = [
 
 export const CMD_SECNAME: Record<string, string> = {
   tasks: 'المهمات', notes: 'الملاحظات', spend: 'المصاريف', fun: 'الرحلات', cal: 'التقويم',
-  study: 'الدراسة', habits: 'العادات', pray: 'الصلاة', week: 'مراجعة الأسبوع', moments: 'اللحظات', goals: 'الأهداف'
+habits: 'العادات', pray: 'الصلاة', week: 'مراجعة الأسبوع', moments: 'اللحظات', goals: 'الأهداف'
 };
 
 /** Weekday names as he writes them, with the day number the app uses (week starts Saturday). */

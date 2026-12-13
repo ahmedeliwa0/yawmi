@@ -12,7 +12,6 @@ var CMDNAV = {
   spend: function () { (A_ as any).gospend() },
   fun: function () { (A_ as any).gofun() },
   cal: function () { setTab('cal') },
-  study: function () { setTab('study') },
   habits: function () { ui.dayKey = todayKey(); setTab('day'); (A_ as any).dsub('habits') },
   pray: function () { ui.dayKey = todayKey(); setTab('day'); (A_ as any).dsub('pray') },
   week: function () { (A_ as any).wgo('week') },

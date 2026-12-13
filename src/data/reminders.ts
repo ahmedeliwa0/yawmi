@@ -9,12 +9,9 @@ export interface ReminderDeps {
   addDays: (k: string, n: number) => string;
   parse: (k: string) => any;
   getDay: (k: string) => Day;
-  ptimes: (k: string) => Record<string, number>;
-  PR: string[][];
   WRD: string[][];
   glowC: (x: any) => boolean;
   habEnd: (x: any) => string;
-  hhmm: (h: number) => string;
   remPad: (t: string) => string;
   remMins: (t: string) => number;
 }
@@ -54,19 +51,6 @@ export function buildReminders(days: Record<string, Day>, goals: Goals, now: Dat
       if (n < 1 || n > c.d) continue;
       out.push({ id: 'c' + k2, date: k2, time: c.r, title: '🏕️ ' + (c.n || 'المعسكر'), body: 'يوم ' + n + ' من ' + c.d + (c.t ? ' · ' + c.t : '') });
     }
-  }
-
-  // prayer reminders: today and the next two days, one per prayer he has not marked done
-  for (let pi = 0; pi < 3; pi++) {
-    const pk = d.addDays(today, pi);
-    const PT = d.ptimes(pk);
-    const pd = d.getDay(pk);
-    d.PR.forEach((p) => {
-      if (pd.pray && pd.pray[p[0]]) return;
-      const tm = d.hhmm(PT[p[0]]);
-      if (pi === 0 && passed(tm, now, d.remMins)) return;
-      out.push({ id: 'p-' + pk + '-' + p[0], date: pk, time: tm, title: '🕌 ' + p[1], body: 'وقت صلاة ' + p[1] + ' · مطاي' });
-    });
   }
 
   // wird / adhkar: one time per item, saved in goals.wr

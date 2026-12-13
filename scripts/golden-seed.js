@@ -2,11 +2,11 @@
   function p2(n){return n<10?'0'+n:''+n}
   function key(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
   var now=new Date(), t=key(now), y=new Date(now.getTime()-86400000), tm=key(y);
-  function day(o){o=o||{};return {u:0,study:[],tasks:[],notes:[],bike:[],expenses:[],cash:null,pray:{},glow:{},ev:[],evs:[],hb:{},cg:{},wd:{},rv:{},_:(o)}
+  function day(o){o=o||{};return {u:0,tasks:[],notes:[],bike:[],expenses:[],cash:null,pray:{},glow:{},ev:[],evs:[],hb:{},cg:{},wd:{},rv:{},_:(o)}
   }
   function mk(o){
     return {u:0,
-      study:o.study||[], tasks:o.tasks||[], notes:o.notes||[], bike:o.bike||[], expenses:o.expenses||[],
+      tasks:o.tasks||[], notes:o.notes||[], bike:o.bike||[], expenses:o.expenses||[],
       cash:o.cash===undefined?null:o.cash, pray:o.pray||{}, glow:o.glow||{}, ev:o.ev||[], evs:o.evs||[],
       hb:o.hb||{}, cg:o.cg||{}, wd:o.wd||{}, rv:o.rv||{}}
   }
@@ -18,7 +18,6 @@
     cash:400,
     pray:{fajr:true,dhuhr:true},
     notes:[{id:'n1',t:'فكرة: أرتب ملفات الشغل'}],
-    study:[{id:'s1',t:'مراجعة فصل ٣',m:45}],
     bike:[{id:'b1',d:6.4,m:22}],
     hb:{water:4},
     wd:{x:1}

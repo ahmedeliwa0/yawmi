@@ -41,7 +41,7 @@ function readImg(file,cb){
 function idb(){
   if(!D.idbP) D.idbP=new Promise(function(ok,no){
     try{var r=indexedDB.open('yawmi-img',2);
-      r.onupgradeneeded=function(){var d=r.result; if(!d.objectStoreNames.contains('f')) d.createObjectStore('f'); if(!d.objectStoreNames.contains('pdf')) d.createObjectStore('pdf')};
+      r.onupgradeneeded=function(){var d=r.result; if(!d.objectStoreNames.contains('f')) d.createObjectStore('f');};
       r.onsuccess=function(){ok(r.result)}; r.onerror=function(){no(r.error)};
     }catch(e){no(e)}
   });

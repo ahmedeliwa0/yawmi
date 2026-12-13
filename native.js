@@ -15,7 +15,7 @@
   var TRK = P.YawmiTrack;       // foreground-service trip tracking
   var CAL = P.YawmiCalendar;    // the phone's own calendar (CalendarContract)
   var CHANNEL = 'yawmi-reminders';
-  var HORIZON = 30;                 // days of prayer + wird reminders kept scheduled
+  var HORIZON = 30;                 // days of wird reminders kept scheduled
   var K_IDS = 'yawmi.nid';
   var K_ASKED = 'yawmi.nasked';
 
@@ -107,12 +107,12 @@
   }
 
   /* The reminder list comes from the app itself. remItems() covers today + 2 days;
-     for the app-closed case we extend prayers and wird using the app's own
-     ptimes()/hhmm()/remPad() so the prayer math is never reimplemented here. */
+     for the app-closed case we extend the wird using the app's own remPad(), so the
+     reminder times are never reimplemented here. Prayer reminders are not scheduled. */
   function collect() {
     var A = app();
     if (!A) return null;
-    var out = [], seen = {}, today = A.todayKey(), d, k, PT, pd;
+    var out = [], seen = {}, today = A.todayKey(), d, k, pd;
     function add(it) {
       if (!it || !it.id || seen[it.id]) return;
       seen[it.id] = 1;
@@ -122,17 +122,7 @@
 
     for (d = 0; d < HORIZON; d++) {
       k = A.addDays(today, d);
-      PT = A.ptimes(k);
       pd = A.getDay(k);
-      A.PR.forEach(function (p) {
-        add({
-          id: 'p-' + k + '-' + p[0],
-          date: k,
-          time: A.hhmm(PT[p[0]]),
-          title: '🕌 ' + p[1],
-          body: 'وقت صلاة ' + p[1] + ' · مطاي'
-        });
-      });
       var wr = (A.goals() && A.goals().wr) || {};
       A.WRD.forEach(function (w) {
         var raw = wr[w[0]];
@@ -165,7 +155,7 @@
     return LN.createChannel({
       id: CHANNEL,
       name: 'تذكيرات يومي',
-      description: 'الصلاة والورد والأذكار والمهام',
+      description: 'الأذكار والورد والمهام والمواعيد',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -224,7 +214,10 @@
              stay hidden on a locked screen. The plugin stays only as the fallback for a build that
              has no native alarm plugin. */
           if (ALARM && ALARM.sync) {
-            alarms.push({ id: it.id, title: it.title || 'يومي', body: it.body || '', ms: ms, full: it.chan === APPT_CHANNEL });
+            /* an ordinary reminder: the alarm is a high-importance notification, not a
+               full-screen one. Appointments have their own path (YawmiNotify), so nothing
+               that reaches here ever takes the screen. */
+            alarms.push({ id: it.id, title: it.title || 'يومي', body: it.body || '', ms: ms, full: false });
             return;
           }
           keep.push(it.id);
