@@ -17,11 +17,29 @@ function ptimes(Y,M,D,tz){
                       }
                       function events(n){
                         const t=ptimes(n.Y,n.M,n.D,n.tz), out=[];
-                          const P=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
-                            P.forEach(([k,nm])=>out.push([t[k],'حان وقت '+nm,'قوم صلّي',k]));
+                          /* Prayer reminders are not sent from here any more. The five prayer times are
+                             still computed, because the adhkar and the wird are timed off them, but no
+                             prayer reminder is ever built. He asked for them gone at the source. */
                               out.push([t.fajr+1,'أذكار الصباح','وقتها دلوقتي','am'],[t.asr+.5,'أذكار المساء','وقتها دلوقتي','pm'],[22.5,'أذكار النوم','قبل ما تنام','sl'],[t.isha+1,'ورد القرآن','ورد النهارده','wd']);
                                 return out.filter(e=>Math.floor(e[0]*60+.5)===n.min);
                                 }
+/* The one kind of reminder this worker refuses to send. A payload is a prayer when its tag is
+   one of the five prayer keys (what the cron used to use), when its tag is a client prayer id
+   (`p-<day>-<prayer>`), or when its wording is a prayer's. Everything else — tasks, wird,
+   adhkar, habits, camp, appointments — is untouched and goes out exactly as before. */
+const PRAYER_KEYS=new Set(['fajr','dhuhr','asr','maghrib','isha']);
+const PRAYER_NAMES=['الفجر','الظهر','العصر','المغرب','العشاء'];
+function isPrayer(ev){
+  if(!ev||!ev.length) return true;
+  const tag=String(ev[3]==null?'':ev[3]).trim();
+  if(PRAYER_KEYS.has(tag.toLowerCase())) return true;
+  if(/^p-/i.test(tag)) return true;
+  const title=String(ev[1]==null?'':ev[1]).trim();
+  if(title.indexOf('🕌')>=0) return true;
+  const m=/^حان وقت (.+)$/.exec(title);
+  if(m&&PRAYER_NAMES.indexOf(m[1].trim())>=0) return true;
+  return false;
+}
                                 const b64u=s=>btoa(s).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
                                 async function vapid(endpoint,env){
                                   const key=await crypto.subtle.importKey('jwk',JSON.parse(env.VAPID_JWK),{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
@@ -101,6 +119,12 @@ async function authorized(req,env,u){
   return null;
 }
 async function push(env,ev){
+  /* last line of defence: even if something upstream still builds a prayer reminder, it never
+     leaves here and never becomes the payload the app shows */
+  if(isPrayer(ev)){
+    try{ await env.KV.put('dbg',JSON.stringify([{t:Date.now(),blocked:'prayer',tag:String(ev&&ev[3]||'')}])) }catch(e){}
+    return 'blocked';
+  }
   await env.KV.put('last',JSON.stringify({title:ev[1],body:ev[2],tag:ev[3]}));
   const l=await env.KV.list({prefix:'s:'});
   const dbg=[];
@@ -317,6 +341,8 @@ async function askAI(env,q,ctx,lastAct,data,ask,pend,prov,canIndex){
   return {intent:'none',err:last,why:why};
 }
 
+export { events, isPrayer, push };
+
 export default {
   async scheduled(_e,env,ctx){
     const n=now();
@@ -357,10 +383,12 @@ export default {
       if(!a) return new Response('unauthorized',{status:401,headers:cors});
       let b=null; try{ b=await req.json() }catch(e){ b=null }
       const raw=(b&&Array.isArray(b.items))?b.items:[];
-      const items=raw.filter(it=>it&&typeof it.title==='string'&&typeof it.body==='string'&&typeof it.time==='string'&&/^\d{1,2}:\d{2}$/.test(it.time)).slice(0,500).map(it=>({id:it.id==null?'':String(it.id),date:typeof it.date==='string'?it.date:'',time:it.time,title:it.title,body:it.body}));
+      const valid=raw.filter(it=>it&&typeof it.title==='string'&&typeof it.body==='string'&&typeof it.time==='string'&&/^\d{1,2}:\d{2}$/.test(it.time));
+      const kept=valid.filter(it=>!isPrayer(['',it.title,it.body,it.id==null?'':String(it.id)]));
+      const items=kept.slice(0,500).map(it=>({id:it.id==null?'':String(it.id),date:typeof it.date==='string'?it.date:'',time:it.time,title:it.title,body:it.body}));
       await env.KV.put('r',JSON.stringify({u:Date.now(),items:items}));
       if(a!=='key'){ try{ const o=await env.KV.get('owner'); if(!o) await env.KV.put('owner',String(a.sub||'')); }catch(e){} }
-      return new Response('ok',{headers:cors});
+      return new Response('ok',{headers:{...cors,'x-kept':String(items.length),'x-prayer-dropped':String(valid.length-kept.length)}});
     }
     if(u.pathname==='/subfail'&&req.method==='POST'){
       if(!(await authorized(req,env,u))) return new Response('unauthorized',{status:401,headers:cors});
