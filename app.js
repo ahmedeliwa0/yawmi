@@ -2732,6 +2732,94 @@ function habitsView(P) {
   return { habsActive, habsPage, habitsPage0, habitsPage, habsxView };
 }
 
+// src/screens/usageview.ts
+function usageView(P) {
+  function bridge() {
+    return P.window.YawmiUsage || null;
+  }
+  function dur(ms) {
+    var m = Math.round((+ms || 0) / 6e4);
+    if (m < 1) return "أقل من دقيقة";
+    var h = Math.floor(m / 60), r = m % 60;
+    if (!h) return r + " د";
+    return h + " س" + (r ? " " + r + " د" : "");
+  }
+  function when(ms) {
+    try {
+      return (/* @__PURE__ */ new Date(+ms)).toLocaleString("ar-EG-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch (e) {
+      return "";
+    }
+  }
+  function usageBody(st) {
+    var h = "";
+    if (st.mode === "loading") return '<div class="muted" style="font-size:13px">بجيب البيانات…</div>';
+    if (st.mode === "web") {
+      return '<div style="font-size:14px;line-height:1.8">سجل استخدام التطبيقات بيجي من أندرويد نفسه، فالشاشة دي بتشتغل في تطبيق يومي على الموبايل بس. على الموقع مفيش وصول للسجل ده.</div>';
+    }
+    if (st.mode === "need") {
+      return '<div style="font-size:14px;line-height:1.8">عشان تشوف قعدت قد إيه على كل تطبيق، أندرويد لازم يسمح لـ يومي بـ«الوصول للاستخدام». الإذن ده مش بيتاخد من جوه التطبيق ومفيش رسالة بتوافق عليها — بتفتح إعدادات أندرويد وتفعّله بنفسك.</div><div class="muted" style="font-size:12.5px;line-height:1.7;margin-top:10px">الإعدادات › التطبيقات › الوصول الخاص › الوصول للاستخدام › يومي › فعّلها.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn primary" data-act="usageopen">افتح إعدادات الصلاحية</button><button class="btn" data-act="usagerefresh">فعّلتها، حدّث</button></div>';
+    }
+    if (st.mode === "err") {
+      return '<div style="font-size:14px;line-height:1.8">مش قادر أقرا سجل الاستخدام دلوقتي' + (st.err ? ": " + P.esc(st.err) : ".") + '</div><div style="margin-top:14px"><button class="btn" data-act="usagerefresh">جرّب تاني</button></div>';
+    }
+    var apps = st.apps || [], max = 0, i;
+    for (i = 0; i < apps.length; i++) if (+apps[i].ms > max) max = +apps[i].ms;
+    h += '<div class="muted num" style="font-size:12px">' + P.esc(when(st.from)) + " ← " + P.esc(when(st.to)) + " · " + (st.days > 1 ? "آخر " + st.days + " يوم" : "آخر ٢٤ ساعة") + "</div>";
+    if (!apps.length) {
+      h += '<div class="muted" style="font-size:14px;line-height:1.8;margin-top:10px">مفيش تطبيق ظاهر في الفترة دي. لو لسه مفعّلتش الصلاحية من شوية، استنى دقايق وجرّب تحدّث.</div>';
+    } else {
+      h += '<ul class="list uselist" style="margin-top:8px">' + apps.map(function(a) {
+        var pct = max ? Math.max(2, Math.round(+a.ms / max * 100)) : 0;
+        return '<li><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + P.esc(a.label) + '</b><span class="num" style="font-size:13px;color:var(--ink2);flex:none">' + dur(a.ms) + '</span></div><div class="track" style="height:6px;margin-top:6px"><span style="width:' + pct + '%;background:var(--accent)"></span></div></div></li>';
+      }).join("") + "</ul>";
+    }
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="usagerefresh">حدّث</button><button class="btn" data-act="usageopen">إعدادات الصلاحية</button></div>';
+    return h;
+  }
+  function usageView2() {
+    return '<div class="pgh"><b>استخدام التطبيقات</b></div><div class="card"><div id="useBody">' + usageBody({ mode: "loading" }) + "</div></div>";
+  }
+  function paint() {
+    var b = P.gid("useBody");
+    if (!b) return;
+    var B = bridge();
+    if (!B) {
+      b.innerHTML = usageBody({ mode: "web" });
+      return;
+    }
+    b.innerHTML = usageBody({ mode: "loading" });
+    B.status().then(function(s) {
+      if (!s || !s.granted) {
+        b.innerHTML = usageBody({ mode: "need" });
+        return;
+      }
+      return B.stats(1).then(function(r) {
+        var el = P.gid("useBody");
+        if (!el) return;
+        if (!r || !r.granted) {
+          el.innerHTML = usageBody({ mode: "need" });
+          return;
+        }
+        el.innerHTML = usageBody({ mode: "ok", apps: r.apps || [], from: r.from, to: r.to, days: r.days || 1 });
+      });
+    }).catch(function(e) {
+      var el = P.gid("useBody");
+      if (!el) return;
+      el.innerHTML = usageBody({ mode: "err", err: e && (e.message || e) || "" });
+    });
+  }
+  function openSettings() {
+    var B = bridge();
+    if (!B) {
+      P.toast("الشاشة دي بتشتغل في تطبيق الأندرويد بس");
+      return;
+    }
+    B.openSettings();
+  }
+  return { usageView: usageView2, paint, usageBody, openSettings, dur };
+}
+
 // src/screens/goalsview.ts
 function goalsViewFactory(D) {
   function goalsTop() {
@@ -2891,6 +2979,7 @@ function goalsViewFactory(D) {
     }
     h += '<div class="card"><h2>الحفظ والمزامنة</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="exportdata">تصدير نسخة احتياطية</button><button class="btn" data-act="importdata">استيراد نسخة</button></div><input type="file" id="impF" accept=".json,application/json" hidden><div class="muted" style="font-size:13px;margin-top:10px">' + (n ? "مستني يرفع: " + n + " تعديل. سيب التطبيق مفتوح على النت لحد ما يخلص." : "كل حاجة متزامنة مع حسابك.") + "</div></div>";
     h += '<div class="card"><h2>مشاركة البيانات</h2><div class="muted" style="font-size:13px;margin-top:8px">اختار كل البيانات أو أقسام معينة، وابعتها لأي مكان بنفسك.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="shareopen">مشاركة البيانات</button></div></div>';
+    h += '<div class="card"><h2>استخدام التطبيقات</h2><div class="muted" style="font-size:13px;margin-top:8px">قد إيه قعدت على كل تطبيق في آخر ٢٤ ساعة، من سجل أندرويد نفسه. محتاج صلاحية «الوصول للاستخدام».</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="tab" data-arg="usage">افتح سجل الاستخدام</button></div></div>';
     h += '<div class="card"><h2>المظهر</h2><button class="btn" data-act="theme" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>المظهر</span><b id="themeL" style="font-weight:500;color:var(--accent)"></b></button></div>';
     h += '<div class="card"><h2>الحساب</h2><div class="muted" style="font-size:13px;margin-top:8px">الخروج بيرجّعك لشاشة الدخول. بياناتك بتفضل على الجهاز زي ما هي، ومفيش حاجة بتتمسح.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="logout">تسجيل الخروج</button></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><button class="btn" data-act="wipelocal" style="color:var(--danger)">مسح بيانات الجهاز</button><div class="muted" style="font-size:12px;margin-top:6px">ده بيمسح اللي محفوظ على الموبايل بس، واللي متزامن بيرجع لما تدخل تاني.</div></div></div>';
     return h;
@@ -3609,7 +3698,7 @@ function renderer(D) {
   function movePill() {
     var ap = D.gid("app");
     if (ap) ap.classList.toggle("sub", !!D.ui.page);
-    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "search");
+    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "usage" || D.ui.tab === "search");
     var b = document.querySelector('.tabs button[aria-selected="true"]'), p = D.gid("pill");
     if (p) p.style.opacity = b ? 1 : 0;
     Array.prototype.forEach.call(document.querySelectorAll("#menuP button"), function(x) {
@@ -3641,7 +3730,7 @@ function renderer(D) {
       keep.push({ id: el.id, v: el.value, f: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd });
     });
     var scrollY = window.scrollY;
-    var html = D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "settings" ? D.settingsView() : D.goalsView();
+    var html = D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "usage" ? D.usageView() : D.ui.tab === "settings" ? D.settingsView() : D.goalsView();
     D.view.innerHTML = html;
     try {
       D.view.setAttribute("data-tab", D.ui.tab);
@@ -3680,6 +3769,12 @@ function renderer(D) {
     if (D.ui.tab === "settings") setTimeout(function() {
       try {
         D.alarmPaint();
+      } catch (e) {
+      }
+    }, 60);
+    if (D.ui.tab === "usage") setTimeout(function() {
+      try {
+        D.usagePaint();
       } catch (e) {
       }
     }, 60);
@@ -6793,7 +6888,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.102" };
+  var APP_VER = { name: "0.1.103" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p23(n) {
     return p22(n);
@@ -8743,6 +8838,13 @@ function campActions(P) {
       if (r) r.innerHTML = searchBody(t.value);
     }
   });
+  var USAGEV = usageView({ esc, gid, toast, window });
+  function usageView2() {
+    return USAGEV.usageView();
+  }
+  function usagePaint() {
+    return USAGEV.paint();
+  }
   var view = gid("view");
   var pillInit = false;
   var RENDERX = renderer({
@@ -8804,7 +8906,9 @@ function campActions(P) {
     whereView,
     window,
     calView,
-    syncView
+    syncView,
+    usageView: usageView2,
+    usagePaint
   });
   function movePill(...a) {
     return RENDERX.movePill(...a);
@@ -8964,6 +9068,14 @@ function campActions(P) {
   }
   var A_ = {};
   Object.assign(A_, CAL_ACTIONS);
+  Object.assign(A_, {
+    usageopen: function() {
+      return USAGEV.openSettings();
+    },
+    usagerefresh: function() {
+      return USAGEV.paint();
+    }
+  });
   var RIDE_ACTIONS = rideActions({
     st,
     TRIP,

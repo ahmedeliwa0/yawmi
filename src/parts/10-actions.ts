@@ -12,6 +12,11 @@ function val(id){var el=gid(id) as HTMLInputElement; return el?el.value:''}
 var A_={
 };
 Object.assign(A_, CAL_ACTIONS);
+/* the app-usage page: open the one Settings screen that can grant Usage access, and re-read it */
+Object.assign(A_, {
+  usageopen:function(){ return USAGEV.openSettings() },
+  usagerefresh:function(){ return USAGEV.paint() }
+});
 var RIDE_ACTIONS = RIDEACT.rideActions({
   st:st, TRIP:TRIP, get ui(){ return ui }, get days(){ return days },
   commit:commit, toast:toast, tripSave:tripSave, tripWatch:tripWatch, tripEnd:tripEnd,

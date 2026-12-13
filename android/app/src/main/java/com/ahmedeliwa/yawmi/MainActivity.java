@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(YawmiAlarmPlugin.class);
         registerPlugin(YawmiFeedPlugin.class);
         registerPlugin(YawmiSpeechPlugin.class);
+        registerPlugin(YawmiUsagePlugin.class);
         super.onCreate(savedInstanceState);
         // WebView is not offered to Android's autofill service by default; say yes explicitly so
         // Google Password Manager and other managers can see the login fields.

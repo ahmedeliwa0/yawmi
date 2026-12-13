@@ -14,6 +14,7 @@
   var SEC = P.YawmiSecure;      // Android Keystore backed password store
   var TRK = P.YawmiTrack;       // foreground-service trip tracking
   var CAL = P.YawmiCalendar;    // the phone's own calendar (CalendarContract)
+  var USAGE = P.YawmiUsage;     // Android's app-usage log, behind the Usage access permission
   var CHANNEL = 'yawmi-reminders';
   var HORIZON = 30;                 // days of wird reminders kept scheduled
   var K_IDS = 'yawmi.nid';
@@ -65,6 +66,25 @@
       add: function (o) { return CAL.addEvent(o).then(function (r) { return r || {}; }); },
       update: function (o) { return CAL.updateEvent(o).then(function (r) { return r || {}; }); },
       del: function (o) { return CAL.deleteEvent(o).then(function (r) { return r || {}; }); }
+    };
+  }
+
+  /* ---- how long each app was on screen, for the tab inside الإعدادات --------- */
+
+  /* Android keeps the usage log behind "Usage access", a special permission the app
+     cannot grant itself. These three calls are all the page needs: is the switch on,
+     open the screen that turns it on, and read the numbers once it is. */
+  if (USAGE) {
+    window.YawmiUsage = {
+      status: function () {
+        return USAGE.status().then(function (r) { return r || {}; })
+          .catch(function () { return { granted: false }; });
+      },
+      openSettings: function () { return USAGE.openSettings().catch(function () {}); },
+      stats: function (days) {
+        return USAGE.stats({ days: days || 1 }).then(function (r) { return r || {}; })
+          .catch(function (e) { return { granted: false, apps: [], err: (e && (e.message || e)) || '' }; });
+      }
     };
   }
 
