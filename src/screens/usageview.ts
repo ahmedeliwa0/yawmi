@@ -100,6 +100,14 @@ function paint() {
   });
 }
 
+/* He leaves the app to switch the permission on (or off) in Settings, so coming back
+   re-reads it: a grant fills the page in, a revoke falls back to the explanation. */
+if (P.window.document && P.window.document.addEventListener) {
+  P.window.document.addEventListener('visibilitychange', function () {
+    if (!P.window.document.hidden && P.gid('useBody')) paint();
+  });
+}
+
 function openSettings() {
   var B = bridge();
   if (!B) { P.toast('الشاشة دي بتشتغل في تطبيق الأندرويد بس'); return }
