@@ -2809,6 +2809,11 @@ function usageView(P) {
       el.innerHTML = usageBody({ mode: "err", err: e && (e.message || e) || "" });
     });
   }
+  if (P.window.document && P.window.document.addEventListener) {
+    P.window.document.addEventListener("visibilitychange", function() {
+      if (!P.window.document.hidden && P.gid("useBody")) paint();
+    });
+  }
   function openSettings() {
     var B = bridge();
     if (!B) {
@@ -6888,7 +6893,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.104" };
+  var APP_VER = { name: "0.1.105" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);

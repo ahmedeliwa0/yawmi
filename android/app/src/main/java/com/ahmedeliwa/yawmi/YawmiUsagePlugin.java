@@ -92,6 +92,10 @@ public class YawmiUsagePlugin extends Plugin {
      * Foreground time per app over the last `days` days (one day when not given), longest
      * first. Anything under a minute is left out: the question is where the hours went, not
      * which service blinked. يومي itself is left out too.
+     *
+     * This is the only place the usage log is read, and the answer goes straight back to the
+     * page that asked for it: it is not written to storage, not logged, not cached and not
+     * sent anywhere. He asked to see his history inside يومي, not to hand it over.
      */
     @PluginMethod
     public void stats(PluginCall call) {
