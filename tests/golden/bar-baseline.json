@@ -87,108 +87,108 @@
   "text": "action dnext",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "97321aaeb79b"
  },
  {
   "text": "action dprev",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "97321aaeb79b"
  },
  {
   "text": "action dtoday",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "97321aaeb79b"
  },
  {
   "text": "action togglehab",
   "say": "ok",
   "close": false,
-  "data": "d462f10fd56f"
+  "data": "3d5334ec3aeb"
  },
  {
   "text": "action hlevel",
   "say": "ok",
   "close": false,
-  "data": "c3d6b4b0004c"
+  "data": "fdf96f7a86a4"
  },
  {
   "text": "action evlog",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "b302eb58836d"
  },
  {
   "text": "action sleepgo",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "b302eb58836d"
  },
  {
   "text": "action rvset",
   "say": "ok",
   "close": false,
-  "data": "8e03a34a806d"
+  "data": "29fabd53ed99"
  },
  {
   "text": "action campgt",
   "say": "ok",
   "close": false,
-  "data": "d1c441a084e0"
+  "data": "3d5e58fccb24"
  },
  {
   "text": "action cgt",
   "say": "ok",
   "close": false,
-  "data": "d1c441a084e0"
+  "data": "3d5e58fccb24"
  },
  {
   "text": "action addhab",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "97321aaeb79b"
  },
  {
   "text": "action cmgadd",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "97321aaeb79b"
  },
  {
   "text": "action campgadd",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "97321aaeb79b"
  },
  {
   "text": "action campp",
   "say": "ok",
   "close": false,
-  "data": "0ad85c616f09"
+  "data": "9a50cb7999cd"
  },
  {
   "text": "action campgx",
   "say": "ok",
   "close": false,
-  "data": "aa489dfb95bd"
+  "data": "d9f1b8008b4b"
  },
  {
   "text": "action delhab",
   "say": "ok",
   "close": false,
-  "data": "aebbe8cc4b0f"
+  "data": "ae96ff4ccc01"
  },
  {
   "text": "action hfaddlv",
   "say": "ok",
   "close": false,
-  "data": "f764a680e55c"
+  "data": "97321aaeb79b"
  },
  {
   "text": "action campend",
   "say": "ok",
   "close": false,
-  "data": "f0d63c258dfa"
+  "data": "506d605d44ea"
  }
 ]
