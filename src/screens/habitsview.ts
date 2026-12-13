@@ -15,6 +15,7 @@ export interface HabitsViewDeps {
   habEnd: any;
   habStage: any;
   habStreak: any;
+  parse: any;
   shortD: any;
   todayKey: any;
   ui: any;
@@ -29,7 +30,7 @@ function habsPage(k,d){
   return h+hb.map(function(x){
     var v=d.hb&&d.hb[x.id], on=!!v, s=P.habStreak(x.id), dots='', sub;
     for(var i=6;i>=0;i--){var dk=P.addDays(P.todayKey(),-i); dots+='<i class="hd'+(P.habDone(x,dk)?' on':'')+'"></i>'}
-    if(!x.perm&&x.s&&x.n){var dn2=Math.min(x.n,Math.round((parse(k)-parse(x.s))/864e5)+1); sub='يوم '+dn2+' من '+x.n}
+    if(!x.perm&&x.s&&x.n){var dn2=Math.min(x.n,Math.round((P.parse(k)-P.parse(x.s))/864e5)+1); sub='يوم '+dn2+' من '+x.n}
     else sub=s?(x.q?'امتنعت '+s+' يوم':'عملتها '+s+' يوم'):'لسه ما بدأتش';
     var sg=P.habStage(x), lv='';
     if(sg) lv='<span class="hlv"><span class="tag">'+(sg.done?'اتقنتها · '+P.esc(sg.L[sg.i].n):'المستوى '+(sg.i+1)+' من '+sg.L.length+' · '+P.esc(sg.L[sg.i].n))+'</span>'+(sg.done?'':'<span class="muted num" style="font-size:12px">'+sg.in+' من '+sg.L[sg.i].d+' يوم</span>')+'</span>';
@@ -54,7 +55,7 @@ function habsxView(){
   h+=hb.map(function(x){
     var e=P.habEnd(x), fin=e&&tk>e, pend=x.s&&tk<x.s, tot=P.habStreak(x.id), cur=P.habCur(x), bar='', info;
     if(e){
-      var passed=Math.max(0,Math.min(x.n,Math.round((parse(tk)-parse(x.s))/864e5)+1)), left=Math.max(0,x.n-passed);
+      var passed=Math.max(0,Math.min(x.n,Math.round((P.parse(tk)-P.parse(x.s))/864e5)+1)), left=Math.max(0,x.n-passed);
       var pct=Math.round(tot/x.n*100);
       bar='<div class="track" style="margin:10px 0 4px"><span style="width:'+Math.min(100,pct)+'%;background:var(--camp)"></span></div>';
       info=(x.q?'امتنعت ':'عملتها ')+tot+' من '+x.n+' يوم · '+pct+'%'+(fin?' · خلصت':' · باقي '+left+' يوم');

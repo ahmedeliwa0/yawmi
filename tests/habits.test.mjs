@@ -54,3 +54,47 @@ test('the last thirty days count only what is in them', () => {
   const H = mk({ habs: [{ id: 'h1', perm: true }] }, days);
   assert.equal(H.hab30({ id: 'h1', perm: true }), 1);
 });
+
+// The habits page used to reach for a bare parse() that was never handed to it, so a
+// habit with a start date and a day count crashed the whole page. This drives the real
+// view and asserts it renders that habit instead of throwing.
+function hv(goals, days, today) {
+  const H = mk(goals, days);
+  return Y.HABVIEWX.habitsView({
+    addDays: Y.addDays,
+    cgIn: () => false,
+    cgPage: () => '',
+    esc: (s) => String(s == null ? '' : s),
+    get goals() { return goals },
+    hab30: H.hab30,
+    habActive: H.habActive,
+    habBest: H.habBest,
+    habCur: H.habCur,
+    habDone: H.habDone,
+    habEnd: H.habEnd,
+    habStage: H.habStage,
+    habStreak: H.habStreak,
+    parse: Y.parse,
+    shortD: (k) => k,
+    todayKey: () => today,
+    ui: { hf: { perm: true, n: 30, lv: false, t: '', lvs: [], q: false } },
+  });
+}
+
+test('the habits page renders a habit that has a start date and a day count', () => {
+  const goals = { habs: [{ id: 'h9', t: 'قراية', s: '2026-12-10', n: 10, perm: false, q: false }] };
+  const V = hv(goals, {}, '2026-12-13');
+  let html = '';
+  assert.doesNotThrow(() => { html = V.habsxView() });
+  assert.ok(html.includes('قراية'), 'the habit is on the page');
+  assert.ok(html.includes('من 10 يوم'), 'the run it is on is written out');
+  assert.ok(html.includes('باقي'), 'and what is left of it');
+});
+
+test('the day list renders the same habit as day four of ten', () => {
+  const goals = { habs: [{ id: 'h9', t: 'قراية', s: '2026-12-10', n: 10, perm: false, q: false }] };
+  const V = hv(goals, {}, '2026-12-13');
+  let html = '';
+  assert.doesNotThrow(() => { html = V.habsPage('2026-12-13', { hb: {} }) });
+  assert.ok(html.includes('يوم 4 من 10'), 'day four of the run, counted from its start date');
+});
