@@ -11,9 +11,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         DayEntity::class, TaskEntity::class, PrayerEntity::class, WirdEntity::class,
         ExpenseEntity::class, HabitEntity::class, HabitLogEntity::class, TripEntity::class,
-        SettingsEntity::class, NoteEntity::class, GoalEntity::class
+        SettingsEntity::class, NoteEntity::class, GoalEntity::class, CampEntity::class,
+        CampLogEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -28,6 +29,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
     abstract fun noteDao(): NoteDao
     abstract fun goalDao(): GoalDao
+    abstract fun campDao(): CampDao
+    abstract fun campLogDao(): CampLogDao
 
     companion object {
         /** Notes and Glow up goals arrived after the first build; the other tables are untouched. */
@@ -52,9 +55,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** The camp arrived after the goals; two new tables and nothing else changes. */
+        val MIG_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS camp (id INTEGER NOT NULL PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, days INTEGER NOT NULL, remindAt TEXT, goalsJson TEXT)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS camp_logs (dayKey TEXT NOT NULL, goalId TEXT NOT NULL, PRIMARY KEY(dayKey, goalId))"
+                )
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "yawmi.db")
-                .addMigrations(MIG_1_2, MIG_2_3)
+                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4)
                 .build()
                 .also { instance = it }
         }

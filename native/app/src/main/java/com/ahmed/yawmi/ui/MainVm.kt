@@ -8,6 +8,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ahmed.yawmi.YawmiApp
 import com.ahmed.yawmi.data.DayEntity
+import com.ahmed.yawmi.data.CampEntity
+import com.ahmed.yawmi.data.CampLogEntity
 import com.ahmed.yawmi.data.ExpenseEntity
 import com.ahmed.yawmi.data.GoalEntity
 import com.ahmed.yawmi.data.NoteEntity
@@ -90,6 +92,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun expenseRange(a: String, b: String): Flow<List<ExpenseEntity>> = db.expenseDao().range(a, b)
     fun tripRange(a: String, b: String): Flow<List<TripEntity>> = db.tripDao().range(a, b)
     fun goals(): Flow<List<GoalEntity>> = db.goalDao().flow()
+    fun camp(): Flow<CampEntity?> = db.campDao().flow()
+    fun campLogs(k: String): Flow<List<CampLogEntity>> = db.campLogDao().flow(k)
+    fun allCampLogs(): Flow<List<CampLogEntity>> = db.campLogDao().all()
 
     data class Hit(val kind: String, val dayKey: String, val text: String, val meta: String)
 
@@ -226,6 +231,41 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             db.goalDao().upsert(g.copy(stepsJson = next.toString()))
         }
     }
+
+    fun saveCamp(name: String, days: Int, start: String, remindAt: String?) = io {
+        val old = db.campDao().get()
+        db.campDao().upsert(
+            CampEntity(
+                name = name.trim().ifBlank { "المعسكر" },
+                start = start,
+                days = days.coerceIn(1, 365),
+                remindAt = remindAt?.ifBlank { null },
+                goalsJson = old?.goalsJson
+            )
+        )
+        ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    fun delCamp() = io {
+        db.campDao().clear()
+        ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    fun addCampGoal(text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        io {
+            val c = db.campDao().get() ?: return@io
+            db.campDao().upsert(c.copy(goalsJson = com.ahmed.yawmi.domain.Camp.withGoal(c.goalsJson, t)))
+        }
+    }
+
+    fun delCampGoal(id: String) = io {
+        val c = db.campDao().get() ?: return@io
+        db.campDao().upsert(c.copy(goalsJson = com.ahmed.yawmi.domain.Camp.withoutGoal(c.goalsJson, id)))
+    }
+
+    fun toggleCampGoal(goalId: String) = io { db.campLogDao().toggle(dayKey, goalId) }
 
     fun delGoal(id: String) = io {
         db.goalDao().delete(id)

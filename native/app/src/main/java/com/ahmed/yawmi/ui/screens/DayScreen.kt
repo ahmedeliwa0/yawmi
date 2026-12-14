@@ -48,6 +48,7 @@ import com.ahmed.yawmi.data.SettingsEntity
 import com.ahmed.yawmi.data.TaskEntity
 import com.ahmed.yawmi.data.TripEntity
 import com.ahmed.yawmi.data.WirdEntity
+import com.ahmed.yawmi.domain.Camp
 import com.ahmed.yawmi.domain.Catalog
 import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.domain.Habits
@@ -384,6 +385,34 @@ private fun TasksTab(vm: MainVm, tasks: List<TaskEntity>, notes: List<NoteEntity
 private fun HabitsTab(vm: MainVm, active: List<HabitEntity>, all: List<HabitEntity>, logs: List<HabitLogEntity>, k: String) {
     val p = LocalPal.current
     val done = active.count { h -> logs.any { it.habitId == h.id } }
+    val camp by remember { vm.camp() }.collectAsState(initial = null)
+    val campLogs by remember(k) { vm.campLogs(k) }.collectAsState(initial = emptyList())
+    val allCamp by remember { vm.allCampLogs() }.collectAsState(initial = emptyList())
+
+    val c = camp
+    if (c != null && Camp.active(c, k)) {
+        val goals = Camp.goals(c.goalsJson)
+        YCard {
+            Head(c.name, "يوم ${Camp.dayNo(c, k)} من ${c.days}", p.camp)
+            Track(Camp.progress(c, allCamp, Dates.todayKey()) / 100f, p.camp, 6.dp)
+            Spacer(Modifier.height(6.dp))
+            goals.forEach { g ->
+                val on = campLogs.any { it.goalId == g.id }
+                Line {
+                    Tick(on, { vm.toggleCampGoal(g.id) }, p.camp)
+                    Text(
+                        g.t,
+                        color = if (on) p.muted else p.ink,
+                        fontSize = 15.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            YBtn("المعسكر ‹", { vm.go("camp") }, modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(12.dp))
+    }
 
     YCard {
         Head("العادات", if (active.isEmpty()) "" else "$done من ${active.size}", p.camp)

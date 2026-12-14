@@ -2,6 +2,7 @@ package com.ahmed.yawmi.notify
 
 import android.content.Context
 import com.ahmed.yawmi.data.AppDatabase
+import com.ahmed.yawmi.data.CampEntity
 import com.ahmed.yawmi.data.GoalEntity
 import com.ahmed.yawmi.data.SettingsEntity
 import com.ahmed.yawmi.domain.Catalog
@@ -63,6 +64,18 @@ object Reminders {
                 val done = db.wirdDao().get(k, w.first)?.done == true
                 if (done) return@forEach
                 out.add(Item("wird:$k:${w.first}", at, "📖 ${w.second}", "تذكير الورد والأذكار"))
+            }
+        }
+
+        val camp: CampEntity? = db.campDao().get()
+        if (camp != null && camp.remindAt != null) {
+            for (i in 0..6) {
+                val k = Dates.addDays(today, i.toLong())
+                if (!com.ahmed.yawmi.domain.Camp.active(camp, k)) continue
+                val at = atHM(k, camp.remindAt) ?: continue
+                if (at <= now) continue
+                val n = com.ahmed.yawmi.domain.Camp.dayNo(camp, k)
+                out.add(Item("camp:$k", at, "🏕️ " + camp.name, "يوم $n من ${camp.days}"))
             }
         }
 

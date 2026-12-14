@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.domain.Dates
+import com.ahmed.yawmi.ui.screens.CampScreen
 import com.ahmed.yawmi.ui.screens.DayScreen
 import com.ahmed.yawmi.ui.screens.GlowScreen
 import com.ahmed.yawmi.ui.screens.MonthScreen
@@ -112,6 +113,10 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                             onClick = { vm.go("search") }
                         )
                         DropdownMenuItem(
+                            text = { Text("المعسكر", fontSize = 15.sp) },
+                            onClick = { vm.go("camp") }
+                        )
+                        DropdownMenuItem(
                             text = { Text("Glow up", fontSize = 15.sp) },
                             onClick = { vm.go("glow") }
                         )
@@ -129,6 +134,7 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
             when (vm.route) {
                 "habits" -> HabitsAdminScreen(vm)
                 "glow" -> GlowScreen(vm)
+                "camp" -> CampScreen(vm)
                 "review" -> ReviewScreen(vm)
                 "month" -> MonthScreen(vm)
                 "stats" -> StatsScreen(vm)

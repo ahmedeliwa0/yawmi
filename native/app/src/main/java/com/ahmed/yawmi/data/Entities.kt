@@ -94,6 +94,22 @@ data class GoalEntity(
     val stepsJson: String? = null
 )
 
+@Entity(tableName = "camp")
+data class CampEntity(
+    @PrimaryKey val id: Int = 1,
+    val name: String,
+    val start: String,
+    val days: Int,
+    val remindAt: String? = null,
+    val goalsJson: String? = null
+)
+
+@Entity(tableName = "camp_logs", primaryKeys = ["dayKey", "goalId"])
+data class CampLogEntity(
+    val dayKey: String,
+    val goalId: String
+)
+
 @Entity(tableName = "settings")
 data class SettingsEntity(
     @PrimaryKey val id: Int = 1,

@@ -205,6 +205,44 @@ interface GoalDao {
 }
 
 @Dao
+interface CampDao {
+    @Query("SELECT * FROM camp WHERE id = 1")
+    fun flow(): Flow<CampEntity?>
+
+    @Query("SELECT * FROM camp WHERE id = 1")
+    suspend fun get(): CampEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(c: CampEntity)
+
+    @Query("DELETE FROM camp")
+    suspend fun clear()
+}
+
+@Dao
+interface CampLogDao {
+    @Query("SELECT * FROM camp_logs WHERE dayKey = :k")
+    fun flow(k: String): Flow<List<CampLogEntity>>
+
+    @Query("SELECT * FROM camp_logs")
+    fun all(): Flow<List<CampLogEntity>>
+
+    @Query("SELECT * FROM camp_logs WHERE dayKey = :k AND goalId = :g")
+    suspend fun get(k: String, g: String): CampLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(e: CampLogEntity)
+
+    @Query("DELETE FROM camp_logs WHERE dayKey = :k AND goalId = :g")
+    suspend fun delete(k: String, g: String)
+
+    @Transaction
+    suspend fun toggle(k: String, g: String) {
+        if (get(k, g) != null) delete(k, g) else insert(CampLogEntity(k, g))
+    }
+}
+
+@Dao
 interface SettingsDao {
     @Query("SELECT * FROM settings WHERE id = 1")
     fun flow(): Flow<SettingsEntity?>
