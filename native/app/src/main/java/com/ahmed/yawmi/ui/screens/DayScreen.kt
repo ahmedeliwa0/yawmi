@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ahmed.yawmi.data.ApptEntity
 import com.ahmed.yawmi.data.ExpenseEntity
 import com.ahmed.yawmi.data.HabitEntity
 import com.ahmed.yawmi.data.NoteEntity
@@ -87,6 +88,7 @@ fun DayScreen(vm: MainVm) {
     val expenses by remember(k) { vm.expenses(k) }.collectAsState(initial = emptyList())
     val trips by remember(k) { vm.trips(k) }.collectAsState(initial = emptyList())
     val notes by remember(k) { vm.notes(k) }.collectAsState(initial = emptyList())
+    val appts by remember(k) { vm.appts(k) }.collectAsState(initial = emptyList())
     val habits by remember { vm.habits() }.collectAsState(initial = emptyList())
     val logs by remember(k) { vm.habitLogs(k) }.collectAsState(initial = emptyList())
     val settings by remember { vm.settings() }.collectAsState(initial = null)
@@ -112,7 +114,7 @@ fun DayScreen(vm: MainVm) {
         item { SubTabs(vm) }
         item {
             when (vm.tab) {
-                "tasks" -> TasksTab(vm, tasks, notes)
+                "tasks" -> TasksTab(vm, tasks, notes, appts)
                 "habits" -> HabitsTab(vm, active, habits, logs, k)
                 "spend" -> SpendTab(vm, expenses, day?.cash)
                 "trips" -> TripsTab(vm, trips)
@@ -312,13 +314,48 @@ private fun PrayTab(
 // ---------------- tasks ----------------
 
 @Composable
-private fun TasksTab(vm: MainVm, tasks: List<TaskEntity>, notes: List<NoteEntity>) {
+private fun TasksTab(vm: MainVm, tasks: List<TaskEntity>, notes: List<NoteEntity>, appts: List<ApptEntity>) {
     val p = LocalPal.current
     val ctx = LocalContext.current
     var text by remember { mutableStateOf("") }
     var remind by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var apptTitle by remember { mutableStateOf("") }
+    var apptTime by remember { mutableStateOf("") }
     val done = tasks.count { it.done }
+
+    YCard {
+        Head("المواعيد", if (appts.isEmpty()) "مفيش مواعيد" else "${appts.size}", p.log)
+        Line {
+            YField(apptTitle, { apptTitle = it }, "موعد جديد", Modifier.weight(1f))
+            Box(
+                Modifier.clip(RoundedCornerShape(9.dp))
+                    .background(if (apptTime.isEmpty()) Color.Transparent else p.accentSoft)
+                    .border(1.dp, if (apptTime.isEmpty()) p.line else p.accent, RoundedCornerShape(9.dp))
+                    .clickable { showTime(ctx, apptTime) { apptTime = it } }
+                    .padding(horizontal = 10.dp, vertical = 11.dp)
+            ) { Text(if (apptTime.isEmpty()) "⏰" else apptTime, color = if (apptTime.isEmpty()) p.muted else p.accent, fontSize = 12.sp) }
+            YBtn("أضف", {
+                vm.addAppt(apptTitle, apptTime, null, null)
+                apptTitle = ""
+                apptTime = ""
+            }, primary = true, color = p.log)
+        }
+        appts.forEach { a ->
+            Line {
+                Text(a.startTime, color = p.muted, fontSize = 12.sp)
+                Text(
+                    a.title + (a.endTime?.let { " ← $it" } ?: ""),
+                    color = p.ink, fontSize = 15.sp, modifier = Modifier.weight(1f)
+                )
+                Box(Modifier.size(28.dp).clickable { vm.delAppt(a.id) }, contentAlignment = Alignment.Center) {
+                    Text("×", color = p.muted, fontSize = 18.sp)
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
 
     YCard {
         Head("المهام", if (tasks.isEmpty()) "مفيش مهام" else "$done من ${tasks.size}", p.task)

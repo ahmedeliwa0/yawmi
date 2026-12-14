@@ -205,6 +205,24 @@ interface GoalDao {
 }
 
 @Dao
+interface ApptDao {
+    @Query("SELECT * FROM appts WHERE dayKey = :k ORDER BY startTime")
+    fun flow(k: String): Flow<List<ApptEntity>>
+
+    @Query("SELECT * FROM appts WHERE dayKey >= :from ORDER BY dayKey, startTime")
+    suspend fun upcoming(from: String): List<ApptEntity>
+
+    @Query("SELECT * FROM appts WHERE title LIKE '%' || :q || '%' ORDER BY dayKey DESC LIMIT 100")
+    suspend fun search(q: String): List<ApptEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(a: ApptEntity)
+
+    @Query("DELETE FROM appts WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
 interface CampDao {
     @Query("SELECT * FROM camp WHERE id = 1")
     fun flow(): Flow<CampEntity?>

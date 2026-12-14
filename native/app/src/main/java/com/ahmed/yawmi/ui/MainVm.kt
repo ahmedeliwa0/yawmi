@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ahmed.yawmi.YawmiApp
 import com.ahmed.yawmi.data.DayEntity
+import com.ahmed.yawmi.data.ApptEntity
 import com.ahmed.yawmi.data.CampEntity
 import com.ahmed.yawmi.data.CampLogEntity
 import com.ahmed.yawmi.data.ExpenseEntity
@@ -93,6 +94,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun tripRange(a: String, b: String): Flow<List<TripEntity>> = db.tripDao().range(a, b)
     fun goals(): Flow<List<GoalEntity>> = db.goalDao().flow()
     fun camp(): Flow<CampEntity?> = db.campDao().flow()
+    fun appts(k: String): Flow<List<ApptEntity>> = db.apptDao().flow(k)
     fun campLogs(k: String): Flow<List<CampLogEntity>> = db.campLogDao().flow(k)
     fun allCampLogs(): Flow<List<CampLogEntity>> = db.campLogDao().all()
 
@@ -125,6 +127,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                 }
                 db.goalDao().search(q).forEach {
                     out.add(Hit("هدف", it.start, it.text, if (it.doneAt != null) "اتحقق" else "شغال"))
+                }
+                db.apptDao().search(q).forEach {
+                    out.add(Hit("موعد", it.dayKey, it.title, it.startTime))
                 }
             } catch (e: Exception) {
             }
@@ -230,6 +235,25 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             for (i in 0 until arr.length()) if (i != index) next.put(arr.get(i))
             db.goalDao().upsert(g.copy(stepsJson = next.toString()))
         }
+    }
+
+    fun addAppt(title: String, start: String, end: String?, remindAt: String?) {
+        val t = title.trim()
+        if (t.isEmpty() || start.isBlank()) return
+        io {
+            db.apptDao().upsert(
+                ApptEntity(
+                    id = uid("a"), dayKey = dayKey, title = t, startTime = start,
+                    endTime = end?.ifBlank { null }, remindAt = remindAt?.ifBlank { start }
+                )
+            )
+            ReminderScheduler.scheduleAll(getApplication())
+        }
+    }
+
+    fun delAppt(id: String) = io {
+        db.apptDao().delete(id)
+        ReminderScheduler.scheduleAll(getApplication())
     }
 
     fun saveCamp(name: String, days: Int, start: String, remindAt: String?) = io {

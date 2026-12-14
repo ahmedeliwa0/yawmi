@@ -12,9 +12,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DayEntity::class, TaskEntity::class, PrayerEntity::class, WirdEntity::class,
         ExpenseEntity::class, HabitEntity::class, HabitLogEntity::class, TripEntity::class,
         SettingsEntity::class, NoteEntity::class, GoalEntity::class, CampEntity::class,
-        CampLogEntity::class
+        CampLogEntity::class, ApptEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +31,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun goalDao(): GoalDao
     abstract fun campDao(): CampDao
     abstract fun campLogDao(): CampLogDao
+    abstract fun apptDao(): ApptDao
 
     companion object {
         /** Notes and Glow up goals arrived after the first build; the other tables are untouched. */
@@ -67,9 +68,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Appointments (المواعيد) arrived after the camp. */
+        val MIG_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS appts (id TEXT NOT NULL PRIMARY KEY, dayKey TEXT NOT NULL, title TEXT NOT NULL, startTime TEXT NOT NULL, endTime TEXT, remindAt TEXT)"
+                )
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "yawmi.db")
-                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4)
+                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4, MIG_4_5)
                 .build()
                 .also { instance = it }
         }

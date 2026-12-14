@@ -2,6 +2,7 @@ package com.ahmed.yawmi.notify
 
 import android.content.Context
 import com.ahmed.yawmi.data.AppDatabase
+import com.ahmed.yawmi.data.ApptEntity
 import com.ahmed.yawmi.data.CampEntity
 import com.ahmed.yawmi.data.GoalEntity
 import com.ahmed.yawmi.data.SettingsEntity
@@ -65,6 +66,13 @@ object Reminders {
                 if (done) return@forEach
                 out.add(Item("wird:$k:${w.first}", at, "📖 ${w.second}", "تذكير الورد والأذكار"))
             }
+        }
+
+        val appts: List<ApptEntity> = db.apptDao().upcoming(today)
+        appts.forEach { a ->
+            val at = atHM(a.dayKey, a.remindAt ?: a.startTime) ?: return@forEach
+            if (at <= now) return@forEach
+            out.add(Item("appt:${a.id}", at, "📅 " + a.title, a.startTime + (a.endTime?.let { " ← $it" } ?: "")))
         }
 
         val camp: CampEntity? = db.campDao().get()
