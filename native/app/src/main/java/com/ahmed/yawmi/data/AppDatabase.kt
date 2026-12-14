@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExpenseEntity::class, HabitEntity::class, HabitLogEntity::class, TripEntity::class,
         SettingsEntity::class, NoteEntity::class, GoalEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -45,9 +45,16 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var instance: AppDatabase? = null
 
+        /** Goal steps arrived after the goals table; nothing else changes. */
+        val MIG_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE goals ADD COLUMN stepsJson TEXT")
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "yawmi.db")
-                .addMigrations(MIG_1_2)
+                .addMigrations(MIG_1_2, MIG_2_3)
                 .build()
                 .also { instance = it }
         }

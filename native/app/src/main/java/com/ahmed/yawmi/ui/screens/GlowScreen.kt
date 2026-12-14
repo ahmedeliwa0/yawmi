@@ -56,6 +56,8 @@ fun GlowScreen(vm: MainVm) {
     var deadline by remember { mutableStateOf<String?>(null) }
     var remind by remember { mutableStateOf("") }
 
+    var stepText by remember { mutableStateOf(mapOf<String, String>()) }
+
     val open = goals.filter { it.doneAt == null }
     val done = goals.filter { it.doneAt != null }
 
@@ -125,6 +127,7 @@ fun GlowScreen(vm: MainVm) {
         }
 
         open.forEach { g ->
+            val steps = parseSteps(g.stepsJson)
             YCard {
                 Line {
                     Tick(false, { vm.toggleGoal(g.id, true) }, p.log)
@@ -136,6 +139,38 @@ fun GlowScreen(vm: MainVm) {
                     Box(Modifier.size(28.dp).clickable { vm.delGoal(g.id) }, contentAlignment = Alignment.Center) {
                         Text("×", color = p.muted, fontSize = 18.sp)
                     }
+                }
+                if (steps.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    steps.forEachIndexed { i, st ->
+                        Line {
+                            Tick(st.d, { vm.toggleStep(g.id, i) }, p.log)
+                            Text(
+                                st.t,
+                                color = if (st.d) p.muted else p.ink,
+                                fontSize = 14.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(Modifier.size(26.dp).clickable { vm.delStep(g.id, i) }, contentAlignment = Alignment.Center) {
+                                Text("×", color = p.muted, fontSize = 16.sp)
+                            }
+                        }
+                    }
+                    Text(
+                        "${steps.count { it.d }} من ${steps.size} خطوة",
+                        color = p.log, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                Line {
+                    YField(
+                        stepText[g.id] ?: "",
+                        { v -> stepText = stepText + (g.id to v) },
+                        "خطوة جديدة", Modifier.weight(1f)
+                    )
+                    YBtn("+", {
+                        vm.addStep(g.id, stepText[g.id] ?: "")
+                        stepText = stepText + (g.id to "")
+                    }, color = p.log)
                 }
             }
         }
@@ -155,6 +190,21 @@ fun GlowScreen(vm: MainVm) {
                 }
             }
         }
+    }
+}
+
+private data class Step(val t: String, val d: Boolean)
+
+private fun parseSteps(json: String?): List<Step> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val arr = org.json.JSONArray(json)
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Step(o.optString("t"), o.optBoolean("d", false))
+        }
+    } catch (e: Exception) {
+        emptyList()
     }
 }
 

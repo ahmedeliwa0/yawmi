@@ -90,7 +90,8 @@ data class GoalEntity(
     val start: String,
     val deadline: String? = null,
     val remindAt: String? = null,
-    val doneAt: String? = null
+    val doneAt: String? = null,
+    val stepsJson: String? = null
 )
 
 @Entity(tableName = "settings")

@@ -195,6 +195,38 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         ReminderScheduler.scheduleAll(getApplication())
     }
 
+    fun addStep(goalId: String, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        io {
+            val g = db.goalDao().get(goalId) ?: return@io
+            val arr = try { org.json.JSONArray(g.stepsJson ?: "[]") } catch (e: Exception) { org.json.JSONArray() }
+            arr.put(org.json.JSONObject().put("t", t).put("d", false))
+            db.goalDao().upsert(g.copy(stepsJson = arr.toString()))
+        }
+    }
+
+    fun toggleStep(goalId: String, index: Int) = io {
+        val g = db.goalDao().get(goalId) ?: return@io
+        val arr = try { org.json.JSONArray(g.stepsJson ?: "[]") } catch (e: Exception) { org.json.JSONArray() }
+        if (index >= 0 && index < arr.length()) {
+            val o = arr.getJSONObject(index)
+            o.put("d", !o.optBoolean("d", false))
+            arr.put(index, o)
+            db.goalDao().upsert(g.copy(stepsJson = arr.toString()))
+        }
+    }
+
+    fun delStep(goalId: String, index: Int) = io {
+        val g = db.goalDao().get(goalId) ?: return@io
+        val arr = try { org.json.JSONArray(g.stepsJson ?: "[]") } catch (e: Exception) { org.json.JSONArray() }
+        if (index >= 0 && index < arr.length()) {
+            val next = org.json.JSONArray()
+            for (i in 0 until arr.length()) if (i != index) next.put(arr.get(i))
+            db.goalDao().upsert(g.copy(stepsJson = next.toString()))
+        }
+    }
+
     fun delGoal(id: String) = io {
         db.goalDao().delete(id)
         ReminderScheduler.scheduleAll(getApplication())
