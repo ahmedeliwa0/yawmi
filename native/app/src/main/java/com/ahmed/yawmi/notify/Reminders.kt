@@ -2,6 +2,7 @@ package com.ahmed.yawmi.notify
 
 import android.content.Context
 import com.ahmed.yawmi.data.AppDatabase
+import com.ahmed.yawmi.data.GoalEntity
 import com.ahmed.yawmi.data.SettingsEntity
 import com.ahmed.yawmi.domain.Catalog
 import com.ahmed.yawmi.domain.Dates
@@ -62,6 +63,18 @@ object Reminders {
                 val done = db.wirdDao().get(k, w.first)?.done == true
                 if (done) return@forEach
                 out.add(Item("wird:$k:${w.first}", at, "📖 ${w.second}", "تذكير الورد والأذكار"))
+            }
+        }
+
+        val goals: List<GoalEntity> = db.goalDao().list()
+        goals.forEach { g ->
+            val hm = g.remindAt ?: return@forEach
+            if (g.doneAt != null) return@forEach
+            for (i in 0..6) {
+                val k = Dates.addDays(today, i.toLong())
+                val at = atHM(k, hm) ?: continue
+                if (at <= now) continue
+                out.add(Item("goal:${g.id}:$k", at, "✨ " + g.text, "هدف Glow up"))
             }
         }
 

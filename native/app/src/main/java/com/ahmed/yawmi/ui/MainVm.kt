@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.ahmed.yawmi.YawmiApp
 import com.ahmed.yawmi.data.DayEntity
 import com.ahmed.yawmi.data.ExpenseEntity
+import com.ahmed.yawmi.data.GoalEntity
+import com.ahmed.yawmi.data.NoteEntity
 import com.ahmed.yawmi.data.HabitEntity
 import com.ahmed.yawmi.data.HabitLogEntity
 import com.ahmed.yawmi.data.Prefs
@@ -82,6 +84,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun allHabitLogs(): Flow<List<HabitLogEntity>> = db.habitLogDao().all()
     fun trips(k: String): Flow<List<TripEntity>> = db.tripDao().flow(k)
     fun settings(): Flow<SettingsEntity?> = db.settingsDao().flow()
+    fun notes(k: String): Flow<List<NoteEntity>> = db.noteDao().flow(k)
+    fun goals(): Flow<List<GoalEntity>> = db.goalDao().flow()
 
     // ---- writes ----
     private fun io(block: suspend () -> Unit) {
@@ -122,6 +126,38 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     }
 
     fun delExpense(id: String) = io { db.expenseDao().delete(id) }
+
+    fun addNote(text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        io { db.noteDao().upsert(NoteEntity(uid("n"), dayKey, t, Dates.nowHM())) }
+    }
+
+    fun delNote(id: String) = io { db.noteDao().delete(id) }
+
+    fun addGoal(text: String, deadline: String?, remindAt: String?) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        io {
+            db.goalDao().upsert(
+                GoalEntity(
+                    id = uid("g"), text = t, start = Dates.todayKey(),
+                    deadline = deadline?.ifBlank { null }, remindAt = remindAt?.ifBlank { null }
+                )
+            )
+            ReminderScheduler.scheduleAll(getApplication())
+        }
+    }
+
+    fun toggleGoal(id: String, done: Boolean) = io {
+        db.goalDao().setDone(id, if (done) Dates.todayKey() else null)
+        ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    fun delGoal(id: String) = io {
+        db.goalDao().delete(id)
+        ReminderScheduler.scheduleAll(getApplication())
+    }
 
     fun setCash(v: Double?) = io {
         db.dayDao().ensure(DayEntity(dayKey))

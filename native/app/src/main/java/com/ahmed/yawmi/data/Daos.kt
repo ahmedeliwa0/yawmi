@@ -154,6 +154,36 @@ interface TripDao {
 }
 
 @Dao
+interface NoteDao {
+    @Query("SELECT * FROM notes WHERE dayKey = :k ORDER BY at")
+    fun flow(k: String): Flow<List<NoteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(n: NoteEntity)
+
+    @Query("DELETE FROM notes WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface GoalDao {
+    @Query("SELECT * FROM goals ORDER BY start")
+    fun flow(): Flow<List<GoalEntity>>
+
+    @Query("SELECT * FROM goals ORDER BY start")
+    suspend fun list(): List<GoalEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(g: GoalEntity)
+
+    @Query("UPDATE goals SET doneAt = :at WHERE id = :id")
+    suspend fun setDone(id: String, at: String?)
+
+    @Query("DELETE FROM goals WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
 interface SettingsDao {
     @Query("SELECT * FROM settings WHERE id = 1")
     fun flow(): Flow<SettingsEntity?>

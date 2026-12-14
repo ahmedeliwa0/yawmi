@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.data.ExpenseEntity
 import com.ahmed.yawmi.data.HabitEntity
+import com.ahmed.yawmi.data.NoteEntity
 import com.ahmed.yawmi.data.HabitLogEntity
 import com.ahmed.yawmi.data.PrayerEntity
 import com.ahmed.yawmi.data.SettingsEntity
@@ -84,6 +85,7 @@ fun DayScreen(vm: MainVm) {
     val wird by remember(k) { vm.wird(k) }.collectAsState(initial = emptyList())
     val expenses by remember(k) { vm.expenses(k) }.collectAsState(initial = emptyList())
     val trips by remember(k) { vm.trips(k) }.collectAsState(initial = emptyList())
+    val notes by remember(k) { vm.notes(k) }.collectAsState(initial = emptyList())
     val habits by remember { vm.habits() }.collectAsState(initial = emptyList())
     val logs by remember(k) { vm.habitLogs(k) }.collectAsState(initial = emptyList())
     val settings by remember { vm.settings() }.collectAsState(initial = null)
@@ -109,7 +111,7 @@ fun DayScreen(vm: MainVm) {
         item { SubTabs(vm) }
         item {
             when (vm.tab) {
-                "tasks" -> TasksTab(vm, tasks)
+                "tasks" -> TasksTab(vm, tasks, notes)
                 "habits" -> HabitsTab(vm, active, habits, logs, k)
                 "spend" -> SpendTab(vm, expenses, day?.cash)
                 "trips" -> TripsTab(vm, trips)
@@ -309,11 +311,12 @@ private fun PrayTab(
 // ---------------- tasks ----------------
 
 @Composable
-private fun TasksTab(vm: MainVm, tasks: List<TaskEntity>) {
+private fun TasksTab(vm: MainVm, tasks: List<TaskEntity>, notes: List<NoteEntity>) {
     val p = LocalPal.current
     val ctx = LocalContext.current
     var text by remember { mutableStateOf("") }
     var remind by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
     val done = tasks.count { it.done }
 
     YCard {
@@ -333,29 +336,41 @@ private fun TasksTab(vm: MainVm, tasks: List<TaskEntity>) {
                 remind = ""
             }, primary = true, color = p.task)
         }
-    }
-
-    if (tasks.isEmpty()) {
-        Spacer(Modifier.height(12.dp))
-        YCard { Empty("مفيش مهام لليوم ده.") }
-        return
+        if (tasks.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            tasks.forEach { t ->
+                Line {
+                    Tick(t.done, { vm.setTaskDone(t.id, !t.done) }, p.task)
+                    Column(Modifier.weight(1f)) {
+                        Text(t.text, color = if (t.done) p.muted else p.ink, fontSize = 15.sp)
+                        if (t.remindAt != null) Text("⏰ ${t.remindAt}", color = p.muted, fontSize = 12.sp)
+                    }
+                    Box(Modifier.size(28.dp).clickable { vm.delTask(t.id) }, contentAlignment = Alignment.Center) {
+                        Text("×", color = p.muted, fontSize = 18.sp)
+                    }
+                }
+            }
+        } else {
+            Empty("مفيش مهام لليوم ده.")
+        }
     }
 
     Spacer(Modifier.height(12.dp))
+
     YCard {
-        tasks.forEach { t ->
+        Head("ملاحظات اليوم", if (notes.isEmpty()) "مفيش ملاحظات" else "${notes.size} ملاحظة", p.task)
+        Line {
+            YField(note, { note = it }, "اكتب ملاحظة", Modifier.weight(1f))
+            YBtn("سجّل", {
+                vm.addNote(note)
+                note = ""
+            }, primary = true, color = p.task)
+        }
+        notes.forEach { n ->
             Line {
-                Tick(t.done, { vm.setTaskDone(t.id, !t.done) }, p.task)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        t.text,
-                        color = if (t.done) p.muted else p.ink,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Normal
-                    )
-                    if (t.remindAt != null) Text("⏰ ${t.remindAt}", color = p.muted, fontSize = 12.sp)
-                }
-                Box(Modifier.size(28.dp).clickable { vm.delTask(t.id) }, contentAlignment = Alignment.Center) {
+                Text(n.at, color = p.muted, fontSize = 12.sp)
+                Text(n.text, color = p.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Box(Modifier.size(28.dp).clickable { vm.delNote(n.id) }, contentAlignment = Alignment.Center) {
                     Text("×", color = p.muted, fontSize = 18.sp)
                 }
             }

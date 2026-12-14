@@ -75,6 +75,24 @@ data class TripEntity(
     val path: String? = null
 )
 
+@Entity(tableName = "notes")
+data class NoteEntity(
+    @PrimaryKey val id: String,
+    val dayKey: String,
+    val text: String,
+    val at: String
+)
+
+@Entity(tableName = "goals")
+data class GoalEntity(
+    @PrimaryKey val id: String,
+    val text: String,
+    val start: String,
+    val deadline: String? = null,
+    val remindAt: String? = null,
+    val doneAt: String? = null
+)
+
 @Entity(tableName = "settings")
 data class SettingsEntity(
     @PrimaryKey val id: Int = 1,
