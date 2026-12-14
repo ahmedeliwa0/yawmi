@@ -40,7 +40,7 @@ private val MENU = listOf(
 )
 
 @Composable
-fun Root(vm: MainVm) {
+fun Root(vm: MainVm, onExit: () -> Unit) {
     val p = LocalPal.current
     BackHandler { vm.back() }
     Box(Modifier.fillMaxSize().background(p.bg)) {
@@ -93,7 +93,7 @@ fun Root(vm: MainVm) {
                     TextButton(onClick = { vm.dismissExit() }) { Text("أفضل أقعد") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { vm.dismissExit() }) { Text("اقفل") }
+                    TextButton(onClick = { vm.dismissExit(); onExit() }) { Text("اقفل") }
                 }
             )
         }

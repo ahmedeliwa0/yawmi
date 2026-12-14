@@ -66,6 +66,9 @@ interface WirdDao {
     @Query("SELECT * FROM wird WHERE dayKey = :k")
     fun flow(k: String): Flow<List<WirdEntity>>
 
+    @Query("SELECT * FROM wird WHERE dayKey = :k")
+    suspend fun list(k: String): List<WirdEntity>
+
     @Query("SELECT * FROM wird WHERE dayKey = :k AND item = :i")
     suspend fun get(k: String, i: String): WirdEntity?
 
@@ -98,6 +101,9 @@ interface ExpenseDao {
 interface HabitDao {
     @Query("SELECT * FROM habits ORDER BY createdAt")
     fun flow(): Flow<List<HabitEntity>>
+
+    @Query("SELECT * FROM habits ORDER BY createdAt")
+    suspend fun list(): List<HabitEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(h: HabitEntity)

@@ -1,14 +1,21 @@
 package com.ahmed.yawmi
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ahmed.yawmi.notify.Notifier
 import com.ahmed.yawmi.ui.MainVm
 import com.ahmed.yawmi.ui.Root
 import com.ahmed.yawmi.ui.theme.YawmiTheme
@@ -27,7 +34,17 @@ class MainActivity : ComponentActivity() {
             }
             YawmiTheme(dark) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Root(vm)
+                    val ctx = LocalContext.current
+                    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                        vm.reschedule()
+                    }
+                    LaunchedEffect(Unit) {
+                        vm.reschedule()
+                        if (Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(ctx)) {
+                            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                    Root(vm, onExit = { finish() })
                 }
             }
         }

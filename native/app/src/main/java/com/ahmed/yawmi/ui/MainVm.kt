@@ -16,6 +16,7 @@ import com.ahmed.yawmi.data.SettingsEntity
 import com.ahmed.yawmi.data.TaskEntity
 import com.ahmed.yawmi.data.TripEntity
 import com.ahmed.yawmi.domain.Dates
+import com.ahmed.yawmi.notify.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -144,19 +145,39 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     fun delTrip(id: String) = io { db.tripDao().delete(id) }
 
-    fun saveHabit(h: HabitEntity) = io { db.habitDao().upsert(h) }
-    fun delHabit(id: String) = io { db.habitDao().delete(id) }
+    fun saveHabit(h: HabitEntity) = io {
+        db.habitDao().upsert(h)
+        ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    fun delHabit(id: String) = io {
+        db.habitDao().delete(id)
+        ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    /** Puts every reminder back in the phone's alarm clock. */
+    fun reschedule() {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ReminderScheduler.scheduleAll(app)
+            } catch (e: Exception) {
+            }
+        }
+    }
 
     fun setWirdTime(item: String, time: String) = io {
         val cur = db.settingsDao().get() ?: SettingsEntity()
         val o = try { JSONObject(cur.wirdTimesJson) } catch (e: Exception) { JSONObject() }
         if (time.isBlank()) o.remove(item) else o.put(item, time)
         db.settingsDao().upsert(cur.copy(wirdTimesJson = o.toString()))
+        ReminderScheduler.scheduleAll(getApplication())
     }
 
     fun setPrayGoal(n: Int) = io {
         val cur = db.settingsDao().get() ?: SettingsEntity()
         db.settingsDao().upsert(cur.copy(prayGoal = n.coerceIn(1, 5)))
+        ReminderScheduler.scheduleAll(getApplication())
     }
 
     fun setTheme(mode: Int) {
