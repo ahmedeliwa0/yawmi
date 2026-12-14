@@ -73,6 +73,14 @@ object Reminders {
             }
         }
 
+        val tasks = db.taskDao().pending(today, Dates.addDays(today, 2))
+        tasks.forEach { t ->
+            val hm = t.remindAt ?: return@forEach
+            val at = atHM(t.dayKey, hm) ?: return@forEach
+            if (at <= now) return@forEach
+            out.add(Item("task:${t.id}", at, "⏰ " + t.text, "تذكير مهمة"))
+        }
+
         habits.forEach { h ->
             val t = h.remindAt ?: return@forEach
             if (t.isBlank()) return@forEach

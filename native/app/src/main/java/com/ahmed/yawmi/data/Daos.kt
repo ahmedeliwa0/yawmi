@@ -30,6 +30,9 @@ interface TaskDao {
     @Query("SELECT COUNT(*) FROM tasks WHERE dayKey = :k")
     suspend fun count(k: String): Int
 
+    @Query("SELECT * FROM tasks WHERE dayKey BETWEEN :from AND :to AND done = 0")
+    suspend fun pending(from: String, to: String): List<TaskEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(t: TaskEntity)
 
