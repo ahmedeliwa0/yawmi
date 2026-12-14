@@ -41,10 +41,10 @@ object TripTracker {
     fun load(ctx: Context) {
         val sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         running = sp.getBoolean("running", false)
-        km = sp.getDouble("km", 0.0)
+        km = sp.getFloat("km", 0f).toDouble()
         startedAt = sp.getLong("startedAt", 0L)
         lastFixAt = sp.getLong("lastFixAt", 0L)
-        accuracy = sp.getDouble("acc", 0.0)
+        accuracy = sp.getFloat("acc", 0f).toDouble()
         fixes = sp.getInt("fixes", 0)
         lastLat = sp.getFloat("lat", Float.NaN).toDouble()
         lastLon = sp.getFloat("lon", Float.NaN).toDouble()
