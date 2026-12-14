@@ -28,8 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.ui.screens.DayScreen
 import com.ahmed.yawmi.ui.screens.GlowScreen
+import com.ahmed.yawmi.ui.screens.MonthScreen
 import com.ahmed.yawmi.ui.screens.ReviewScreen
 import com.ahmed.yawmi.ui.screens.SearchScreen
+import com.ahmed.yawmi.ui.screens.StatsScreen
 import com.ahmed.yawmi.ui.screens.HabitsAdminScreen
 import com.ahmed.yawmi.ui.screens.SettingsScreen
 import com.ahmed.yawmi.ui.theme.LocalPal
@@ -71,6 +73,14 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                             )
                         }
                         DropdownMenuItem(
+                            text = { Text("الشهر", fontSize = 15.sp) },
+                            onClick = { vm.go("month") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("الإحصاء", fontSize = 15.sp) },
+                            onClick = { vm.go("stats") }
+                        )
+                        DropdownMenuItem(
                             text = { Text("المراجعة", fontSize = 15.sp) },
                             onClick = { vm.go("review") }
                         )
@@ -97,6 +107,8 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 "habits" -> HabitsAdminScreen(vm)
                 "glow" -> GlowScreen(vm)
                 "review" -> ReviewScreen(vm)
+                "month" -> MonthScreen(vm)
+                "stats" -> StatsScreen(vm)
                 "search" -> SearchScreen(vm)
                 "settings" -> SettingsScreen(vm)
                 else -> DayScreen(vm)
