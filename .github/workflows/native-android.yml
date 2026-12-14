@@ -16,7 +16,15 @@ jobs:
           java-version: "17"
       - name: build debug apk
         working-directory: native
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+        run: |
+          for i in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace :app:assembleDebug; then
+              exit 0
+            fi
+            echo "attempt $i failed (a plugin or dependency download can flake on the runner); retrying in 25s"
+            sleep 25
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
