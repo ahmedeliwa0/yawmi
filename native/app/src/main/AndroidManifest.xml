@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <queries>
+        <package android:name="com.ahmedeliwa.mzakra" />
+    </queries>
+
     <application
         android:name=".YawmiApp"
         android:allowBackup="true"

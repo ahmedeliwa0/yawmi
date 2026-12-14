@@ -20,8 +20,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +41,8 @@ import com.ahmed.yawmi.ui.screens.HabitsAdminScreen
 import com.ahmed.yawmi.ui.screens.SettingsScreen
 import com.ahmed.yawmi.ui.theme.LocalPal
 
+private const val STUDY_PACKAGE = "com.ahmedeliwa.mzakra"
+
 private val MENU = listOf(
     "pray" to "الصلاة والورد",
     "tasks" to "المهام",
@@ -47,6 +54,18 @@ private val MENU = listOf(
 @Composable
 fun Root(vm: MainVm, onExit: () -> Unit) {
     val p = LocalPal.current
+    val ctx = LocalContext.current
+    var missingStudy by remember { mutableStateOf(false) }
+
+    fun openStudy() {
+        vm.closeMenu()
+        val intent = try {
+            ctx.packageManager.getLaunchIntentForPackage(STUDY_PACKAGE)
+        } catch (e: Exception) {
+            null
+        }
+        if (intent == null) missingStudy = true else ctx.startActivity(intent)
+    }
     BackHandler { vm.back() }
     Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -72,6 +91,10 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                                 onClick = { vm.goTab(pair.first) }
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("المذاكرة", fontSize = 15.sp) },
+                            onClick = { openStudy() }
+                        )
                         DropdownMenuItem(
                             text = { Text("الشهر", fontSize = 15.sp) },
                             onClick = { vm.go("month") }
@@ -113,6 +136,16 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 "settings" -> SettingsScreen(vm)
                 else -> DayScreen(vm)
             }
+        }
+        if (missingStudy) {
+            AlertDialog(
+                onDismissRequest = { missingStudy = false },
+                title = { Text("مذاكرة مش مركّب") },
+                text = { Text("التطبيق مش موجود على الموبايل ده. ركّبه الأول وبعدين ارجع لتاب المذاكرة.") },
+                confirmButton = {
+                    TextButton(onClick = { missingStudy = false }) { Text("تمام") }
+                }
+            )
         }
         if (vm.exitAsk) {
             AlertDialog(
