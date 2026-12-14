@@ -30,7 +30,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     var route by mutableStateOf("day")
         private set
-    var tab by mutableStateOf("wird")
+    var tab by mutableStateOf("pray")
         private set
     var dayKey by mutableStateOf(Dates.todayKey())
         private set
@@ -62,7 +62,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         if (exitAsk) { exitAsk = false; return true }
         if (menuOpen) { menuOpen = false; return true }
         if (route != "day") { route = "day"; return true }
-        if (tab != "wird") { tab = "wird"; return true }
+        if (tab != "pray") { tab = "pray"; return true }
         exitAsk = true
         return true
     }

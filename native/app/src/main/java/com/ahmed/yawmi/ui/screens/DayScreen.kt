@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.data.ExpenseEntity
 import com.ahmed.yawmi.data.HabitEntity
 import com.ahmed.yawmi.data.HabitLogEntity
+import com.ahmed.yawmi.data.PrayerEntity
 import com.ahmed.yawmi.data.SettingsEntity
 import com.ahmed.yawmi.data.TaskEntity
 import com.ahmed.yawmi.data.TripEntity
@@ -49,6 +50,7 @@ import com.ahmed.yawmi.data.WirdEntity
 import com.ahmed.yawmi.domain.Catalog
 import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.domain.Habits
+import com.ahmed.yawmi.domain.Prayer
 import com.ahmed.yawmi.ui.Chip
 import com.ahmed.yawmi.ui.Empty
 import com.ahmed.yawmi.ui.Head
@@ -65,7 +67,7 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 private val TABS = listOf(
-    "wird" to "الورد والأذكار",
+    "pray" to "الصلاة",
     "tasks" to "المهام",
     "habits" to "العادات",
     "spend" to "المصروفات",
@@ -78,17 +80,22 @@ fun DayScreen(vm: MainVm) {
     val k = vm.dayKey
     val day by remember(k) { vm.dayFlow(k) }.collectAsState(initial = null)
     val tasks by remember(k) { vm.tasks(k) }.collectAsState(initial = emptyList())
+    val prayers by remember(k) { vm.prayers(k) }.collectAsState(initial = emptyList())
     val wird by remember(k) { vm.wird(k) }.collectAsState(initial = emptyList())
     val expenses by remember(k) { vm.expenses(k) }.collectAsState(initial = emptyList())
     val trips by remember(k) { vm.trips(k) }.collectAsState(initial = emptyList())
     val habits by remember { vm.habits() }.collectAsState(initial = emptyList())
     val logs by remember(k) { vm.habitLogs(k) }.collectAsState(initial = emptyList())
     val settings by remember { vm.settings() }.collectAsState(initial = null)
+    val wk = remember(k) { Dates.weekKeys(k) }
+    val weekPrayers by remember(k) { vm.prayersRange(wk.first(), wk.last()) }.collectAsState(initial = emptyList())
+
+    val prayN = prayers.count { it.done }
     val wdN = wird.count { it.done }
     val active = habits.filter { Habits.active(it, k) }
     val doneH = active.count { h -> logs.any { it.habitId == h.id } }
-    val tracked = tasks.isNotEmpty() || wdN > 0 || doneH > 0
-    val parts = mutableListOf(wdN / Catalog.WRD.size.toFloat())
+    val tracked = tasks.isNotEmpty() || prayN > 0 || wdN > 0 || doneH > 0
+    val parts = mutableListOf(prayN / 5f, wdN / Catalog.WRD.size.toFloat())
     if (active.isNotEmpty()) parts.add(doneH / active.size.toFloat())
     val score = if (tracked) ((parts.sum() / parts.size) * 100).roundToInt() else 0
 
@@ -98,7 +105,7 @@ fun DayScreen(vm: MainVm) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { DateCard(vm, k) }
-        item { ScoreCard(score, tracked, wdN, doneH, active.size) }
+        item { ScoreCard(score, tracked, prayN, wdN, doneH, active.size) }
         item { SubTabs(vm) }
         item {
             when (vm.tab) {
@@ -106,7 +113,7 @@ fun DayScreen(vm: MainVm) {
                 "habits" -> HabitsTab(vm, active, habits, logs, k)
                 "spend" -> SpendTab(vm, expenses, day?.cash)
                 "trips" -> TripsTab(vm, trips)
-                else -> WirdTab(vm, wird, settings ?: SettingsEntity())
+                else -> PrayTab(vm, k, prayers, wird, weekPrayers, settings ?: SettingsEntity())
             }
         }
     }
@@ -143,7 +150,7 @@ private fun DateCard(vm: MainVm, k: String) {
 }
 
 @Composable
-private fun ScoreCard(score: Int, tracked: Boolean, wdN: Int, doneH: Int, habs: Int) {
+private fun ScoreCard(score: Int, tracked: Boolean, prayN: Int, wdN: Int, doneH: Int, habs: Int) {
     val p = LocalPal.current
     YCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -155,10 +162,11 @@ private fun ScoreCard(score: Int, tracked: Boolean, wdN: Int, doneH: Int, habs: 
                     if (tracked) Catalog.level(score) else "لسه ما بدأتش",
                     color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
                 )
-                Text("درجة اليوم (ورد + عادات)", color = p.muted, fontSize = 12.sp)
+                Text("درجة اليوم (مهام + صلاة)", color = p.muted, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(12.dp))
+        MeterRow("الصلاة", prayN, 5, p.pray)
         MeterRow("الورد", wdN, Catalog.WRD.size, p.pray)
         if (habs > 0) MeterRow("العادات", doneH, habs, p.camp)
     }
@@ -196,12 +204,49 @@ private fun SubTabs(vm: MainVm) {
     }
 }
 
-// ---------------- wird / adhkar ----------------
+// ---------------- prayer + wird ----------------
 
 @Composable
-private fun WirdTab(vm: MainVm, wird: List<WirdEntity>, settings: SettingsEntity) {
+private fun PrayTab(
+    vm: MainVm,
+    k: String,
+    prayers: List<PrayerEntity>,
+    wird: List<WirdEntity>,
+    weekPrayers: List<PrayerEntity>,
+    settings: SettingsEntity
+) {
     val p = LocalPal.current
+    val times = remember(k) { Prayer.times(k) }
+    val next = remember(k) { Prayer.next(k, Catalog.PR) }
+    val n = prayers.count { it.done }
     val wdN = wird.count { it.done }
+
+    YCard {
+        Head("الصلوات", "$n من 5", p.pray)
+        if (next != null) {
+            val left = if (next.third >= 60) "${next.third / 60} س ${next.third % 60} د" else "${next.third} د"
+            Text(
+                "الجاية: ${next.first} ${Prayer.fmt(next.second)} · بعد $left · توقيت مطاي",
+                color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+        Track(n / 5f, p.pray, 6.dp)
+        Spacer(Modifier.height(6.dp))
+        Catalog.PR.forEach { pr ->
+            val on = prayers.firstOrNull { it.name == pr.first }?.done == true
+            Line {
+                Tick(on, { vm.togglePrayer(pr.first) }, p.pray)
+                Text(pr.second, color = if (on) p.ink else p.ink2, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(
+                    Prayer.fmt(times[pr.first] ?: 0.0) + if (on) " · تمت" else "",
+                    color = p.muted, fontSize = 13.sp
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+
     val wTimes = remember(settings.wirdTimesJson) {
         val m = HashMap<String, String>()
         try {
@@ -212,7 +257,6 @@ private fun WirdTab(vm: MainVm, wird: List<WirdEntity>, settings: SettingsEntity
         m
     }
     val ctx = LocalContext.current
-
     YCard {
         Head("الورد والأذكار", "$wdN من ${Catalog.WRD.size}", p.pray)
         Track(wdN.toFloat() / Catalog.WRD.size.toFloat(), p.pray, 6.dp)
@@ -231,6 +275,31 @@ private fun WirdTab(vm: MainVm, wird: List<WirdEntity>, settings: SettingsEntity
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
                     Text(if (t.isEmpty()) "⏰" else t, color = if (t.isEmpty()) p.muted else p.accent, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    val wk = Dates.weekKeys(k)
+    val tot = weekPrayers.count { it.done }
+    YCard {
+        Head("الأسبوع", "$tot من ${wk.size * 5} صلاة", p.pray)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            wk.forEachIndexed { i, dk ->
+                val c = weekPrayers.count { it.dayKey == dk && it.done }
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(if (dk == k) p.sunk else Color.Transparent)
+                        .clickable { vm.setDay(dk) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(Dates.WEEKDAYS[i].take(3), color = p.muted, fontSize = 10.sp)
+                    Text("$c", color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(3.dp))
+                    Track(c / 5f, p.pray, 3.dp)
                 }
             }
         }

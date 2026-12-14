@@ -32,7 +32,7 @@ import com.ahmed.yawmi.ui.screens.SettingsScreen
 import com.ahmed.yawmi.ui.theme.LocalPal
 
 private val MENU = listOf(
-    "wird" to "الورد والأذكار",
+    "pray" to "الصلاة والورد",
     "tasks" to "المهام",
     "habits" to "العادات",
     "spend" to "المصروفات",
@@ -49,7 +49,7 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { vm.goTab("wird") }) {
+                IconButton(onClick = { vm.goTab("pray") }) {
                     Icon(Icons.Filled.Home, contentDescription = "الرئيسية", tint = p.ink2)
                 }
                 Column(Modifier.weight(1f)) {
