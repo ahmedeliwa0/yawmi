@@ -1,7 +1,10 @@
 package com.ahmed.yawmi.ui.screens
 
+import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +69,10 @@ import com.ahmed.yawmi.ui.Track
 import com.ahmed.yawmi.ui.YBtn
 import com.ahmed.yawmi.ui.YCard
 import com.ahmed.yawmi.ui.YField
+import com.ahmed.yawmi.trip.TripService
+import com.ahmed.yawmi.trip.TripTracker
 import com.ahmed.yawmi.ui.theme.LocalPal
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -601,8 +608,26 @@ private fun SpendTab(vm: MainVm, expenses: List<ExpenseEntity>, cash: Double?) {
 @Composable
 private fun TripsTab(vm: MainVm, trips: List<TripEntity>) {
     val p = LocalPal.current
+    val ctx = LocalContext.current
     var km by remember { mutableStateOf("") }
     var mins by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) { TripTracker.load(ctx) }
+    val running = TripTracker.running
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(running) {
+        while (running) {
+            delay(1000)
+            tick++
+        }
+    }
+
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+            TripService.start(ctx)
+        }
+    }
+
     val totalKm = trips.sumOf { it.km }
     val totalMin = trips.sumOf { it.minutes }
 
@@ -628,7 +653,65 @@ private fun TripsTab(vm: MainVm, trips: List<TripEntity>) {
     Spacer(Modifier.height(12.dp))
 
     YCard {
-        Head("سجّل رحلة", null, p.funColor)
+        Head("الرحلة الحالية", if (running) "شغالة" else "مقفولة", p.funColor)
+        if (running) {
+            Row {
+                Column(Modifier.weight(1f)) {
+                    Text(Dates.num(TripTracker.km), color = p.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("كم", color = p.muted, fontSize = 12.sp)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(Dates.dur(TripTracker.elapsedMs()), color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("الوقت", color = p.muted, fontSize = 12.sp)
+                }
+                Column(Modifier.weight(1f)) {
+                    val a = TripTracker.avgKmh()
+                    Text(if (a > 0) Dates.num(a) else "—", color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("كم/س", color = p.muted, fontSize = 12.sp)
+                }
+            }
+            if (TripTracker.lastFixAt == 0L) {
+                Text("بنستنى إشارة GPS…", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            } else {
+                Text(
+                    "📡 ${TripTracker.fixes} إشارة · دقة ${TripTracker.accuracy.toInt()} م",
+                    color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            YBtn("■ أنهي الرحلة", {
+                val measured = TripTracker.km
+                val minutes = Math.max(1, Math.round(TripTracker.elapsedMs() / 60000.0).toInt())
+                TripService.stop(ctx)
+                if (measured > 0.05) vm.addTrip(measured, minutes)
+            }, primary = true, color = p.funColor)
+        } else {
+            YBtn("▶ ابدأ الرحلة", {
+                val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                    ctx, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    TripService.start(ctx)
+                } else {
+                    perm.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }
+            }, primary = true, color = p.funColor)
+            Text(
+                "المسافة والوقت والسرعة بيتقاسوا من الـGPS، وبيكمّل والشاشة مقفولة",
+                color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    YCard {
+        Head("سجّل رحلة بإيدك", null, p.funColor)
         Line {
             YField(km, { km = it.filter { c -> c.isDigit() || c == '.' } }, "المسافة (كم)", Modifier.weight(1f), KeyboardType.Decimal)
             YField(mins, { mins = it.filter { c -> c.isDigit() } }, "الدقايق", Modifier.weight(1f), KeyboardType.Number)
