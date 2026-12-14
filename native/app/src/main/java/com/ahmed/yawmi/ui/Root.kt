@@ -1,0 +1,101 @@
+package com.ahmed.yawmi.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ahmed.yawmi.domain.Dates
+import com.ahmed.yawmi.ui.screens.DayScreen
+import com.ahmed.yawmi.ui.screens.HabitsAdminScreen
+import com.ahmed.yawmi.ui.screens.SettingsScreen
+import com.ahmed.yawmi.ui.theme.LocalPal
+
+private val MENU = listOf(
+    "pray" to "الصلاة والورد",
+    "tasks" to "المهام",
+    "habits" to "العادات",
+    "spend" to "المصروفات",
+    "trips" to "الرحلات"
+)
+
+@Composable
+fun Root(vm: MainVm) {
+    val p = LocalPal.current
+    BackHandler { vm.back() }
+    Box(Modifier.fillMaxSize().background(p.bg)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { vm.goTab("pray") }) {
+                    Icon(Icons.Filled.Home, contentDescription = "الرئيسية", tint = p.ink2)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("يومي", color = p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(Dates.longDate(Dates.todayKey()), color = p.ink2, fontSize = 12.sp)
+                }
+                Box {
+                    IconButton(onClick = { vm.openMenu() }) {
+                        Icon(Icons.Filled.Menu, contentDescription = "القائمة", tint = p.ink2)
+                    }
+                    DropdownMenu(expanded = vm.menuOpen, onDismissRequest = { vm.closeMenu() }) {
+                        MENU.forEach { pair ->
+                            DropdownMenuItem(
+                                text = { Text(pair.second, fontSize = 15.sp) },
+                                onClick = { vm.goTab(pair.first) }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("إدارة العادات", fontSize = 15.sp) },
+                            onClick = { vm.go("habits") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("الإعدادات", fontSize = 15.sp) },
+                            onClick = { vm.go("settings") }
+                        )
+                    }
+                }
+            }
+            when (vm.route) {
+                "habits" -> HabitsAdminScreen(vm)
+                "settings" -> SettingsScreen(vm)
+                else -> DayScreen(vm)
+            }
+        }
+        if (vm.exitAsk) {
+            AlertDialog(
+                onDismissRequest = { vm.dismissExit() },
+                title = { Text("تخرج من يومي؟") },
+                text = { Text("بياناتك محفوظة على الموبايل.") },
+                confirmButton = {
+                    TextButton(onClick = { vm.dismissExit() }) { Text("أفضل أقعد") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { vm.dismissExit() }) { Text("اقفل") }
+                }
+            )
+        }
+    }
+}

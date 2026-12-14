@@ -1,0 +1,157 @@
+package com.ahmed.yawmi.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface DayDao {
+    @Query("SELECT * FROM days WHERE key = :k")
+    fun flow(k: String): Flow<DayEntity?>
+
+    @Query("SELECT * FROM days WHERE key BETWEEN :from AND :to ORDER BY key")
+    fun range(from: String, to: String): Flow<List<DayEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun ensure(e: DayEntity)
+
+    @Query("UPDATE days SET cash = :cash, updatedAt = :ts WHERE key = :k")
+    suspend fun setCash(k: String, cash: Double?, ts: Long)
+}
+
+@Dao
+interface TaskDao {
+    @Query("SELECT * FROM tasks WHERE dayKey = :k ORDER BY pos, text")
+    fun flow(k: String): Flow<List<TaskEntity>>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE dayKey = :k")
+    suspend fun count(k: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(t: TaskEntity)
+
+    @Query("UPDATE tasks SET done = :done WHERE id = :id")
+    suspend fun setDone(id: String, done: Boolean)
+
+    @Query("DELETE FROM tasks WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface PrayerDao {
+    @Query("SELECT * FROM prayers WHERE dayKey = :k")
+    fun flow(k: String): Flow<List<PrayerEntity>>
+
+    @Query("SELECT * FROM prayers WHERE dayKey BETWEEN :from AND :to")
+    fun range(from: String, to: String): Flow<List<PrayerEntity>>
+
+    @Query("SELECT * FROM prayers WHERE dayKey = :k AND name = :n")
+    suspend fun get(k: String, n: String): PrayerEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(e: PrayerEntity)
+
+    @Transaction
+    suspend fun toggle(k: String, n: String) {
+        val cur = get(k, n)
+        upsert(PrayerEntity(k, n, !(cur?.done ?: false)))
+    }
+}
+
+@Dao
+interface WirdDao {
+    @Query("SELECT * FROM wird WHERE dayKey = :k")
+    fun flow(k: String): Flow<List<WirdEntity>>
+
+    @Query("SELECT * FROM wird WHERE dayKey = :k AND item = :i")
+    suspend fun get(k: String, i: String): WirdEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(e: WirdEntity)
+
+    @Transaction
+    suspend fun toggle(k: String, i: String) {
+        val cur = get(k, i)
+        upsert(WirdEntity(k, i, !(cur?.done ?: false)))
+    }
+}
+
+@Dao
+interface ExpenseDao {
+    @Query("SELECT * FROM expenses WHERE dayKey = :k ORDER BY at")
+    fun flow(k: String): Flow<List<ExpenseEntity>>
+
+    @Query("SELECT * FROM expenses WHERE dayKey BETWEEN :from AND :to")
+    fun range(from: String, to: String): Flow<List<ExpenseEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(e: ExpenseEntity)
+
+    @Query("DELETE FROM expenses WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface HabitDao {
+    @Query("SELECT * FROM habits ORDER BY createdAt")
+    fun flow(): Flow<List<HabitEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(h: HabitEntity)
+
+    @Query("DELETE FROM habits WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface HabitLogDao {
+    @Query("SELECT * FROM habit_logs WHERE dayKey = :k")
+    fun flow(k: String): Flow<List<HabitLogEntity>>
+
+    @Query("SELECT * FROM habit_logs")
+    fun all(): Flow<List<HabitLogEntity>>
+
+    @Query("SELECT * FROM habit_logs WHERE habitId = :h AND dayKey = :k")
+    suspend fun get(h: String, k: String): HabitLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(e: HabitLogEntity)
+
+    @Query("DELETE FROM habit_logs WHERE habitId = :h AND dayKey = :k")
+    suspend fun delete(h: String, k: String)
+
+    @Transaction
+    suspend fun toggle(h: String, k: String) {
+        if (get(h, k) != null) delete(h, k) else insert(HabitLogEntity(h, k))
+    }
+}
+
+@Dao
+interface TripDao {
+    @Query("SELECT * FROM trips WHERE dayKey = :k ORDER BY startAt")
+    fun flow(k: String): Flow<List<TripEntity>>
+
+    @Query("SELECT * FROM trips WHERE dayKey BETWEEN :from AND :to ORDER BY dayKey, startAt")
+    fun range(from: String, to: String): Flow<List<TripEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(t: TripEntity)
+
+    @Query("DELETE FROM trips WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface SettingsDao {
+    @Query("SELECT * FROM settings WHERE id = 1")
+    fun flow(): Flow<SettingsEntity?>
+
+    @Query("SELECT * FROM settings WHERE id = 1")
+    suspend fun get(): SettingsEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(s: SettingsEntity)
+}

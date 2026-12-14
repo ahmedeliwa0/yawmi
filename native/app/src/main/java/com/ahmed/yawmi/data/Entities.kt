@@ -1,0 +1,84 @@
+package com.ahmed.yawmi.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+/** One row per day, for the things that belong to the day itself rather than to a list. */
+@Entity(tableName = "days")
+data class DayEntity(
+    @PrimaryKey val key: String,
+    val cash: Double? = null,
+    val updatedAt: Long = 0L
+)
+
+@Entity(tableName = "tasks")
+data class TaskEntity(
+    @PrimaryKey val id: String,
+    val dayKey: String,
+    val text: String,
+    val done: Boolean = false,
+    val remindAt: String? = null,
+    val pos: Int = 0
+)
+
+@Entity(tableName = "prayers", primaryKeys = ["dayKey", "name"])
+data class PrayerEntity(
+    val dayKey: String,
+    val name: String,
+    val done: Boolean = false
+)
+
+@Entity(tableName = "wird", primaryKeys = ["dayKey", "item"])
+data class WirdEntity(
+    val dayKey: String,
+    val item: String,
+    val done: Boolean = false
+)
+
+@Entity(tableName = "expenses")
+data class ExpenseEntity(
+    @PrimaryKey val id: String,
+    val dayKey: String,
+    val cat: String,
+    val note: String? = null,
+    val amount: Double,
+    val at: String
+)
+
+@Entity(tableName = "habits")
+data class HabitEntity(
+    @PrimaryKey val id: String,
+    val text: String,
+    val quit: Boolean = false,
+    val permanent: Boolean = true,
+    val start: String? = null,
+    val days: Int? = null,
+    val remindAt: String? = null,
+    val levelsJson: String? = null,
+    val createdAt: Long = 0L
+)
+
+@Entity(tableName = "habit_logs", primaryKeys = ["habitId", "dayKey"])
+data class HabitLogEntity(
+    val habitId: String,
+    val dayKey: String
+)
+
+@Entity(tableName = "trips")
+data class TripEntity(
+    @PrimaryKey val id: String,
+    val dayKey: String,
+    val km: Double,
+    val minutes: Int,
+    val startAt: String,
+    val endAt: String,
+    val path: String? = null
+)
+
+@Entity(tableName = "settings")
+data class SettingsEntity(
+    @PrimaryKey val id: Int = 1,
+    val prayGoal: Int = 5,
+    val taskRate: Int = 80,
+    val wirdTimesJson: String = "{}"
+)

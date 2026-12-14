@@ -1,0 +1,594 @@
+package com.ahmed.yawmi.ui.screens
+
+import android.app.TimePickerDialog
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ahmed.yawmi.data.ExpenseEntity
+import com.ahmed.yawmi.data.HabitEntity
+import com.ahmed.yawmi.data.HabitLogEntity
+import com.ahmed.yawmi.data.PrayerEntity
+import com.ahmed.yawmi.data.SettingsEntity
+import com.ahmed.yawmi.data.TaskEntity
+import com.ahmed.yawmi.data.TripEntity
+import com.ahmed.yawmi.data.WirdEntity
+import com.ahmed.yawmi.domain.Catalog
+import com.ahmed.yawmi.domain.Dates
+import com.ahmed.yawmi.domain.Habits
+import com.ahmed.yawmi.domain.Prayer
+import com.ahmed.yawmi.ui.Chip
+import com.ahmed.yawmi.ui.Empty
+import com.ahmed.yawmi.ui.Head
+import com.ahmed.yawmi.ui.Label
+import com.ahmed.yawmi.ui.Line
+import com.ahmed.yawmi.ui.MainVm
+import com.ahmed.yawmi.ui.Tick
+import com.ahmed.yawmi.ui.Track
+import com.ahmed.yawmi.ui.YBtn
+import com.ahmed.yawmi.ui.YCard
+import com.ahmed.yawmi.ui.YField
+import com.ahmed.yawmi.ui.theme.LocalPal
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+private val TABS = listOf(
+    "pray" to "الصلاة",
+    "tasks" to "المهام",
+    "habits" to "العادات",
+    "spend" to "المصروفات",
+    "trips" to "الرحلات"
+)
+
+@Composable
+fun DayScreen(vm: MainVm) {
+    val p = LocalPal.current
+    val k = vm.dayKey
+    val day by remember(k) { vm.dayFlow(k) }.collectAsState(initial = null)
+    val tasks by remember(k) { vm.tasks(k) }.collectAsState(initial = emptyList())
+    val prayers by remember(k) { vm.prayers(k) }.collectAsState(initial = emptyList())
+    val wird by remember(k) { vm.wird(k) }.collectAsState(initial = emptyList())
+    val expenses by remember(k) { vm.expenses(k) }.collectAsState(initial = emptyList())
+    val trips by remember(k) { vm.trips(k) }.collectAsState(initial = emptyList())
+    val habits by remember { vm.habits() }.collectAsState(initial = emptyList())
+    val logs by remember(k) { vm.habitLogs(k) }.collectAsState(initial = emptyList())
+    val settings by remember { vm.settings() }.collectAsState(initial = null)
+    val wk = remember(k) { Dates.weekKeys(k) }
+    val weekPrayers by remember(k) { vm.prayersRange(wk.first(), wk.last()) }.collectAsState(initial = emptyList())
+
+    val prayN = prayers.count { it.done }
+    val wdN = wird.count { it.done }
+    val active = habits.filter { Habits.active(it, k) }
+    val doneH = active.count { h -> logs.any { it.habitId == h.id } }
+    val tracked = tasks.isNotEmpty() || prayN > 0 || wdN > 0 || doneH > 0
+    val parts = mutableListOf(prayN / 5f, wdN / Catalog.WRD.size.toFloat())
+    if (active.isNotEmpty()) parts.add(doneH / active.size.toFloat())
+    val score = if (tracked) ((parts.sum() / parts.size) * 100).roundToInt() else 0
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { DateCard(vm, k) }
+        item { ScoreCard(score, tracked, prayN, wdN, doneH, active.size) }
+        item { SubTabs(vm) }
+        item {
+            when (vm.tab) {
+                "tasks" -> TasksTab(vm, tasks)
+                "habits" -> HabitsTab(vm, active, habits, logs, k)
+                "spend" -> SpendTab(vm, expenses, day?.cash)
+                "trips" -> TripsTab(vm, trips)
+                else -> PrayTab(vm, k, prayers, wird, weekPrayers, settings ?: SettingsEntity())
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateCard(vm: MainVm, k: String) {
+    val p = LocalPal.current
+    val today = Dates.todayKey()
+    YCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(p.sunk)
+                    .clickable { vm.shiftDay(1) },
+                contentAlignment = Alignment.Center
+            ) { Text("‹", color = p.ink, fontSize = 18.sp) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(Dates.longDate(k), color = p.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(if (k == today) "النهارده" else " ", color = p.ink2, fontSize = 12.sp)
+            }
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(p.sunk)
+                    .clickable { vm.shiftDay(-1) },
+                contentAlignment = Alignment.Center
+            ) { Text("›", color = p.ink, fontSize = 18.sp) }
+        }
+        if (k != today) {
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                YBtn("ارجع للنهارده", { vm.setDay(today) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScoreCard(score: Int, tracked: Boolean, prayN: Int, wdN: Int, doneH: Int, habs: Int) {
+    val p = LocalPal.current
+    YCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$score", color = p.ink, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            Text("%", color = p.ink2, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    if (tracked) Catalog.level(score) else "لسه ما بدأتش",
+                    color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+                Text("درجة اليوم (مهام + صلاة)", color = p.muted, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        MeterRow("الصلاة", prayN, 5, p.pray)
+        MeterRow("الورد", wdN, Catalog.WRD.size, p.pray)
+        if (habs > 0) MeterRow("العادات", doneH, habs, p.camp)
+    }
+}
+
+@Composable
+private fun MeterRow(name: String, n: Int, of: Int, color: Color) {
+    val p = LocalPal.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Text(name, color = p.ink2, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+        Track(n.toFloat() / of.toFloat(), color, 6.dp, Modifier.weight(1f))
+        Text(" $n من $of", color = p.muted, fontSize = 12.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun SubTabs(vm: MainVm) {
+    val p = LocalPal.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.sunk).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        TABS.forEach { t ->
+            val on = vm.tab == t.first
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                    .background(if (on) p.surface else Color.Transparent)
+                    .clickable { vm.goTab(t.first) }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(t.second, color = if (on) p.ink else p.ink2, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
+// ---------------- prayer + wird ----------------
+
+@Composable
+private fun PrayTab(
+    vm: MainVm,
+    k: String,
+    prayers: List<PrayerEntity>,
+    wird: List<WirdEntity>,
+    weekPrayers: List<PrayerEntity>,
+    settings: SettingsEntity
+) {
+    val p = LocalPal.current
+    val times = remember(k) { Prayer.times(k) }
+    val next = remember(k) { Prayer.next(k, Catalog.PR) }
+    val n = prayers.count { it.done }
+    val wdN = wird.count { it.done }
+
+    YCard {
+        Head("الصلوات", "$n من 5", p.pray)
+        if (next != null) {
+            val left = if (next.third >= 60) "${next.third / 60} س ${next.third % 60} د" else "${next.third} د"
+            Text(
+                "الجاية: ${next.first} ${Prayer.fmt(next.second)} · بعد $left · توقيت مطاي",
+                color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+        Track(n / 5f, p.pray, 6.dp)
+        Spacer(Modifier.height(6.dp))
+        Catalog.PR.forEach { pr ->
+            val on = prayers.firstOrNull { it.name == pr.first }?.done == true
+            Line {
+                Tick(on, { vm.togglePrayer(pr.first) }, p.pray)
+                Text(pr.second, color = if (on) p.ink else p.ink2, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(
+                    Prayer.fmt(times[pr.first] ?: 0.0) + if (on) " · تمت" else "",
+                    color = p.muted, fontSize = 13.sp
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    val wTimes = remember(settings.wirdTimesJson) {
+        val m = HashMap<String, String>()
+        try {
+            val o = JSONObject(settings.wirdTimesJson)
+            o.keys().forEach { key -> m[key] = o.optString(key) }
+        } catch (e: Exception) {
+        }
+        m
+    }
+    val ctx = LocalContext.current
+    YCard {
+        Head("الورد والأذكار", "$wdN من ${Catalog.WRD.size}", p.pray)
+        Track(wdN.toFloat() / Catalog.WRD.size.toFloat(), p.pray, 6.dp)
+        Spacer(Modifier.height(6.dp))
+        Catalog.WRD.forEach { w ->
+            val on = wird.firstOrNull { it.item == w.first }?.done == true
+            Line {
+                Tick(on, { vm.toggleWird(w.first) }, p.pray)
+                Text(w.second, color = if (on) p.ink else p.ink2, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                val t = wTimes[w.first] ?: ""
+                Box(
+                    Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(if (t.isEmpty()) Color.Transparent else p.accentSoft)
+                        .border(1.dp, if (t.isEmpty()) p.line else p.accent, RoundedCornerShape(8.dp))
+                        .clickable { showTime(ctx, t) { set -> vm.setWirdTime(w.first, set) } }
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                ) {
+                    Text(if (t.isEmpty()) "⏰" else t, color = if (t.isEmpty()) p.muted else p.accent, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    val wk = Dates.weekKeys(k)
+    val tot = weekPrayers.count { it.done }
+    YCard {
+        Head("الأسبوع", "$tot من ${wk.size * 5} صلاة", p.pray)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            wk.forEachIndexed { i, dk ->
+                val c = weekPrayers.count { it.dayKey == dk && it.done }
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(if (dk == k) p.sunk else Color.Transparent)
+                        .clickable { vm.setDay(dk) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(Dates.WEEKDAYS[i].take(3), color = p.muted, fontSize = 10.sp)
+                    Text("$c", color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(3.dp))
+                    Track(c / 5f, p.pray, 3.dp)
+                }
+            }
+        }
+    }
+}
+
+// ---------------- tasks ----------------
+
+@Composable
+private fun TasksTab(vm: MainVm, tasks: List<TaskEntity>) {
+    val p = LocalPal.current
+    val ctx = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    var remind by remember { mutableStateOf("") }
+    val done = tasks.count { it.done }
+
+    YCard {
+        Head("المهام", if (tasks.isEmpty()) "مفيش مهام" else "$done من ${tasks.size}", p.task)
+        Line {
+            YField(text, { text = it }, "اكتب مهمة جديدة", Modifier.weight(1f))
+            Box(
+                Modifier.clip(RoundedCornerShape(9.dp))
+                    .background(if (remind.isEmpty()) Color.Transparent else p.accentSoft)
+                    .border(1.dp, if (remind.isEmpty()) p.line else p.accent, RoundedCornerShape(9.dp))
+                    .clickable { showTime(ctx, remind) { remind = it } }
+                    .padding(horizontal = 10.dp, vertical = 11.dp)
+            ) { Text(if (remind.isEmpty()) "⏰" else remind, color = if (remind.isEmpty()) p.muted else p.accent, fontSize = 12.sp) }
+            YBtn("أضف", {
+                vm.addTask(text, remind)
+                text = ""
+                remind = ""
+            }, primary = true, color = p.task)
+        }
+    }
+
+    if (tasks.isEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        YCard { Empty("مفيش مهام لليوم ده.") }
+        return
+    }
+
+    Spacer(Modifier.height(12.dp))
+    YCard {
+        tasks.forEach { t ->
+            Line {
+                Tick(t.done, { vm.setTaskDone(t.id, !t.done) }, p.task)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        t.text,
+                        color = if (t.done) p.muted else p.ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Normal
+                    )
+                    if (t.remindAt != null) Text("⏰ ${t.remindAt}", color = p.muted, fontSize = 12.sp)
+                }
+                Box(Modifier.size(28.dp).clickable { vm.delTask(t.id) }, contentAlignment = Alignment.Center) {
+                    Text("×", color = p.muted, fontSize = 18.sp)
+                }
+            }
+        }
+    }
+}
+
+// ---------------- habits ----------------
+
+@Composable
+private fun HabitsTab(vm: MainVm, active: List<HabitEntity>, all: List<HabitEntity>, logs: List<HabitLogEntity>, k: String) {
+    val p = LocalPal.current
+    val done = active.count { h -> logs.any { it.habitId == h.id } }
+
+    YCard {
+        Head("العادات", if (active.isEmpty()) "" else "$done من ${active.size}", p.camp)
+        YBtn("إدارة العادات وتخصيصها ‹", { vm.go("habits") }, modifier = Modifier.fillMaxWidth())
+    }
+
+    if (active.isEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        YCard { Empty("مفيش عادات شغالة في اليوم ده.") }
+        return
+    }
+
+    active.forEach { h ->
+        Spacer(Modifier.height(12.dp))
+        val on = logs.any { it.habitId == h.id }
+        val streak = Habits.streak(h, logs)
+        val end = Habits.endKey(h)
+        val sub = when {
+            end != null && h.start != null && h.days != null -> {
+                val n = Math.min(h.days, Math.round((Dates.parse(k).toEpochDay() - Dates.parse(h.start).toEpochDay()).toDouble()).toInt() + 1)
+                "يوم $n من ${h.days}"
+            }
+            streak > 0 -> if (h.quit) "امتنعت $streak يوم" else "عملتها $streak يوم"
+            else -> "لسه ما بدأتش"
+        }
+        val stage = Habits.stage(h, logs)
+        YCard {
+            Line {
+                Tick(on, { vm.toggleHabit(h.id) }, p.camp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        (if (h.quit) "🚫 " else "") + h.text,
+                        color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text(sub, color = p.muted, fontSize = 12.sp)
+                    if (stage != null) {
+                        val lv = Habits.levels(h)
+                        val txt = if (stage.second) "اتقنتها · ${lv[stage.first].n}"
+                        else "المستوى ${stage.first + 1} من ${lv.size} · ${lv[stage.first].n}"
+                        Text(txt, color = p.camp, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    (6 downTo 0).forEach { i ->
+                        val dk = Dates.addDays(Dates.todayKey(), -i.toLong())
+                        val had = logs.any { it.habitId == h.id && it.dayKey == dk }
+                        Box(
+                            Modifier.size(7.dp).clip(RoundedCornerShape(4.dp))
+                                .background(if (had) p.camp else p.sunk)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------- spend ----------------
+
+@Composable
+private fun SpendTab(vm: MainVm, expenses: List<ExpenseEntity>, cash: Double?) {
+    val p = LocalPal.current
+    var cat by remember { mutableStateOf("transport") }
+    var amount by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var cashText by remember(cash) { mutableStateOf(cash?.let { Dates.num(it) } ?: "") }
+
+    val total = expenses.sumOf { it.amount }
+    val rem = cash?.minus(total)
+
+    YCard {
+        Head("مصروفات اليوم", "${expenses.size} بند", p.spend)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(Dates.num(total), color = p.ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(" جنيه", color = p.ink2, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        Text("إجمالي اليوم", color = p.muted, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Line {
+            YField(cashText, { cashText = it.filter { c -> c.isDigit() || c == '.' } }, "المبلغ اللي معايا", Modifier.weight(1f), KeyboardType.Decimal)
+            YBtn("حفظ", { vm.setCash(cashText.toDoubleOrNull()) }, primary = true, color = p.spend)
+        }
+        if (rem != null) {
+            Text(
+                (if (rem < 0) "−" else "") + Dates.num(Math.abs(rem)) + " جنيه · " + (if (rem < 0) "عجز عن اللي معاك" else "المتبقي"),
+                color = if (rem < 0) p.danger else p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    YCard {
+        Head("سجّل مصروف", null, p.spend)
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Catalog.SPC.forEach { c ->
+                Chip(c.second, cat == c.first, p.spend) { cat = c.first }
+            }
+        }
+        Line {
+            YField(amount, { amount = it.filter { ch -> ch.isDigit() || ch == '.' } }, "المبلغ بالجنيه", Modifier.weight(1f), KeyboardType.Decimal)
+            YBtn("أضف", {
+                vm.addExpense(cat, amount.toDoubleOrNull() ?: 0.0, if (cat == "other") note else null)
+                amount = ""
+                note = ""
+            }, primary = true, color = p.spend)
+        }
+        if (cat == "other") {
+            Line { YField(note, { note = it }, "إيه المصروف؟ (اختياري)", Modifier.weight(1f)) }
+        }
+    }
+
+    if (expenses.isEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        YCard { Empty("مفيش مصروفات في اليوم ده.") }
+        return
+    }
+
+    Catalog.SPC.forEach { c ->
+        val group = expenses.filter { it.cat == c.first }
+        if (group.isEmpty()) return@forEach
+        Spacer(Modifier.height(12.dp))
+        YCard {
+            Head(c.second, "${Dates.num(group.sumOf { it.amount })} جنيه", p.spend)
+            group.forEach { e ->
+                Line {
+                    Text(
+                        if (e.note.isNullOrBlank()) e.at else "${e.at} · ${e.note}",
+                        color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                    )
+                    Text("${Dates.num(e.amount)} جنيه", color = p.ink, fontSize = 14.sp)
+                    Box(Modifier.size(28.dp).clickable { vm.delExpense(e.id) }, contentAlignment = Alignment.Center) {
+                        Text("×", color = p.muted, fontSize = 18.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------- trips ----------------
+
+@Composable
+private fun TripsTab(vm: MainVm, trips: List<TripEntity>) {
+    val p = LocalPal.current
+    var km by remember { mutableStateOf("") }
+    var mins by remember { mutableStateOf("") }
+    val totalKm = trips.sumOf { it.km }
+    val totalMin = trips.sumOf { it.minutes }
+
+    YCard {
+        Head("الرحلات", "${trips.size} رحلة", p.funColor)
+        Row {
+            Column(Modifier.weight(1f)) {
+                Text(Dates.num(totalKm), color = p.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("كم", color = p.muted, fontSize = 12.sp)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("$totalMin", color = p.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("دقيقة", color = p.muted, fontSize = 12.sp)
+            }
+            Column(Modifier.weight(1f)) {
+                val avg = if (totalMin > 0) totalKm / (totalMin / 60.0) else 0.0
+                Text(if (totalMin > 0) Dates.num(avg) else "—", color = p.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("كم/س", color = p.muted, fontSize = 12.sp)
+            }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    YCard {
+        Head("سجّل رحلة", null, p.funColor)
+        Line {
+            YField(km, { km = it.filter { c -> c.isDigit() || c == '.' } }, "المسافة (كم)", Modifier.weight(1f), KeyboardType.Decimal)
+            YField(mins, { mins = it.filter { c -> c.isDigit() } }, "الدقايق", Modifier.weight(1f), KeyboardType.Number)
+        }
+        Spacer(Modifier.height(8.dp))
+        YBtn("احفظ الرحلة", {
+            vm.addTrip(km.toDoubleOrNull() ?: 0.0, (mins.toIntOrNull() ?: 0).coerceIn(1, 1440))
+            km = ""
+            mins = ""
+        }, primary = true, color = p.funColor)
+    }
+
+    if (trips.isEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        YCard { Empty("مفيش رحلات في اليوم ده.") }
+        return
+    }
+
+    Spacer(Modifier.height(12.dp))
+    YCard {
+        trips.forEach { t ->
+            Line {
+                Column(Modifier.weight(1f)) {
+                    Text("${Dates.num(t.km)} كم · ${t.minutes} د", color = p.ink, fontSize = 15.sp)
+                    Text("من ${t.startAt} إلى ${t.endAt}", color = p.muted, fontSize = 12.sp)
+                }
+                Box(Modifier.size(28.dp).clickable { vm.delTrip(t.id) }, contentAlignment = Alignment.Center) {
+                    Text("×", color = p.muted, fontSize = 18.sp)
+                }
+            }
+        }
+    }
+}
+
+private fun showTime(ctx: Context, current: String, onSet: (String) -> Unit) {
+    val cal = java.util.Calendar.getInstance()
+    var h = cal.get(java.util.Calendar.HOUR_OF_DAY)
+    var m = cal.get(java.util.Calendar.MINUTE)
+    val parts = current.split(":")
+    if (parts.size == 2) {
+        val hh = parts[0].toIntOrNull()
+        val mm = parts[1].toIntOrNull()
+        if (hh != null && mm != null) {
+            h = hh
+            m = mm
+        }
+    }
+    TimePickerDialog(ctx, { _, hh, mm ->
+        onSet(Dates.p2(hh) + ":" + Dates.p2(mm))
+    }, h, m, true).show()
+}

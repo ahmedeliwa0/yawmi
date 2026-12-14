@@ -1,0 +1,169 @@
+package com.ahmed.yawmi.ui
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.ahmed.yawmi.YawmiApp
+import com.ahmed.yawmi.data.DayEntity
+import com.ahmed.yawmi.data.ExpenseEntity
+import com.ahmed.yawmi.data.HabitEntity
+import com.ahmed.yawmi.data.HabitLogEntity
+import com.ahmed.yawmi.data.Prefs
+import com.ahmed.yawmi.data.SettingsEntity
+import com.ahmed.yawmi.data.TaskEntity
+import com.ahmed.yawmi.data.TripEntity
+import com.ahmed.yawmi.domain.Dates
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.util.UUID
+
+class MainVm(app: Application) : AndroidViewModel(app) {
+    private val db = (app as YawmiApp).db
+    private val prefs = Prefs(app)
+
+    var route by mutableStateOf("day")
+        private set
+    var tab by mutableStateOf("pray")
+        private set
+    var dayKey by mutableStateOf(Dates.todayKey())
+        private set
+    var menuOpen by mutableStateOf(false)
+        private set
+    var exitAsk by mutableStateOf(false)
+        private set
+    var themeMode by mutableStateOf(prefs.themeMode)
+        private set
+
+    // ---- navigation, WhatsApp style: back always steps one screen back ----
+    fun openMenu() { menuOpen = true }
+    fun closeMenu() { menuOpen = false }
+    fun goTab(t: String) {
+        tab = t
+        route = "day"
+        menuOpen = false
+    }
+    fun go(r: String) {
+        route = r
+        menuOpen = false
+    }
+    fun dismissExit() { exitAsk = false }
+    fun setDay(k: String) { dayKey = k }
+    fun shiftDay(n: Long) { dayKey = Dates.addDays(dayKey, n) }
+
+    /** true when the back press was used up, false when the app should ask before leaving. */
+    fun back(): Boolean {
+        if (exitAsk) { exitAsk = false; return true }
+        if (menuOpen) { menuOpen = false; return true }
+        if (route != "day") { route = "day"; return true }
+        if (tab != "pray") { tab = "pray"; return true }
+        exitAsk = true
+        return true
+    }
+
+    fun askExit() { exitAsk = true }
+
+    // ---- reads ----
+    fun dayFlow(k: String): Flow<DayEntity?> = db.dayDao().flow(k)
+    fun tasks(k: String): Flow<List<TaskEntity>> = db.taskDao().flow(k)
+    fun prayers(k: String): Flow<List<com.ahmed.yawmi.data.PrayerEntity>> = db.prayerDao().flow(k)
+    fun prayersRange(a: String, b: String): Flow<List<com.ahmed.yawmi.data.PrayerEntity>> =
+        db.prayerDao().range(a, b)
+    fun wird(k: String): Flow<List<com.ahmed.yawmi.data.WirdEntity>> = db.wirdDao().flow(k)
+    fun expenses(k: String): Flow<List<ExpenseEntity>> = db.expenseDao().flow(k)
+    fun habits(): Flow<List<HabitEntity>> = db.habitDao().flow()
+    fun habitLogs(k: String): Flow<List<HabitLogEntity>> = db.habitLogDao().flow(k)
+    fun allHabitLogs(): Flow<List<HabitLogEntity>> = db.habitLogDao().all()
+    fun trips(k: String): Flow<List<TripEntity>> = db.tripDao().flow(k)
+    fun settings(): Flow<SettingsEntity?> = db.settingsDao().flow()
+
+    // ---- writes ----
+    private fun io(block: suspend () -> Unit) {
+        viewModelScope.launch { withContext(Dispatchers.IO) { block() } }
+    }
+
+    fun togglePrayer(name: String) = io { db.prayerDao().toggle(dayKey, name) }
+    fun toggleWird(item: String) = io { db.wirdDao().toggle(dayKey, item) }
+    fun toggleHabit(id: String) = io { db.habitLogDao().toggle(id, dayKey) }
+
+    fun addTask(text: String, remindAt: String?) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        io {
+            val n = db.taskDao().count(dayKey)
+            db.taskDao().upsert(
+                TaskEntity(
+                    id = uid("t"), dayKey = dayKey, text = t, done = false,
+                    remindAt = remindAt?.ifBlank { null }, pos = n
+                )
+            )
+        }
+    }
+
+    fun setTaskDone(id: String, done: Boolean) = io { db.taskDao().setDone(id, done) }
+    fun delTask(id: String) = io { db.taskDao().delete(id) }
+
+    fun addExpense(cat: String, amount: Double, note: String?) {
+        if (amount <= 0) return
+        io {
+            db.expenseDao().upsert(
+                ExpenseEntity(
+                    id = uid("s"), dayKey = dayKey, cat = cat,
+                    note = note?.trim()?.ifBlank { null }, amount = amount, at = Dates.nowHM()
+                )
+            )
+        }
+    }
+
+    fun delExpense(id: String) = io { db.expenseDao().delete(id) }
+
+    fun setCash(v: Double?) = io {
+        db.dayDao().ensure(DayEntity(dayKey))
+        db.dayDao().setCash(dayKey, v, System.currentTimeMillis())
+    }
+
+    fun addTrip(km: Double, minutes: Int) {
+        if (km <= 0) return
+        io {
+            val now = java.util.Calendar.getInstance()
+            val end = Dates.p2(now.get(java.util.Calendar.HOUR_OF_DAY)) + ":" +
+                Dates.p2(now.get(java.util.Calendar.MINUTE))
+            now.add(java.util.Calendar.MINUTE, -minutes)
+            val start = Dates.p2(now.get(java.util.Calendar.HOUR_OF_DAY)) + ":" +
+                Dates.p2(now.get(java.util.Calendar.MINUTE))
+            db.tripDao().upsert(
+                TripEntity(id = uid("r"), dayKey = dayKey, km = km, minutes = minutes, startAt = start, endAt = end)
+            )
+        }
+    }
+
+    fun delTrip(id: String) = io { db.tripDao().delete(id) }
+
+    fun saveHabit(h: HabitEntity) = io { db.habitDao().upsert(h) }
+    fun delHabit(id: String) = io { db.habitDao().delete(id) }
+
+    fun setWirdTime(item: String, time: String) = io {
+        val cur = db.settingsDao().get() ?: SettingsEntity()
+        val o = try { JSONObject(cur.wirdTimesJson) } catch (e: Exception) { JSONObject() }
+        if (time.isBlank()) o.remove(item) else o.put(item, time)
+        db.settingsDao().upsert(cur.copy(wirdTimesJson = o.toString()))
+    }
+
+    fun setPrayGoal(n: Int) = io {
+        val cur = db.settingsDao().get() ?: SettingsEntity()
+        db.settingsDao().upsert(cur.copy(prayGoal = n.coerceIn(1, 5)))
+    }
+
+    fun setTheme(mode: Int) {
+        themeMode = mode
+        prefs.themeMode = mode
+    }
+
+    private fun uid(p: String): String =
+        p + System.currentTimeMillis().toString(36) + UUID.randomUUID().toString().take(4)
+}
