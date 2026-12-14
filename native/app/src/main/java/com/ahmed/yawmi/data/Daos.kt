@@ -30,6 +30,12 @@ interface TaskDao {
     @Query("SELECT COUNT(*) FROM tasks WHERE dayKey = :k")
     suspend fun count(k: String): Int
 
+    @Query("SELECT * FROM tasks WHERE dayKey BETWEEN :from AND :to")
+    fun range(from: String, to: String): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE text LIKE '%' || :q || '%' ORDER BY dayKey DESC LIMIT 100")
+    suspend fun search(q: String): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE dayKey BETWEEN :from AND :to AND done = 0")
     suspend fun pending(from: String, to: String): List<TaskEntity>
 
@@ -72,6 +78,9 @@ interface WirdDao {
     @Query("SELECT * FROM wird WHERE dayKey = :k")
     suspend fun list(k: String): List<WirdEntity>
 
+    @Query("SELECT * FROM wird WHERE dayKey BETWEEN :from AND :to")
+    fun range(from: String, to: String): Flow<List<WirdEntity>>
+
     @Query("SELECT * FROM wird WHERE dayKey = :k AND item = :i")
     suspend fun get(k: String, i: String): WirdEntity?
 
@@ -92,6 +101,9 @@ interface ExpenseDao {
 
     @Query("SELECT * FROM expenses WHERE dayKey BETWEEN :from AND :to")
     fun range(from: String, to: String): Flow<List<ExpenseEntity>>
+
+    @Query("SELECT * FROM expenses WHERE note LIKE '%' || :q || '%' ORDER BY dayKey DESC LIMIT 100")
+    suspend fun search(q: String): List<ExpenseEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(e: ExpenseEntity)
@@ -158,6 +170,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE dayKey = :k ORDER BY at")
     fun flow(k: String): Flow<List<NoteEntity>>
 
+    @Query("SELECT * FROM notes WHERE text LIKE '%' || :q || '%' ORDER BY dayKey DESC LIMIT 100")
+    suspend fun search(q: String): List<NoteEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(n: NoteEntity)
 
@@ -172,6 +187,9 @@ interface GoalDao {
 
     @Query("SELECT * FROM goals ORDER BY start")
     suspend fun list(): List<GoalEntity>
+
+    @Query("SELECT * FROM goals WHERE text LIKE '%' || :q || '%' ORDER BY start DESC LIMIT 100")
+    suspend fun search(q: String): List<GoalEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(g: GoalEntity)

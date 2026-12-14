@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.ui.screens.DayScreen
 import com.ahmed.yawmi.ui.screens.GlowScreen
+import com.ahmed.yawmi.ui.screens.ReviewScreen
+import com.ahmed.yawmi.ui.screens.SearchScreen
 import com.ahmed.yawmi.ui.screens.HabitsAdminScreen
 import com.ahmed.yawmi.ui.screens.SettingsScreen
 import com.ahmed.yawmi.ui.theme.LocalPal
@@ -69,6 +71,14 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                             )
                         }
                         DropdownMenuItem(
+                            text = { Text("المراجعة", fontSize = 15.sp) },
+                            onClick = { vm.go("review") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("بحث", fontSize = 15.sp) },
+                            onClick = { vm.go("search") }
+                        )
+                        DropdownMenuItem(
                             text = { Text("Glow up", fontSize = 15.sp) },
                             onClick = { vm.go("glow") }
                         )
@@ -86,6 +96,8 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
             when (vm.route) {
                 "habits" -> HabitsAdminScreen(vm)
                 "glow" -> GlowScreen(vm)
+                "review" -> ReviewScreen(vm)
+                "search" -> SearchScreen(vm)
                 "settings" -> SettingsScreen(vm)
                 else -> DayScreen(vm)
             }

@@ -85,7 +85,48 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun trips(k: String): Flow<List<TripEntity>> = db.tripDao().flow(k)
     fun settings(): Flow<SettingsEntity?> = db.settingsDao().flow()
     fun notes(k: String): Flow<List<NoteEntity>> = db.noteDao().flow(k)
+    fun wirdRange(a: String, b: String): Flow<List<com.ahmed.yawmi.data.WirdEntity>> = db.wirdDao().range(a, b)
+    fun taskRange(a: String, b: String): Flow<List<TaskEntity>> = db.taskDao().range(a, b)
+    fun expenseRange(a: String, b: String): Flow<List<ExpenseEntity>> = db.expenseDao().range(a, b)
+    fun tripRange(a: String, b: String): Flow<List<TripEntity>> = db.tripDao().range(a, b)
     fun goals(): Flow<List<GoalEntity>> = db.goalDao().flow()
+
+    data class Hit(val kind: String, val dayKey: String, val text: String, val meta: String)
+
+    var hits by mutableStateOf<List<Hit>>(emptyList())
+        private set
+    var searching by mutableStateOf(false)
+        private set
+
+    fun search(q0: String) {
+        val q = q0.trim()
+        if (q.length < 2) {
+            hits = emptyList()
+            searching = false
+            return
+        }
+        searching = true
+        viewModelScope.launch(Dispatchers.IO) {
+            val out = ArrayList<Hit>()
+            try {
+                db.taskDao().search(q).forEach {
+                    out.add(Hit("مهمة", it.dayKey, it.text, if (it.done) "خلصت" else "مفتوحة"))
+                }
+                db.noteDao().search(q).forEach {
+                    out.add(Hit("ملاحظة", it.dayKey, it.text, it.at))
+                }
+                db.expenseDao().search(q).forEach {
+                    out.add(Hit("مصروف", it.dayKey, it.note ?: "", Dates.num(it.amount) + " جنيه"))
+                }
+                db.goalDao().search(q).forEach {
+                    out.add(Hit("هدف", it.start, it.text, if (it.doneAt != null) "اتحقق" else "شغال"))
+                }
+            } catch (e: Exception) {
+            }
+            hits = out.sortedByDescending { it.dayKey }
+            searching = false
+        }
+    }
 
     // ---- writes ----
     private fun io(block: suspend () -> Unit) {
