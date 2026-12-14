@@ -54,5 +54,6 @@ object ReminderScheduler {
             codes.add(code.toString())
         }
         sp.edit().putStringSet("codes", codes).apply()
+        com.ahmed.yawmi.widget.PrayerWidget.refresh(app)
     }
 }

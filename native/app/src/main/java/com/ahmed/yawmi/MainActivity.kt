@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
                         vm.reschedule()
                     }
                     LaunchedEffect(Unit) {
+                        com.ahmed.yawmi.widget.PrayerWidget.refresh(ctx)
                         vm.reschedule()
                         if (Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(ctx)) {
                             ask.launch(Manifest.permission.POST_NOTIFICATIONS)
