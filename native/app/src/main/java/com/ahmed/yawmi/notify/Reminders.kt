@@ -55,14 +55,6 @@ object Reminders {
 
         for (i in 0..2) {
             val k = Dates.addDays(today, i.toLong())
-            val times = Prayer.times(k)
-            Catalog.PR.forEach { pr ->
-                val h = times[pr.first] ?: return@forEach
-                val at = atMillis(k, h)
-                if (at > now) {
-                    out.add(Item("prayer:$k:${pr.first}", at, "🕌 ${pr.second}", "وقت صلاة ${pr.second} · توقيت مطاي"))
-                }
-            }
             Catalog.WRD.forEach { w ->
                 val t = wt[w.first] ?: return@forEach
                 val at = atHM(k, t) ?: return@forEach
