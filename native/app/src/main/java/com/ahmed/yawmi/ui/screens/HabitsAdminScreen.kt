@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +50,7 @@ import com.ahmed.yawmi.ui.YField
 import com.ahmed.yawmi.ui.theme.LocalPal
 import java.util.UUID
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HabitsAdminScreen(vm: MainVm) {
     val p = LocalPal.current
@@ -98,10 +101,11 @@ fun HabitsAdminScreen(vm: MainVm) {
                 Chip("فترة مؤقتة", !permanent, p.camp) { permanent = false }
             }
             if (!permanent) {
-                Line {
-                    YField(days, { days = it.filter { c -> c.isDigit() } }, "عدد الأيام", Modifier.weight(1f), KeyboardType.Number)
+                YField(days, { days = it.filter { c -> c.isDigit() } }, "عدد الأيام", Modifier.fillMaxWidth(), KeyboardType.Number)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(7, 21, 30, 66, 90).forEach { n ->
-                        Chip("$n", days == "$n", p.camp) { days = "$n" }
+                        Chip("$n يوم", days == "$n", p.camp) { days = "$n" }
                     }
                 }
             }

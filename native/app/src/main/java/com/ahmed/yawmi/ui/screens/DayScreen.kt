@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -426,6 +428,7 @@ private fun HabitsTab(vm: MainVm, active: List<HabitEntity>, all: List<HabitEnti
 
 // ---------------- spend ----------------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SpendTab(vm: MainVm, expenses: List<ExpenseEntity>, cash: Double?) {
     val p = LocalPal.current
@@ -462,7 +465,11 @@ private fun SpendTab(vm: MainVm, expenses: List<ExpenseEntity>, cash: Double?) {
 
     YCard {
         Head("سجّل مصروف", null, p.spend)
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Catalog.SPC.forEach { c ->
                 Chip(c.second, cat == c.first, p.spend) { cat = c.first }
             }
