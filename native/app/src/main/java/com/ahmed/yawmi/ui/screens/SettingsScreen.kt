@@ -120,15 +120,6 @@ fun SettingsScreen(vm: MainVm) {
         }
 
         YCard {
-            Head("هدف الصلاة في اليوم", null, p.pray)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (1..5).forEach { n ->
-                    Chip("$n", s.prayGoal == n, p.pray) { vm.setPrayGoal(n) }
-                }
-            }
-        }
-
-        YCard {
             Head("عن التطبيق", null, p.ink)
             Text("يومي ${BuildConfig.VERSION_NAME}", color = p.ink2, fontSize = 14.sp)
         }
