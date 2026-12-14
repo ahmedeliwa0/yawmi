@@ -353,8 +353,8 @@ export default {
       if(due.length) ctx.waitUntil((async()=>{for(const it of due) await push(env,[it.time,it.title,it.body,it.id])})());
       return;
     }
-    const ev=events(n);
-    if(ev.length) ctx.waitUntil((async()=>{for(const e of ev) await push(env,e)})());
+    // Prayer reminders removed 2026-12-14: the app does not ask for them, and this
+    // fallback was still pushing them on its own whenever the synced list was missing.
   },
   async fetch(req,env,ctx){
     const u=new URL(req.url);
