@@ -13,15 +13,31 @@ android {
         applicationId = "com.ahmed.yawmi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 211
-        versionName = "0.2.11"
+        versionCode = 212
+        versionName = "0.2.12"
         resourceConfigurations += listOf("ar")
+    }
+
+    signingConfigs {
+        create("release") {
+            val ks = System.getenv("YAWMI_KEYSTORE")
+            if (ks != null && File(ks).exists()) {
+                storeFile = File(ks)
+                storePassword = System.getenv("YAWMI_KEYSTORE_PASS") ?: ""
+                keyAlias = System.getenv("YAWMI_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("YAWMI_KEYSTORE_PASS") ?: ""
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            val ks = System.getenv("YAWMI_KEYSTORE")
+            if (ks != null && File(ks).exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

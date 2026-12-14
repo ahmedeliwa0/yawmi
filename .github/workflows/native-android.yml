@@ -14,6 +14,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: signing key
+        env:
+          YAWMI_KEYSTORE_B64: ${{ secrets.YAWMI_KEYSTORE_B64 }}
+        run: |
+          if [ -z "${YAWMI_KEYSTORE_B64:-}" ]; then
+            echo "no signing key secret on this repo; the release apk will be unsigned"
+            exit 0
+          fi
+          printf '%s' "$YAWMI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yawmi-release.jks"
+          keytool -list -v -keystore "$RUNNER_TEMP/yawmi-release.jks" \
+            -storepass "${{ secrets.YAWMI_KEYSTORE_PASS }}" | grep -E "SHA1:|SHA-1:" || true
+
       - name: build debug apk
         working-directory: native
         run: |
@@ -25,9 +37,24 @@ jobs:
             sleep 25
           done
           exit 1
+      - name: build release apk
+        working-directory: native
+        env:
+          YAWMI_KEYSTORE: ${{ runner.temp }}/yawmi-release.jks
+          YAWMI_KEYSTORE_PASS: ${{ secrets.YAWMI_KEYSTORE_PASS }}
+          YAWMI_KEY_ALIAS: ${{ secrets.YAWMI_KEY_ALIAS }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: yawmi-native-debug
           path: native/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yawmi-native-release
+          path: native/app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
