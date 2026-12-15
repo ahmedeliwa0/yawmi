@@ -288,7 +288,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     suspend fun assistantDelTask(id: String) = db.taskDao().delete(id)
     suspend fun assistantDelAppt(id: String) = db.apptDao().delete(id)
 
-    var syncAt by mutableStateOf(Prefs(this).lastSync)
+    var syncAt by mutableStateOf(Prefs(getApplication()).lastSync)
         private set
 
     var counts by mutableStateOf<Map<String, Int>>(emptyMap())
@@ -311,23 +311,23 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     fun syncNow() {
         Sync.start(getApplication())
-        val p = Prefs(this)
+        val p = Prefs(getApplication())
         p.lastSync = System.currentTimeMillis()
         syncAt = p.lastSync
         refreshCounts()
     }
 
-    fun feeds(): Flow<List<String>> = flow { emit(Prefs(this@MainVm).feeds) }
+    fun feeds(): Flow<List<String>> = flow { emit(Prefs(getApplication()).feeds) }
 
     fun addFeed(url: String) {
-        val p = Prefs(this)
+        val p = Prefs(getApplication())
         val u = url.trim()
         if (u.isEmpty() || p.feeds.contains(u)) return
         p.feeds = p.feeds + u
     }
 
     fun delFeed(url: String) {
-        val p = Prefs(this)
+        val p = Prefs(getApplication())
         p.feeds = p.feeds.filter { it != url }
     }
 

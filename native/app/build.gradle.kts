@@ -14,8 +14,8 @@ android {
         applicationId = "com.ahmed.yawmi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 232
-        versionName = "0.2.32"
+        versionCode = 233
+        versionName = "0.2.33"
         resourceConfigurations += listOf("ar")
     }
 
