@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.domain.Dates
+import com.ahmed.yawmi.ui.screens.AssistantScreen
 import com.ahmed.yawmi.ui.screens.AuthScreen
 import com.ahmed.yawmi.ui.screens.CampScreen
 import com.ahmed.yawmi.ui.screens.DayScreen

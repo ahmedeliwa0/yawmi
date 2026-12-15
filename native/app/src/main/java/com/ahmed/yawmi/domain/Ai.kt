@@ -102,7 +102,7 @@ object Ai {
         Dates.WEEKDAYS.forEachIndexed { i, name ->
             if (w.contains(name) || (name.length > 3 && w.contains(name.substring(1)))) {
                 val delta = ((i - wd) + 7) % 7
-                return Dates.addDays(today, if (delta == 0L) 0 else delta.toLong())
+                return Dates.addDays(today, delta.toLong())
             }
         }
         return null
