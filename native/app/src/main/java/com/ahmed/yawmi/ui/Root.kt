@@ -42,6 +42,7 @@ import com.ahmed.yawmi.ui.screens.AuthScreen
 import com.ahmed.yawmi.ui.screens.CampScreen
 import com.ahmed.yawmi.ui.screens.DayScreen
 import com.ahmed.yawmi.ui.screens.GlowScreen
+import com.ahmed.yawmi.ui.screens.MomentsScreen
 import com.ahmed.yawmi.ui.screens.MonthScreen
 import com.ahmed.yawmi.ui.screens.ReviewScreen
 import com.ahmed.yawmi.ui.screens.SearchScreen
@@ -115,6 +116,10 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                             onClick = { openStudy() }
                         )
                         DropdownMenuItem(
+                            text = { Text("لحظات", fontSize = 15.sp) },
+                            onClick = { vm.go("moments") }
+                        )
+                        DropdownMenuItem(
                             text = { Text("المساعد", fontSize = 15.sp) },
                             onClick = { vm.go("ai") }
                         )
@@ -158,6 +163,7 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 "glow" -> GlowScreen(vm)
                 "camp" -> CampScreen(vm)
                 "review" -> ReviewScreen(vm)
+                "moments" -> MomentsScreen(vm)
                 "ai" -> AssistantScreen(vm)
                 "month" -> MonthScreen(vm)
                 "stats" -> StatsScreen(vm)

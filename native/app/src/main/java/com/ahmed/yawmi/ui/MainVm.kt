@@ -284,6 +284,24 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     suspend fun assistantDelTask(id: String) = db.taskDao().delete(id)
     suspend fun assistantDelAppt(id: String) = db.apptDao().delete(id)
 
+    fun moments(): Flow<List<MomentEntity>> = db.momentDao().all()
+
+    fun addMoment(dayKey: String, file: String, note: String?) = io {
+        db.momentDao().upsert(
+            MomentEntity(
+                id = uid("m"), dayKey = dayKey,
+                at = Dates.hm(System.currentTimeMillis()),
+                note = note?.trim()?.ifBlank { null },
+                file = file, createdAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun delMoment(id: String, file: String) = io {
+        db.momentDao().delete(id)
+        try { java.io.File(file).delete() } catch (e: Exception) { }
+    }
+
     fun delAppt(id: String) = io {
         db.apptDao().delete(id)
         ReminderScheduler.scheduleAll(getApplication())

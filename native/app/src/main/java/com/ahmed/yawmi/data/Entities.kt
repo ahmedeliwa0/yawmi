@@ -127,3 +127,14 @@ data class SettingsEntity(
     val taskRate: Int = 80,
     val wirdTimesJson: String = "{}"
 )
+
+/** لحظات: a photo with an optional line, kept on the phone and listed per day. */
+@Entity(tableName = "moments")
+data class MomentEntity(
+    @PrimaryKey val id: String,
+    val dayKey: String,
+    val at: String,
+    val note: String? = null,
+    val file: String,
+    val createdAt: Long = 0L
+)

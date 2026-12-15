@@ -316,3 +316,24 @@ interface SettingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(s: SettingsEntity)
 }
+
+@Dao
+interface MomentDao {
+    @Query("SELECT * FROM moments ORDER BY dayKey DESC, at DESC")
+    fun all(): Flow<List<MomentEntity>>
+
+    @Query("SELECT * FROM moments WHERE dayKey = :k ORDER BY at DESC")
+    fun flow(k: String): Flow<List<MomentEntity>>
+
+    @Query("SELECT * FROM moments WHERE dayKey BETWEEN :from AND :to ORDER BY dayKey, at")
+    fun range(from: String, to: String): Flow<List<MomentEntity>>
+
+    @Query("SELECT * FROM moments WHERE note LIKE '%' || :q || '%' ORDER BY dayKey DESC LIMIT 60")
+    suspend fun search(q: String): List<MomentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(m: MomentEntity)
+
+    @Query("DELETE FROM moments WHERE id = :id")
+    suspend fun delete(id: String)
+}
