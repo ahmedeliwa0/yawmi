@@ -26,6 +26,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.layout.width
+import com.ahmed.yawmi.data.HabitEntity
+import com.ahmed.yawmi.domain.Catalog
+import com.ahmed.yawmi.ui.YBtn
+import com.ahmed.yawmi.ui.YField
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -192,7 +200,66 @@ fun HabitsAdminScreen(vm: MainVm) {
                             }
                         }
                     }
+                    LevelsEditor(vm, h)
                 }
+            }
+        }
+    }
+}
+
+/* The web lets him shape a habit's levels (a name and how many days each takes).
+   This edits the same levelsJson the habit rows already read. */
+@Composable
+private fun LevelsEditor(vm: MainVm, h: HabitEntity) {
+    val p = LocalPal.current
+    val levels = Catalog.levels(h)
+    var name by remember(h.id) { mutableStateOf("") }
+    var days by remember(h.id) { mutableStateOf("14") }
+    var open by remember(h.id) { mutableStateOf(false) }
+
+    fun save(list: List<Catalog.Level>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("n", it.n).put("d", it.d)) }
+        vm.saveHabit(h.copy(levelsJson = if (list.isEmpty()) null else arr.toString()))
+    }
+
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (levels.isEmpty()) "مفيش مستويات" else "المستويات: " +
+                    levels.joinToString(" ← ") { "${it.n} (${it.d} يوم)" },
+                color = p.ink2, fontSize = 12.sp, modifier = Modifier.weight(1f)
+            )
+            Box(Modifier.size(30.dp).clickable { open = !open }, contentAlignment = Alignment.Center) {
+                Text(if (open) "−" else "+", color = p.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (open) {
+            levels.forEachIndexed { i, l ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Text("${l.n} · ${l.d} يوم", color = p.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Box(
+                        Modifier.size(26.dp).clickable { save(levels.filterIndexed { j, _ -> j != i }) },
+                        contentAlignment = Alignment.Center
+                    ) { Text("×", color = p.muted, fontSize = 16.sp) }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.weight(1f)) { YField(name, { name = it }, "اسم المستوى") }
+                Box(Modifier.width(64.dp)) {
+                    YField(days, { v -> days = v.filter { c -> c.isDigit() } }, "أيام", keyboard = KeyboardType.Number)
+                }
+                YBtn("أضف", {
+                    val d = days.toIntOrNull() ?: 14
+                    if (name.isNotBlank()) {
+                        save(levels + Catalog.Level(name.trim(), d.coerceAtLeast(1)))
+                        name = ""
+                    }
+                }, color = p.camp)
             }
         }
     }
