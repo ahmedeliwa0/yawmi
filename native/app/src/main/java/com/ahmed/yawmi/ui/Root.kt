@@ -48,6 +48,9 @@ import com.ahmed.yawmi.ui.screens.StatsScreen
 import com.ahmed.yawmi.ui.screens.HabitsAdminScreen
 import com.ahmed.yawmi.ui.screens.SettingsScreen
 import com.ahmed.yawmi.ui.theme.DisplayFont
+import com.ahmed.yawmi.ui.YHomeIcon
+import com.ahmed.yawmi.ui.YCalIcon
+import com.ahmed.yawmi.ui.YMenuIcon
 import com.ahmed.yawmi.ui.theme.LocalPal
 
 private const val STUDY_PACKAGE = "com.ahmedeliwa.mzakra"
@@ -82,21 +85,9 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    Modifier.size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(p.surface)
-                        .border(1.dp, p.line, RoundedCornerShape(10.dp))
-                        .clickable { vm.goTab("wird") },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Filled.Home,
-                        contentDescription = "الرئيسية",
-                        tint = p.ink2,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                HeaderBtn(YHomeIcon, "الرئيسية") { vm.goTab("wird") }
+                Spacer(Modifier.size(6.dp))
+                HeaderBtn(YCalIcon, "التقويم") { vm.go("month") }
                 Spacer(Modifier.size(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -110,9 +101,7 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                     Text(Dates.longDate(Dates.todayKey()), color = p.ink2, fontSize = 13.sp)
                 }
                 Box {
-                    IconButton(onClick = { vm.openMenu() }) {
-                        Icon(Icons.Filled.Menu, contentDescription = "القائمة", tint = p.ink2)
-                    }
+                    HeaderBtn(YMenuIcon, "القائمة") { vm.openMenu() }
                     DropdownMenu(expanded = vm.menuOpen, onDismissRequest = { vm.closeMenu() }) {
                         MENU.forEach { pair ->
                             DropdownMenuItem(
@@ -195,5 +184,20 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun HeaderBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val p = LocalPal.current
+    Box(
+        Modifier.size(34.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(p.surface)
+            .border(1.dp, p.line, RoundedCornerShape(10.dp))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = p.ink2, modifier = Modifier.size(18.dp))
     }
 }
