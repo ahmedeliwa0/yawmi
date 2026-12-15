@@ -7,7 +7,18 @@ OUT=shots
 mkdir -p "$OUT"
 ADB="adb -s emulator-5554"
 
+# An emulator launcher ANR dialog covers the screen and eats every tap; clear it first.
+clear_anr() {
+  $ADB shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1
+  if $ADB shell cat /sdcard/anr.xml 2>/dev/null | grep -q "isn't responding"; then
+    $ADB shell input keyevent KEYCODE_BACK
+    $ADB shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+    sleep 1
+  fi
+}
+
 shot() { # shot <name>
+  clear_anr
   sleep "${2:-2}"
   $ADB exec-out screencap -p > "$OUT/$1.png"
   echo "shot $1"
@@ -39,6 +50,7 @@ PY
 }
 
 tap() { # tap <text-or-desc>
+  clear_anr
   local xy
   xy=$(find_node "$1")
   if [ -z "$xy" ]; then
@@ -56,6 +68,7 @@ $ADB shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
+$ADB shell settings put secure anr_show_background 0 2>/dev/null
 $ADB shell am start -n $PKG/.MainActivity
 sleep 8
 shot 01-day-wird
