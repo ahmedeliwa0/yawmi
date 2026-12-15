@@ -15,6 +15,7 @@ import com.ahmed.yawmi.data.CampEntity
 import com.ahmed.yawmi.data.CampLogEntity
 import com.ahmed.yawmi.data.ExpenseEntity
 import com.ahmed.yawmi.data.GoalEntity
+import com.ahmed.yawmi.data.MomentEntity
 import com.ahmed.yawmi.data.NoteEntity
 import com.ahmed.yawmi.data.HabitEntity
 import com.ahmed.yawmi.data.HabitLogEntity
