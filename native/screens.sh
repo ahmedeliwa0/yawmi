@@ -85,6 +85,7 @@ open_menu; tap "الشهر";        shot 06-month
 open_menu; tap "الإحصاء";      shot 07-stats
 open_menu; tap "المراجعة";     shot 08-review
 open_menu; tap "المعسكر";      shot 09-camp
+tap "ابدأ المعسكر"; shot 09b-camp-open
 open_menu; tap "Glow up";      shot 10-glow
 open_menu; tap "إدارة العادات"; shot 11-habits-admin
 open_menu; tap "الاستيراد";    shot 12-import
