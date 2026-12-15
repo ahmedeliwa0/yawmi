@@ -62,9 +62,9 @@ shot 01-day-wird
 
 tap "المهام";        shot 02-day-tasks
 tap "العادات";       shot 03-day-habits
-tap "المصاريف";      shot 04-day-spend
+tap "المصروفات";      shot 04-day-spend
 tap "الرحلات";       shot 05-day-trips
-tap "الورد"
+tap "الصلاة"
 
 open_menu() { tap "القائمة"; }
 

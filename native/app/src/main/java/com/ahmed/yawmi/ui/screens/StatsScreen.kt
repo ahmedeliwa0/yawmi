@@ -246,14 +246,24 @@ fun StatsScreen(vm: MainVm) {
         val prayPct = a.pray.toFloat() / (maxOf(1, cur.count { it <= today })).toFloat() / 5f
         YCard(accent = p.camp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (a.avg == null) "—" else a.avg!!.roundToInt().toString(),
-                    color = p.ink,
-                    fontSize = 46.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = DisplayFont,
-                    lineHeight = 46.sp
-                )
+                if (a.avg == null) {
+                    Text(
+                        "—",
+                        color = p.ink,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 46.sp
+                    )
+                } else {
+                    Text(
+                        a.avg!!.roundToInt().toString(),
+                        color = p.ink,
+                        fontSize = 46.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = DisplayFont,
+                        lineHeight = 46.sp
+                    )
+                }
                 Text(
                     "%",
                     color = p.ink2,
