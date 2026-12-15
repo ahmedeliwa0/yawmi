@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.ahmed.yawmi.YawmiApp
 import com.ahmed.yawmi.data.DayEntity
 import com.ahmed.yawmi.data.ApptEntity
+import com.ahmed.yawmi.data.Auth
 import com.ahmed.yawmi.data.CampEntity
 import com.ahmed.yawmi.data.CampLogEntity
 import com.ahmed.yawmi.data.ExpenseEntity
@@ -44,6 +45,12 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var exitAsk by mutableStateOf(false)
         private set
     var themeMode by mutableStateOf(prefs.themeMode)
+        private set
+    var account by mutableStateOf(Auth.user()?.email)
+        private set
+    var authBusy by mutableStateOf(false)
+        private set
+    var authError by mutableStateOf<String?>(null)
         private set
 
     // ---- navigation, WhatsApp style: back always steps one screen back ----
@@ -351,6 +358,58 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val cur = db.settingsDao().get() ?: SettingsEntity()
         db.settingsDao().upsert(cur.copy(prayGoal = n.coerceIn(1, 5)))
         ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    fun signIn(email: String, pass: String) {
+        if (email.isBlank() || pass.isBlank()) {
+            authError = "اكتب الإيميل والباسورد"
+            return
+        }
+        authBusy = true
+        authError = null
+        viewModelScope.launch {
+            val r = Auth.signIn(email, pass)
+            authBusy = false
+            r.fold(
+                onSuccess = { account = it.email; authError = null },
+                onFailure = { authError = authMessage(it) }
+            )
+        }
+    }
+
+    fun signUp(email: String, pass: String) {
+        if (email.isBlank() || pass.isBlank()) {
+            authError = "اكتب الإيميل والباسورد"
+            return
+        }
+        authBusy = true
+        authError = null
+        viewModelScope.launch {
+            val r = Auth.signUp(email, pass)
+            authBusy = false
+            r.fold(
+                onSuccess = { account = it.email; authError = null },
+                onFailure = { authError = authMessage(it) }
+            )
+        }
+    }
+
+    fun signOutNow() {
+        Auth.signOut()
+        account = null
+    }
+
+    private fun authMessage(e: Throwable): String {
+        val code = (e as? com.google.firebase.auth.FirebaseAuthException)?.errorCode ?: ""
+        return when (code) {
+            "ERROR_INVALID_EMAIL" -> "الإيميل مش صح"
+            "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "الإيميل أو الباسورد غلط"
+            "ERROR_USER_NOT_FOUND" -> "مفيش حساب بالإيميل ده"
+            "ERROR_EMAIL_ALREADY_IN_USE" -> "الإيميل ده متسجل قبل كده"
+            "ERROR_WEAK_PASSWORD" -> "الباسورد قصير، ٦ حروف على الأقل"
+            "ERROR_NETWORK_REQUEST_FAILED" -> "مفيش نت"
+            else -> e.message ?: "حصلت مشكلة"
+        }
     }
 
     fun setTheme(mode: Int) {

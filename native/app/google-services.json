@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "32858106632",
+    "project_id": "yawmi-abb6f",
+    "storage_bucket": "yawmi-abb6f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:32858106632:android:0daa8ec4e77ead73385abd",
+        "android_client_info": {
+          "package_name": "com.ahmed.yawmi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKrZBFDfsqWt4TqtzAxTy5-3sV7C6D3f4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

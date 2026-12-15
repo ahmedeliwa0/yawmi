@@ -76,6 +76,19 @@ fun SettingsScreen(vm: MainVm) {
         }
 
         YCard {
+            Head("الحساب", null, p.accent)
+            if (vm.account == null) {
+                Text("مش داخل بحساب", color = p.ink2, fontSize = 14.sp)
+                Spacer(Modifier.height(10.dp))
+                YBtn("دخول", { vm.go("auth") }, primary = true)
+            } else {
+                Text(vm.account ?: "", color = p.ink, fontSize = 14.sp)
+                Spacer(Modifier.height(10.dp))
+                YBtn("خروج", { vm.signOutNow() })
+            }
+        }
+
+        YCard {
             Head("التنبيهات", null, p.accent)
             Text(
                 if (allowed) "التنبيهات مفعّلة" else "التنبيهات مقفولة",
