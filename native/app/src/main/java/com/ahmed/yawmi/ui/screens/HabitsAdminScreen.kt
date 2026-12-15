@@ -40,10 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ahmed.yawmi.data.HabitEntity
 import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.domain.Habits
 import com.ahmed.yawmi.ui.Chip
@@ -52,9 +50,7 @@ import com.ahmed.yawmi.ui.Head
 import com.ahmed.yawmi.ui.Label
 import com.ahmed.yawmi.ui.Line
 import com.ahmed.yawmi.ui.MainVm
-import com.ahmed.yawmi.ui.YBtn
 import com.ahmed.yawmi.ui.YCard
-import com.ahmed.yawmi.ui.YField
 import com.ahmed.yawmi.ui.theme.LocalPal
 import java.util.UUID
 
