@@ -35,7 +35,9 @@ import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.data.GoalEntity
 import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.ui.Empty
+import com.ahmed.yawmi.ui.Chip
 import com.ahmed.yawmi.ui.Head
+import com.ahmed.yawmi.ui.Track
 import com.ahmed.yawmi.ui.Label
 import com.ahmed.yawmi.ui.Line
 import com.ahmed.yawmi.ui.MainVm
@@ -70,6 +72,53 @@ fun GlowScreen(vm: MainVm) {
             YBtn("› رجوع", { vm.go("day") })
             Spacer(Modifier.size(10.dp))
             Text("Glow up", color = p.log, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+
+        // The horizon the web's Glow up card reads: this month, this year, or everything.
+        var horizon by remember { mutableStateOf("month") }
+        val today = Dates.todayKey()
+        val start = when (horizon) {
+            "month" -> today.take(8) + "01"
+            "year" -> today.take(5) + "01-01"
+            else -> "0000-01-01"
+        }
+        val doneIn = goals.count { it.doneAt != null && it.doneAt!! >= start }
+        val addedIn = goals.count { it.start >= start }
+        val openNow = goals.count { it.start <= today && (it.doneAt == null || it.doneAt!! > today) }
+        YCard {
+            Head(
+                "الأفق",
+                when (horizon) {
+                    "month" -> "الشهر ده"
+                    "year" -> "السنة دي"
+                    else -> "كل حاجة"
+                },
+                p.log
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("month" to "الشهر", "year" to "السنة", "all" to "الكل").forEach { h ->
+                    Chip(h.second, horizon == h.first, p.log) { horizon = h.first }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlowStat("$doneIn", "اتحقق", p.log, Modifier.weight(1f))
+                GlowStat("$addedIn", "اتضاف", p.ink2, Modifier.weight(1f))
+                GlowStat("$openNow", "لسه مفتوح", p.muted, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(12.dp))
+            Track(
+                if (doneIn + openNow == 0) 0f else doneIn.toFloat() / (doneIn + openNow).toFloat(),
+                p.log,
+                8.dp
+            )
+            Text(
+                if (doneIn + openNow == 0) "مفيش أهداف في الفترة دي."
+                else "$doneIn من ${doneIn + openNow} هدف اتحقق في الفترة",
+                color = p.muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
         }
 
         YCard {
@@ -215,5 +264,19 @@ private fun subLine(g: GoalEntity): String {
         left > 0 -> "فاضل $left يوم · لحد ${Dates.shortDate(dl)}"
         left == 0L -> "آخر يوم النهارده"
         else -> "عدّى الميعاد بـ ${-left} يوم"
+    }
+}
+
+@Composable
+private fun GlowStat(value: String, label: String, color: Color, modifier: Modifier = Modifier) {
+    val p = LocalPal.current
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(p.surface)
+            .border(1.dp, color.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(value, color = color, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = p.ink2, fontSize = 12.sp)
     }
 }
