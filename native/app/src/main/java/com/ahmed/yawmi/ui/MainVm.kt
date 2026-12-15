@@ -10,6 +10,7 @@ import com.ahmed.yawmi.YawmiApp
 import com.ahmed.yawmi.data.DayEntity
 import com.ahmed.yawmi.data.ApptEntity
 import com.ahmed.yawmi.data.Auth
+import com.ahmed.yawmi.data.Sync
 import com.ahmed.yawmi.data.CampEntity
 import com.ahmed.yawmi.data.CampLogEntity
 import com.ahmed.yawmi.data.ExpenseEntity
@@ -147,7 +148,10 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     // ---- writes ----
     private fun io(block: suspend () -> Unit) {
-        viewModelScope.launch { withContext(Dispatchers.IO) { block() } }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { block() }
+            Sync.pushSoon(getApplication(), dayKey)
+        }
     }
 
     fun togglePrayer(name: String) = io { db.prayerDao().toggle(dayKey, name) }
@@ -371,7 +375,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             val r = Auth.signIn(email, pass)
             authBusy = false
             r.fold(
-                onSuccess = { account = it.email; authError = null },
+                onSuccess = { account = it.email; authError = null; Sync.start(getApplication()) },
                 onFailure = { authError = authMessage(it) }
             )
         }
@@ -388,7 +392,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             val r = Auth.signUp(email, pass)
             authBusy = false
             r.fold(
-                onSuccess = { account = it.email; authError = null },
+                onSuccess = { account = it.email; authError = null; Sync.start(getApplication()) },
                 onFailure = { authError = authMessage(it) }
             )
         }

@@ -12,6 +12,12 @@ interface DayDao {
     @Query("SELECT * FROM days WHERE key = :k")
     fun flow(k: String): Flow<DayEntity?>
 
+    @Query("SELECT * FROM days WHERE key = :k")
+    suspend fun get(k: String): DayEntity?
+
+    @Query("SELECT key FROM days")
+    suspend fun allKeys(): List<String>
+
     @Query("SELECT * FROM days WHERE key BETWEEN :from AND :to ORDER BY key")
     fun range(from: String, to: String): Flow<List<DayEntity>>
 
@@ -32,6 +38,12 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE dayKey BETWEEN :from AND :to")
     fun range(from: String, to: String): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE dayKey = :k")
+    suspend fun list(k: String): List<TaskEntity>
+
+    @Query("DELETE FROM tasks WHERE dayKey = :k")
+    suspend fun clear(k: String)
 
     @Query("SELECT * FROM tasks WHERE text LIKE '%' || :q || '%' ORDER BY dayKey DESC LIMIT 100")
     suspend fun search(q: String): List<TaskEntity>
@@ -56,6 +68,9 @@ interface PrayerDao {
 
     @Query("SELECT * FROM prayers WHERE dayKey BETWEEN :from AND :to")
     fun range(from: String, to: String): Flow<List<PrayerEntity>>
+
+    @Query("SELECT * FROM prayers WHERE dayKey = :k")
+    suspend fun list(k: String): List<PrayerEntity>
 
     @Query("SELECT * FROM prayers WHERE dayKey = :k AND name = :n")
     suspend fun get(k: String, n: String): PrayerEntity?
@@ -102,6 +117,12 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE dayKey BETWEEN :from AND :to")
     fun range(from: String, to: String): Flow<List<ExpenseEntity>>
 
+    @Query("SELECT * FROM expenses WHERE dayKey = :k")
+    suspend fun list(k: String): List<ExpenseEntity>
+
+    @Query("DELETE FROM expenses WHERE dayKey = :k")
+    suspend fun clear(k: String)
+
     @Query("SELECT * FROM expenses WHERE note LIKE '%' || :q || '%' ORDER BY dayKey DESC LIMIT 100")
     suspend fun search(q: String): List<ExpenseEntity>
 
@@ -132,6 +153,9 @@ interface HabitLogDao {
     @Query("SELECT * FROM habit_logs WHERE dayKey = :k")
     fun flow(k: String): Flow<List<HabitLogEntity>>
 
+    @Query("SELECT * FROM habit_logs WHERE dayKey = :k")
+    suspend fun list(k: String): List<HabitLogEntity>
+
     @Query("SELECT * FROM habit_logs")
     fun all(): Flow<List<HabitLogEntity>>
 
@@ -155,6 +179,12 @@ interface TripDao {
     @Query("SELECT * FROM trips WHERE dayKey = :k ORDER BY startAt")
     fun flow(k: String): Flow<List<TripEntity>>
 
+    @Query("SELECT * FROM trips WHERE dayKey = :k")
+    suspend fun list(k: String): List<TripEntity>
+
+    @Query("DELETE FROM trips WHERE dayKey = :k")
+    suspend fun clear(k: String)
+
     @Query("SELECT * FROM trips WHERE dayKey BETWEEN :from AND :to ORDER BY dayKey, startAt")
     fun range(from: String, to: String): Flow<List<TripEntity>>
 
@@ -169,6 +199,12 @@ interface TripDao {
 interface NoteDao {
     @Query("SELECT * FROM notes WHERE dayKey = :k ORDER BY at")
     fun flow(k: String): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM notes WHERE dayKey = :k")
+    suspend fun list(k: String): List<NoteEntity>
+
+    @Query("DELETE FROM notes WHERE dayKey = :k")
+    suspend fun clear(k: String)
 
     @Query("SELECT * FROM notes WHERE text LIKE '%' || :q || '%' ORDER BY dayKey DESC LIMIT 100")
     suspend fun search(q: String): List<NoteEntity>
@@ -209,6 +245,12 @@ interface ApptDao {
     @Query("SELECT * FROM appts WHERE dayKey = :k ORDER BY startTime")
     fun flow(k: String): Flow<List<ApptEntity>>
 
+    @Query("SELECT * FROM appts WHERE dayKey = :k")
+    suspend fun list(k: String): List<ApptEntity>
+
+    @Query("DELETE FROM appts WHERE dayKey = :k")
+    suspend fun clear(k: String)
+
     @Query("SELECT * FROM appts WHERE dayKey >= :from ORDER BY dayKey, startTime")
     suspend fun upcoming(from: String): List<ApptEntity>
 
@@ -241,6 +283,9 @@ interface CampDao {
 interface CampLogDao {
     @Query("SELECT * FROM camp_logs WHERE dayKey = :k")
     fun flow(k: String): Flow<List<CampLogEntity>>
+
+    @Query("SELECT * FROM camp_logs WHERE dayKey = :k")
+    suspend fun list(k: String): List<CampLogEntity>
 
     @Query("SELECT * FROM camp_logs")
     fun all(): Flow<List<CampLogEntity>>
