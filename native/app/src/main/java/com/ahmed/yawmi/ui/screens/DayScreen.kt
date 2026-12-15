@@ -238,18 +238,18 @@ private fun SubTabs(vm: MainVm) {
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                     .background(if (on) c else Color.Transparent)
                     .clickable { vm.goTab(t.first) }
-                    .padding(vertical = 11.dp, horizontal = 2.dp),
+                    .padding(vertical = 11.dp, horizontal = 1.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (on) p.accentInk else c))
+                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(if (on) p.accentInk else c))
                     Text(
                         t.second,
                         color = if (on) p.accentInk else p.ink2,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false
