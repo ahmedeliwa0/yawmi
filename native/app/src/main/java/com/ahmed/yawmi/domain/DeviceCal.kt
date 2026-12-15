@@ -100,20 +100,20 @@ object DeviceCal {
 object Ics {
     data class Item(val title: String, val day: String, val time: String?)
 
-    fun fetch(url: String): List<Item> {
-        val text = try {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.connectTimeout = 20000
-            conn.readTimeout = 30000
-            conn.setRequestProperty("User-Agent", "yawmi")
-            BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-        } catch (e: Exception) {
-            return emptyList()
-        }
-        return parse(text)
+    fun fetch(url: String): List<Item> = parse(fetchRaw(url))
+
+    /** The file itself, so one reader serves the link, the file and the pasted text. */
+    fun fetchRaw(url: String): String = try {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 20000
+        conn.readTimeout = 30000
+        conn.setRequestProperty("User-Agent", "yawmi")
+        BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
+    } catch (e: Exception) {
+        ""
     }
 
-    private fun parse(raw: String): List<Item> {
+    fun parse(raw: String): List<Item> {
         val lines = ArrayList<String>()
         raw.split("\r\n", "\n").forEach { line ->
             if ((line.startsWith(" ") || line.startsWith("\t")) && lines.isNotEmpty()) {

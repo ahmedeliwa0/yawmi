@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SettingsEntity::class, NoteEntity::class, GoalEntity::class, CampEntity::class,
         CampLogEntity::class, ApptEntity::class, MomentEntity::class, CampRunEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -107,9 +107,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Imported appointments remember which calendar they came from. */
+        val MIG_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE appts ADD COLUMN src TEXT")
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "yawmi.db")
-                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4, MIG_4_5, MIG_5_6, MIG_6_7, MIG_7_8)
+                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4, MIG_4_5, MIG_5_6, MIG_6_7, MIG_7_8, MIG_8_9)
                 .build()
                 .also { instance = it }
         }

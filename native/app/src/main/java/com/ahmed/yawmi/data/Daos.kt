@@ -245,6 +245,9 @@ interface GoalDao {
 
 @Dao
 interface ApptDao {
+    @Query("DELETE FROM appts WHERE src = :src")
+    suspend fun deleteBySrc(src: String)
+
     @Query("SELECT * FROM appts WHERE dayKey = :k ORDER BY startTime")
     fun flow(k: String): Flow<List<ApptEntity>>
 

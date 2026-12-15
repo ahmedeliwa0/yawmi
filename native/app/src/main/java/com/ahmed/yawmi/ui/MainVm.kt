@@ -317,18 +317,58 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         refreshCounts()
     }
 
-    fun feeds(): Flow<List<String>> = flow { emit(Prefs(getApplication()).feeds) }
+    fun feeds(): List<com.ahmed.yawmi.data.IcsFeeds.Row> = com.ahmed.yawmi.data.IcsFeeds.read(Prefs(getApplication()))
 
-    fun addFeed(url: String) {
-        val p = Prefs(getApplication())
-        val u = url.trim()
-        if (u.isEmpty() || p.feeds.contains(u)) return
-        p.feeds = p.feeds + u
+    private fun writeFeeds(list: List<com.ahmed.yawmi.data.IcsFeeds.Row>) = com.ahmed.yawmi.data.IcsFeeds.write(Prefs(getApplication()), list)
+
+    /** Imports a calendar from a link or pasted text; returns how many appointments landed. */
+    suspend fun importCalendar(name: String, url: String?, text: String?): Int = withContext(Dispatchers.IO) {
+        val raw = text?.takeIf { it.isNotBlank() }
+            ?: url?.let { com.ahmed.yawmi.domain.Ics.fetchRaw(it) } ?: ""
+        val items = com.ahmed.yawmi.domain.Ics.parse(raw)
+        if (items.isEmpty()) return@withContext 0
+        val id = uid("f")
+        items.forEach { item ->
+            db.apptDao().upsert(
+                ApptEntity(
+                    id = uid("a"), dayKey = item.day, title = item.title,
+                    startTime = item.time ?: "09:00", endTime = null,
+                    remindAt = item.time, src = id
+                )
+            )
+        }
+        ReminderScheduler.scheduleAll(getApplication())
+        val list = feeds().filter { it.url != url } + com.ahmed.yawmi.data.IcsFeeds.Row(
+            id = id, name = name.ifBlank { "تقويم" }, url = url ?: "",
+            at = System.currentTimeMillis(), n = items.size
+        )
+        writeFeeds(list)
+        items.size
     }
 
-    fun delFeed(url: String) {
-        val p = Prefs(getApplication())
-        p.feeds = p.feeds.filter { it != url }
+    suspend fun refreshFeed(feed: com.ahmed.yawmi.data.IcsFeeds.Row): Int = withContext(Dispatchers.IO) {
+        if (feed.url.isBlank()) return@withContext 0
+        val items = com.ahmed.yawmi.domain.Ics.parse(com.ahmed.yawmi.domain.Ics.fetchRaw(feed.url))
+        if (items.isEmpty()) return@withContext 0
+        db.apptDao().deleteBySrc(feed.id)
+        items.forEach { item ->
+            db.apptDao().upsert(
+                ApptEntity(
+                    id = uid("a"), dayKey = item.day, title = item.title,
+                    startTime = item.time ?: "09:00", endTime = null,
+                    remindAt = item.time, src = feed.id
+                )
+            )
+        }
+        ReminderScheduler.scheduleAll(getApplication())
+        writeFeeds(feeds().map { if (it.id == feed.id) it.copy(at = System.currentTimeMillis(), n = items.size) else it })
+        items.size
+    }
+
+    suspend fun deleteFeed(feed: com.ahmed.yawmi.data.IcsFeeds.Row) = withContext(Dispatchers.IO) {
+        db.apptDao().deleteBySrc(feed.id)
+        ReminderScheduler.scheduleAll(getApplication())
+        writeFeeds(feeds().filter { it.id != feed.id })
     }
 
     fun moments(): Flow<List<MomentEntity>> = db.momentDao().all()

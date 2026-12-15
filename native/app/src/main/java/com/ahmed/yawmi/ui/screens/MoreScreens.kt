@@ -6,6 +6,12 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -150,81 +156,269 @@ fun SyncScreen(vm: MainVm) {
     }
 }
 
-/** الاستخدام: حجم البيانات اللي التطبيق شايلها. */
+/** الاستخدام = «استخدام التطبيقات» زي الويب: قعدت قد إيه على كل تطبيق في آخر ٢٤ ساعة،
+ *  من سجل أندرويد نفسه، ومحتاج صلاحية «الوصول للاستخدام» اللي بتتفعّل من الإعدادات. */
 @Composable
 fun UsageScreen(vm: MainVm) {
     val p = LocalPal.current
     val ctx = LocalContext.current
-    Page("الاستخدام", p.log) {
-        YCard(accent = p.log) {
-            Head("اللي في التطبيق", null, p.log)
-            Line(top = false) {
-                Text("أيام متسجلة", color = p.ink2, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text("${vm.counts["days"] ?: 0}", color = p.ink, fontSize = 15.sp)
-            }
-            Line {
-                Text("مهام", color = p.ink2, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text("${vm.counts["tasks"] ?: 0}", color = p.ink, fontSize = 15.sp)
-            }
-            Line {
-                Text("عادات", color = p.ink2, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text("${vm.counts["habits"] ?: 0}", color = p.ink, fontSize = 15.sp)
-            }
-            Line {
-                Text("رحلات", color = p.ink2, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text("${vm.counts["trips"] ?: 0}", color = p.ink, fontSize = 15.sp)
-            }
-            Line {
-                Text("لحظات", color = p.ink2, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text("${vm.counts["moments"] ?: 0}", color = p.ink, fontSize = 15.sp)
-            }
-            Line {
-                Text("حجم البيانات", color = p.ink2, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text(size(ctx), color = p.ink, fontSize = 15.sp)
-            }
-        }
-    }
-}
+    var granted by remember { mutableStateOf(hasUsageAccess(ctx)) }
+    var rows by remember(granted) { mutableStateOf(if (granted) appUsage(ctx) else emptyList()) }
 
-/** المصادر: لينكات بتفتح في المتصفح، محفوظة على الجهاز. */
-@Composable
-fun FeedsScreen(vm: MainVm) {
-    val p = LocalPal.current
-    val ctx = LocalContext.current
-    val feeds by remember { vm.feeds() }.collectAsState(initial = emptyList())
-    var url by remember { mutableStateOf("") }
-    Page("المصادر", p.funColor) {
-        YCard(accent = p.funColor) {
-            Head("مصدر جديد", "${feeds.size}", p.funColor)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                YField(url, { url = it }, "لينك المصدر", Modifier.weight(1f))
-                Spacer(Modifier.size(8.dp))
-                YBtn("أضف", {
-                    if (url.startsWith("http")) {
-                        vm.addFeed(url)
-                        url = ""
-                    }
-                }, color = p.funColor)
-            }
-        }
-        YCard {
-            if (feeds.isEmpty()) Empty("مفيش مصادر لسه.")
-            feeds.forEach { f ->
-                Line {
-                    Text(f, color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    YBtn("افتح", {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        YCard(accent = p.log) {
+            Head("استخدام التطبيقات", if (granted) "آخر ٢٤ ساعة" else null, p.log)
+            if (!granted) {
+                Text(
+                    "عشان تشوف قعدت قد إيه على كل تطبيق، أندرويد لازم يسمح لـ يومي بـ«الوصول للاستخدام». " +
+                        "الإذن ده مش بيتاخد من جوه التطبيق ومفيش رسالة بتوافق عليها — بتفتح إعدادات أندرويد وتفعّله بنفسك.",
+                    color = p.ink, fontSize = 14.sp, lineHeight = 22.sp
+                )
+                Text(
+                    "الإعدادات › التطبيقات › الوصول الخاص › الوصول للاستخدام › يومي › فعّلها.",
+                    color = p.muted, fontSize = 12.5.sp, lineHeight = 20.sp,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YBtn("افتح إعدادات الصلاحية", {
                         try {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(f)))
+                            ctx.startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
                         } catch (e: Exception) {
                         }
-                    }, color = p.funColor)
-                    Spacer(Modifier.size(6.dp))
-                    YBtn("×", { vm.delFeed(f) }, color = p.muted)
+                    }, primary = true, color = p.log)
+                    YBtn("فعّلتها، حدّث", {
+                        granted = hasUsageAccess(ctx)
+                        if (granted) rows = appUsage(ctx)
+                    }, color = p.log)
+                }
+            } else {
+                if (rows.isEmpty()) {
+                    Empty("مفيش استخدام متسجل في آخر ٢٤ ساعة.")
+                }
+                rows.forEach { r ->
+                    Line {
+                        Text(r.second, color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(dur(r.third), color = p.ink2, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YBtn("حدّث", { rows = appUsage(ctx) }, color = p.log)
+                    YBtn("افتح إعدادات الصلاحية", {
+                        try {
+                            ctx.startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        } catch (e: Exception) {
+                        }
+                    }, color = p.log)
                 }
             }
         }
     }
 }
+
+private fun hasUsageAccess(ctx: Context): Boolean {
+    val appOps = ctx.getSystemService(Context.APP_OPS_SERVICE) as? android.app.AppOpsManager ?: return false
+    val mode = try {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            appOps.unsafeCheckOpNoThrow(
+                android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                android.os.Process.myUid(), ctx.packageName
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(
+                android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                android.os.Process.myUid(), ctx.packageName
+            )
+        }
+    } catch (e: Exception) {
+        return false
+    }
+    return mode == android.app.AppOpsManager.MODE_ALLOWED
+}
+
+/** package, label, foreground time in ms — newest day, biggest first. */
+private fun appUsage(ctx: Context): List<Triple<String, String, Long>> {
+    val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? android.app.usage.UsageStatsManager
+        ?: return emptyList()
+    val now = System.currentTimeMillis()
+    val stats = try {
+        usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY, now - 24 * 3600_000L, now)
+    } catch (e: Exception) {
+        emptyList()
+    } ?: emptyList()
+    val totals = HashMap<String, Long>()
+    stats.forEach { s ->
+        totals[s.packageName] = (totals[s.packageName] ?: 0L) + s.totalTimeInForeground
+    }
+    val pm = ctx.packageManager
+    return totals.entries
+        .filter { it.value > 60_000L }
+        .sortedByDescending { it.value }
+        .take(15)
+        .map { e ->
+            val label = try {
+                pm.getApplicationLabel(pm.getApplicationInfo(e.key, 0)).toString()
+            } catch (ex: Exception) {
+                e.key
+            }
+            Triple(e.key, label, e.value)
+        }
+}
+
+private fun dur(ms: Long): String {
+    val m = (ms / 60000).toInt()
+    if (m < 1) return "أقل من دقيقة"
+    val h = m / 60
+    val r = m % 60
+    return if (h == 0) "$r د" else "$h س" + if (r > 0) " $r د" else ""
+}
+
+/** المصادر = «استيراد تقويم» زي الويب: لينك، أو ملف .ics، أو لزق المحتوى، وقايمة التقاويم المستوردة. */
+@Composable
+fun FeedsScreen(vm: MainVm) {
+    val p = LocalPal.current
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var feeds by remember { mutableStateOf(vm.feeds()) }
+    var url by remember { mutableStateOf("") }
+    var pasted by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                val text = withContext(Dispatchers.IO) {
+                    try {
+                        ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                    } catch (e: Exception) {
+                        ""
+                    }
+                }
+                val n = vm.importCalendar("تقويم من ملف", null, text)
+                status = if (n == 0) "مقدرتش أقرأ المواعيد من الملف ده." else "استوردت $n موعد من الملف."
+                feeds = vm.feeds()
+                busy = false
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        YCard(accent = p.accent) {
+            Text("رابط تقويم", color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "من Moodle: التقويم › تصدير › «كل المواعيد»، وخد الرابط اللي فيه authtoken. الرابط بيفضل يتحدّث لوحده.",
+                color = p.muted, fontSize = 13.sp, lineHeight = 20.sp,
+                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+            )
+            YField(url, { url = it }, "https://lms.example.edu/calendar/export_execute.php?...")
+            Spacer(Modifier.height(10.dp))
+            YBtn(if (busy) "بيجيب…" else "استورد من الرابط", {
+                val u = url.trim()
+                if (!u.startsWith("http")) {
+                    status = "حط لينك يبدأ بـhttp."
+                } else {
+                    scope.launch {
+                        busy = true
+                        val n = vm.importCalendar("تقويم Moodle", u, null)
+                        status = if (n == 0) "مقدرتش أقرأ التقويم من اللينك ده." else "استوردت $n موعد من الرابط."
+                        feeds = vm.feeds()
+                        url = ""
+                        busy = false
+                    }
+                }
+            }, primary = true, color = p.accent, modifier = Modifier.fillMaxWidth())
+        }
+
+        YCard(accent = p.accent) {
+            Text("ملف .ics", color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            YBtn("اختار ملف التقويم", { pickFile.launch("*/*") }, color = p.accent, modifier = Modifier.fillMaxWidth())
+            Text(
+                "أو الزق محتوى الملف",
+                color = p.muted, fontSize = 12.sp,
+                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+            )
+            YField(pasted, { pasted = it }, "BEGIN:VCALENDAR ...", singleLine = false)
+            Spacer(Modifier.height(8.dp))
+            YBtn("استورد اللي مكتوب", {
+                if (pasted.isBlank()) {
+                    status = "اللزق فاضي."
+                } else {
+                    scope.launch {
+                        busy = true
+                        val n = vm.importCalendar("تقويم ملزوق", null, pasted)
+                        status = if (n == 0) "مفيش مواعيد في النص ده." else "استوردت $n موعد."
+                        feeds = vm.feeds()
+                        pasted = ""
+                        busy = false
+                    }
+                }
+            }, color = p.accent, modifier = Modifier.fillMaxWidth())
+        }
+
+        if (feeds.isNotEmpty()) {
+            YCard(accent = p.accent) {
+                Head("التقاويم المستوردة", "${feeds.size}", p.accent)
+                feeds.forEach { f ->
+                    Column(Modifier.padding(vertical = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(f.name, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text("${f.n} موعد", color = p.muted, fontSize = 13.sp)
+                        }
+                        Text(
+                            if (f.at > 0) "آخر تحديث ${ago(f.at)}" else "لسه ما اتحدّثش",
+                            color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                            YBtn("حدّث", {
+                                scope.launch {
+                                    busy = true
+                                    val n = vm.refreshFeed(f)
+                                    status = if (n == 0) "التقويم رجع فاضي." else "حدّثت ${f.name}: $n موعد."
+                                    feeds = vm.feeds()
+                                    busy = false
+                                }
+                            }, color = p.accent)
+                            YBtn("احذفه ومعه مواعيده", {
+                                scope.launch {
+                                    busy = true
+                                    vm.deleteFeed(f)
+                                    status = "مسحت ${f.name} ومواعيده."
+                                    feeds = vm.feeds()
+                                    busy = false
+                                }
+                            }, color = p.danger)
+                        }
+                    }
+                }
+            }
+        } else {
+            YCard { Empty("مفيش تقويم مستورد لسه.") }
+        }
+
+        if (status.isNotBlank()) YCard { Empty(status) }
+
+        YCard {
+            Text(
+                "مواعيد المستورد بتتحدّث من المصدر كل ما تحدّثها، وحذف التقويم بيشيل مواعيده كلها مرة واحدة.",
+                color = p.muted, fontSize = 12.sp, lineHeight = 19.sp
+            )
+        }
+    }
+}
+
 
 /** الأماكن = «أنا فين دلوقتي» زي الويب: متوسط الأسبوع ودلته، وصفوف، وتلات أزرار بتنقلك. */
 @Composable

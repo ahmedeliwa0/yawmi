@@ -105,7 +105,9 @@ data class ApptEntity(
     val title: String,
     val startTime: String,
     val endTime: String? = null,
-    val remindAt: String? = null
+    val remindAt: String? = null,
+    // the imported calendar this appointment came from, so deleting the calendar takes it too
+    val src: String? = null
 )
 
 @Entity(tableName = "camp")
