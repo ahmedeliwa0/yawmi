@@ -75,12 +75,6 @@ fun MonthScreen(vm: MainVm) {
             .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            YBtn("› رجوع", { vm.go("day") })
-            Spacer(Modifier.size(10.dp))
-            Text("الشهر", color = p.camp, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        }
-
         YCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -105,7 +99,7 @@ fun MonthScreen(vm: MainVm) {
             Row(Modifier.fillMaxWidth()) {
                 Dates.WEEKDAYS.forEach { w ->
                     Text(
-                        w.take(3), color = p.muted, fontSize = 10.sp,
+                        w, color = p.muted, fontSize = 11.sp,
                         textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
                     )
                 }
