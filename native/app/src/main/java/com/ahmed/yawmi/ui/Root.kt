@@ -114,6 +114,10 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                             onClick = { openStudy() }
                         )
                         DropdownMenuItem(
+                            text = { Text("المساعد", fontSize = 15.sp) },
+                            onClick = { vm.go("ai") }
+                        )
+                        DropdownMenuItem(
                             text = { Text("الشهر", fontSize = 15.sp) },
                             onClick = { vm.go("month") }
                         )
@@ -153,6 +157,7 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 "glow" -> GlowScreen(vm)
                 "camp" -> CampScreen(vm)
                 "review" -> ReviewScreen(vm)
+                "ai" -> AssistantScreen(vm)
                 "month" -> MonthScreen(vm)
                 "stats" -> StatsScreen(vm)
                 "search" -> SearchScreen(vm)

@@ -262,6 +262,28 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- the assistant's hands: the same rows the screens write ----
+    suspend fun assistantTasks(k: String): List<TaskEntity> = db.taskDao().list(k)
+    suspend fun assistantAppts(k: String): List<ApptEntity> = db.apptDao().list(k)
+
+    suspend fun assistantAddTask(k: String, text: String, time: String?) {
+        val n = db.taskDao().count(k)
+        db.taskDao().upsert(
+            TaskEntity(id = uid("t"), dayKey = k, text = text, done = false, remindAt = time, pos = n)
+        )
+    }
+
+    suspend fun assistantAddAppt(k: String, title: String, start: String) {
+        db.apptDao().upsert(
+            ApptEntity(id = uid("a"), dayKey = k, title = title, startTime = start, endTime = null, remindAt = start)
+        )
+        ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    suspend fun assistantSetTaskDone(id: String, done: Boolean) = db.taskDao().setDone(id, done)
+    suspend fun assistantDelTask(id: String) = db.taskDao().delete(id)
+    suspend fun assistantDelAppt(id: String) = db.apptDao().delete(id)
+
     fun delAppt(id: String) = io {
         db.apptDao().delete(id)
         ReminderScheduler.scheduleAll(getApplication())

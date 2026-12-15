@@ -74,6 +74,7 @@ open_menu; tap "المراجعة";     shot 08-review
 open_menu; tap "المعسكر";      shot 09-camp
 open_menu; tap "Glow up";      shot 10-glow
 open_menu; tap "إدارة العادات"; shot 11-habits-admin
+open_menu; tap "المساعد";      shot 12-assistant
 open_menu; tap "بحث";          shot 12-search
 open_menu; tap "الإعدادات";    shot 13-settings
 
