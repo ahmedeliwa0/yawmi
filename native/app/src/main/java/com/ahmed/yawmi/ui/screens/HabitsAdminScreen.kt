@@ -29,7 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.width
 import com.ahmed.yawmi.data.HabitEntity
-import com.ahmed.yawmi.domain.Catalog
+import com.ahmed.yawmi.domain.Habits
 import com.ahmed.yawmi.ui.YBtn
 import com.ahmed.yawmi.ui.YField
 import org.json.JSONArray
@@ -43,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.domain.Dates
-import com.ahmed.yawmi.domain.Habits
 import com.ahmed.yawmi.ui.Chip
 import com.ahmed.yawmi.ui.Empty
 import com.ahmed.yawmi.ui.Head
@@ -208,12 +207,12 @@ fun HabitsAdminScreen(vm: MainVm) {
 @Composable
 private fun LevelsEditor(vm: MainVm, h: HabitEntity) {
     val p = LocalPal.current
-    val levels = Catalog.levels(h)
+    val levels = Habits.levels(h)
     var name by remember(h.id) { mutableStateOf("") }
     var days by remember(h.id) { mutableStateOf("14") }
     var open by remember(h.id) { mutableStateOf(false) }
 
-    fun save(list: List<Catalog.Level>) {
+    fun save(list: List<Habits.Level>) {
         val arr = JSONArray()
         list.forEach { arr.put(JSONObject().put("n", it.n).put("d", it.d)) }
         vm.saveHabit(h.copy(levelsJson = if (list.isEmpty()) null else arr.toString()))
@@ -252,7 +251,7 @@ private fun LevelsEditor(vm: MainVm, h: HabitEntity) {
                 YBtn("أضف", {
                     val d = days.toIntOrNull() ?: 14
                     if (name.isNotBlank()) {
-                        save(levels + Catalog.Level(name.trim(), d.coerceAtLeast(1)))
+                        save(levels + Habits.Level(name.trim(), d.coerceAtLeast(1)))
                         name = ""
                     }
                 }, color = p.camp)
