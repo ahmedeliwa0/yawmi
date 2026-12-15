@@ -90,7 +90,7 @@ open_menu; tap "إدارة العادات"; shot 11-habits-admin
 open_menu; tap "الاستيراد";    shot 12-import
 open_menu; tap "لحظات";        shot 13-moments
 open_menu; tap "المساعد";      shot 14-assistant
-open_menu; tap "بحث";          shot 12-search
-open_menu; tap "الإعدادات";    shot 15-settings
+open_menu; tap "بحث";          shot 15-search
+open_menu; tap "الإعدادات";    shot 16-settings
 
 ls -la "$OUT"
