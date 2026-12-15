@@ -88,10 +88,15 @@ open_menu; tap "المعسكر";      shot 09-camp
 tap "ابدأ المعسكر"; shot 09b-camp-open
 open_menu; tap "Glow up";      shot 10-glow
 open_menu; tap "إدارة العادات"; shot 11-habits-admin
-open_menu; tap "الاستيراد";    shot 12-import
-open_menu; tap "لحظات";        shot 13-moments
-open_menu; tap "المساعد";      shot 14-assistant
-open_menu; tap "بحث";          shot 15-search
-open_menu; tap "الإعدادات";    shot 16-settings
+open_menu; tap "الأماكن";       shot 12-where
+open_menu; tap "الاتصال";       shot 13-conn
+open_menu; tap "المزامنة";      shot 14-sync
+open_menu; tap "الاستخدام";     shot 15-usage
+open_menu; tap "المصادر";       shot 16-feeds
+open_menu; tap "الاستيراد";    shot 17-import
+open_menu; tap "لحظات";        shot 18-moments
+open_menu; tap "المساعد";      shot 19-assistant
+open_menu; tap "بحث";          shot 20-search
+open_menu; tap "الإعدادات";    shot 21-settings
 
 ls -la "$OUT"

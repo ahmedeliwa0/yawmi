@@ -42,7 +42,12 @@ import com.ahmed.yawmi.ui.screens.AuthScreen
 import com.ahmed.yawmi.ui.screens.CampScreen
 import com.ahmed.yawmi.ui.screens.DayScreen
 import com.ahmed.yawmi.ui.screens.GlowScreen
+import com.ahmed.yawmi.ui.screens.ConnScreen
+import com.ahmed.yawmi.ui.screens.FeedsScreen
 import com.ahmed.yawmi.ui.screens.ImportScreen
+import com.ahmed.yawmi.ui.screens.SyncScreen
+import com.ahmed.yawmi.ui.screens.UsageScreen
+import com.ahmed.yawmi.ui.screens.WhereScreen
 import com.ahmed.yawmi.ui.screens.MomentsScreen
 import com.ahmed.yawmi.ui.screens.MonthScreen
 import com.ahmed.yawmi.ui.screens.ReviewScreen
@@ -117,6 +122,26 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                             onClick = { openStudy() }
                         )
                         DropdownMenuItem(
+                            text = { Text("الأماكن", fontSize = 15.sp) },
+                            onClick = { vm.go("where") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("الاتصال", fontSize = 15.sp) },
+                            onClick = { vm.go("conn") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("المزامنة", fontSize = 15.sp) },
+                            onClick = { vm.go("sync") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("الاستخدام", fontSize = 15.sp) },
+                            onClick = { vm.go("usage") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("المصادر", fontSize = 15.sp) },
+                            onClick = { vm.go("feeds") }
+                        )
+                        DropdownMenuItem(
                             text = { Text("الاستيراد", fontSize = 15.sp) },
                             onClick = { vm.go("import") }
                         )
@@ -168,6 +193,11 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 "glow" -> GlowScreen(vm)
                 "camp" -> CampScreen(vm)
                 "review" -> ReviewScreen(vm)
+                "where" -> WhereScreen(vm)
+                "conn" -> ConnScreen(vm)
+                "sync" -> SyncScreen(vm)
+                "usage" -> UsageScreen(vm)
+                "feeds" -> FeedsScreen(vm)
                 "import" -> ImportScreen(vm)
                 "moments" -> MomentsScreen(vm)
                 "ai" -> AssistantScreen(vm)

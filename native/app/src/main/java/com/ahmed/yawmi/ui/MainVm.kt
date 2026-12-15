@@ -28,6 +28,8 @@ import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.notify.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -285,6 +287,49 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     suspend fun assistantSetTaskDone(id: String, done: Boolean) = db.taskDao().setDone(id, done)
     suspend fun assistantDelTask(id: String) = db.taskDao().delete(id)
     suspend fun assistantDelAppt(id: String) = db.apptDao().delete(id)
+
+    var syncAt by mutableStateOf(Prefs(this).lastSync)
+        private set
+
+    var counts by mutableStateOf<Map<String, Int>>(emptyMap())
+        private set
+
+    fun refreshCounts() {
+        viewModelScope.launch(Dispatchers.IO) {
+            counts = mapOf(
+                "days" to db.dayDao().allKeys().size,
+                "tasks" to db.taskDao().search("").size,
+                "goals" to db.goalDao().search("").size,
+                "expenses" to db.expenseDao().search("").size,
+                "habits" to db.habitDao().flow().first().size,
+                "trips" to db.tripDao().range("0000-01-01", "9999-12-31").first().size,
+                "appts" to db.apptDao().upcoming("0000-01-01").size,
+                "moments" to db.momentDao().all().first().size
+            )
+        }
+    }
+
+    fun syncNow() {
+        Sync.start(getApplication())
+        val p = Prefs(this)
+        p.lastSync = System.currentTimeMillis()
+        syncAt = p.lastSync
+        refreshCounts()
+    }
+
+    fun feeds(): Flow<List<String>> = flow { emit(Prefs(this@MainVm).feeds) }
+
+    fun addFeed(url: String) {
+        val p = Prefs(this)
+        val u = url.trim()
+        if (u.isEmpty() || p.feeds.contains(u)) return
+        p.feeds = p.feeds + u
+    }
+
+    fun delFeed(url: String) {
+        val p = Prefs(this)
+        p.feeds = p.feeds.filter { it != url }
+    }
 
     fun moments(): Flow<List<MomentEntity>> = db.momentDao().all()
 
