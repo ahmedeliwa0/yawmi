@@ -115,7 +115,8 @@ data class CampEntity(
     val start: String,
     val days: Int,
     val remindAt: String? = null,
-    val goalsJson: String? = null
+    val goalsJson: String? = null,
+    val big: String? = null
 )
 
 @Entity(tableName = "camp_logs", primaryKeys = ["dayKey", "goalId"])
@@ -141,4 +142,20 @@ data class MomentEntity(
     val note: String? = null,
     val file: String,
     val createdAt: Long = 0L
+)
+
+/** A camp that ended: its numbers are kept so the history card can show them. */
+@Entity(tableName = "camp_runs")
+data class CampRunEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val start: String,
+    val end: String,
+    val len: Int,
+    val days: Int,
+    val progress: Int,
+    val big: String? = null,
+    val goalsJson: String? = null,
+    val summary: String? = null,
+    val savedAt: Long = 0L
 )

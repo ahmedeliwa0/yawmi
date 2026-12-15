@@ -34,7 +34,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ahmed.yawmi.data.CampEntity
+import com.ahmed.yawmi.data.CampLogEntity
 import com.ahmed.yawmi.domain.Camp
+import kotlin.math.roundToInt
 import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.ui.Chip
 import com.ahmed.yawmi.ui.Empty
@@ -131,48 +134,196 @@ fun CampScreen(vm: MainVm) {
 
         val goals = Camp.goals(c.goalsJson)
         val dayNo = Camp.dayNo(c, today)
+        val end = Camp.endKey(c)
+        val len = dayNo.coerceIn(1, c.days)
+        val left = (Dates.parse(end).toEpochDay() - Dates.parse(today).toEpochDay()).toInt()
+        val pct = (len.toFloat() / c.days * 100f).roundToInt().coerceIn(0, 100)
         val prog = Camp.progress(c, logs, today)
-        val logged = logs.map { it.dayKey }.toSet().count { it >= c.start }
+        val logged = logs.map { it.dayKey }.toSet().count { it >= c.start && it <= end }
+        var bigText by remember(c.big) { mutableStateOf(c.big ?: "") }
+        var goalText by remember { mutableStateOf("") }
 
-        YCard {
-            Head(c.name, "يوم ${dayNo.coerceIn(1, c.days)} من ${c.days}", p.camp)
-            Track(prog / 100f, p.camp, 8.dp)
-            Text(
-                "$prog% · $logged يوم متسجل",
-                color = p.ink2, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
-            )
-            if (c.remindAt != null) Text("⏰ ${c.remindAt}", color = p.muted, fontSize = 12.sp)
+        YCard(accent = p.camp) {
+            Head(c.name, "يوم $len من ${c.days}", p.camp)
+            if (!c.big.isNullOrBlank()) {
+                Text(c.big!!, color = p.ink, fontSize = 16.sp, modifier = Modifier.padding(bottom = 12.dp))
+            }
+            Text("الوقت $pct% · فاضل $left يوم", color = p.muted, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Track(pct / 100f, p.camp, 8.dp)
+            Spacer(Modifier.height(14.dp))
+            Text("تقدم الهدف $prog%", color = p.muted, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Track(prog / 100f, p.pray, 8.dp)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("⏰ تذكير يومي", color = p.muted, fontSize = 12.sp)
+                Spacer(Modifier.size(8.dp))
+                YBtn(if (c.remindAt == null) "اختار وقت" else c.remindAt!!, {
+                    val cal = java.util.Calendar.getInstance()
+                    TimePickerDialog(ctx, { _, hh, mm ->
+                        vm.saveCamp(c.name, c.days, c.start, Dates.p2(hh) + ":" + Dates.p2(mm))
+                    }, cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE), true).show()
+                }, color = p.camp)
+            }
+            if (c.big.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    YField(bigText, { bigText = it }, "الهدف الكبير", Modifier.weight(1f))
+                    Spacer(Modifier.size(8.dp))
+                    YBtn("احفظ", { vm.setCampBig(bigText) }, color = p.camp)
+                }
+            }
         }
 
-        YCard {
-            Head("أهداف المعسكر", "${goals.size}", p.camp)
-            if (goals.isEmpty()) Empty("ضيف أهداف المعسكر من تحت.")
+        YCard(accent = p.camp) {
+            Head("أهداف المعسكر (لكل يوم)", if (goals.isEmpty()) "" else "$prog%", p.camp)
+            if (goals.isEmpty()) Empty("ضيف أهداف، وكل يوم من أيام المعسكر هتعلّمها.")
             goals.forEach { g ->
                 val on = logs.any { it.dayKey == vm.dayKey && it.goalId == g.id }
+                val hit = logs.count { it.goalId == g.id && it.dayKey >= c.start && it.dayKey <= end }
                 Line {
                     Tick(on, { vm.toggleCampGoal(g.id) }, p.camp)
-                    Text(
-                        g.t,
-                        color = if (on) p.muted else p.ink,
-                        fontSize = 15.sp,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(g.t, color = if (on) p.muted else p.ink, fontSize = 15.sp)
+                        Text("$hit من $len يوم", color = p.muted, fontSize = 12.sp)
+                    }
                     Box(Modifier.size(28.dp).clickable { vm.delCampGoal(g.id) }, contentAlignment = Alignment.Center) {
                         Text("×", color = p.muted, fontSize = 18.sp)
                     }
                 }
             }
             Line {
-                YField(goal, { goal = it }, "هدف جديد", Modifier.weight(1f))
-                YBtn("+", {
-                    vm.addCampGoal(goal)
-                    goal = ""
+                YField(goalText, { goalText = it }, "هدف جديد في المعسكر", Modifier.weight(1f))
+                Spacer(Modifier.size(8.dp))
+                YBtn("أضف", {
+                    vm.addCampGoal(goalText)
+                    goalText = ""
                 }, color = p.camp)
             }
         }
 
-        YCard {
-            YBtn("إنهاء المعسكر", { vm.delCamp() }, modifier = Modifier.fillMaxWidth())
+        if (dayNo > c.days) {
+            YCard {
+                Text(
+                    "مدة المعسكر خلّصت. اضغط انهاء المعسكر عشان نتيجته تتحفظ في السجل.",
+                    color = p.ink2, fontSize = 14.sp
+                )
+            }
         }
+
+        CampStats(vm, c, len, prog, goals, logs)
+
+        YCard {
+            YBtn("إنهاء المعسكر", {
+                vm.endCamp(prog, "$logged من $len يوم مسجل · تقدّم الهدف $prog%")
+            }, modifier = Modifier.fillMaxWidth(), color = p.camp)
+        }
+
+        val runs by remember { vm.campRuns() }.collectAsState(initial = emptyList())
+        YCard(accent = p.camp) {
+            Head("معسكرات فاتت", "${runs.size}", p.camp)
+            if (runs.isEmpty()) Empty("لما تنهي معسكر هتتحفظ نتيجته هنا.")
+            runs.reversed().forEach { r ->
+                Line {
+                    Column(Modifier.weight(1f)) {
+                        Text(r.name, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${Dates.shortDate(r.start)} ← ${Dates.shortDate(r.end)} · ${r.len} من ${r.days} يوم · تقدّم الهدف ${r.progress}%",
+                            color = p.muted, fontSize = 13.sp
+                        )
+                        if (!r.big.isNullOrBlank()) Text(r.big!!, color = p.ink2, fontSize = 13.sp)
+                        if (!r.summary.isNullOrBlank()) Text(r.summary!!, color = p.muted, fontSize = 12.sp)
+                    }
+                    Box(Modifier.size(28.dp).clickable { vm.delCampRun(r.id) }, contentAlignment = Alignment.Center) {
+                        Text("×", color = p.muted, fontSize = 18.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* إحصائيات المعسكر: كل اللي حصل في أيام المعسكر، زي كارت الويب. */
+@Composable
+private fun CampStats(
+    vm: MainVm,
+    c: CampEntity,
+    len: Int,
+    prog: Int,
+    goals: List<Camp.Goal>,
+    logs: List<CampLogEntity>
+) {
+    val p = LocalPal.current
+    val today = Dates.todayKey()
+    val end = Camp.endKey(c)
+    val last = if (end > today) today else end
+    val from = c.start
+
+    val prayers by remember(from, last) { vm.prayersRange(from, last) }.collectAsState(initial = emptyList())
+    val wird by remember(from, last) { vm.wirdRange(from, last) }.collectAsState(initial = emptyList())
+    val tasks by remember(from, last) { vm.taskRange(from, last) }.collectAsState(initial = emptyList())
+    val expenses by remember(from, last) { vm.expenseRange(from, last) }.collectAsState(initial = emptyList())
+    val trips by remember(from, last) { vm.tripRange(from, last) }.collectAsState(initial = emptyList())
+    val days by remember(from, last) { vm.dayFlowRange(from, last) }.collectAsState(initial = emptyList())
+    val habits by remember { vm.habits() }.collectAsState(initial = emptyList())
+    val habitLogs by remember { vm.allHabitLogs() }.collectAsState(initial = emptyList())
+
+    val scores = remember(prayers, wird, tasks, habits, habitLogs, from, last) {
+        dayScores(from, last, prayers, wird, tasks, habits, habitLogs)
+    }
+    val tracked = scores.size
+    val avg = if (scores.isEmpty()) null else scores.values.average().roundToInt()
+    val doneTasks = tasks.count { it.done }
+    val prayN = prayers.count { it.done }
+    val rv = days.filter { it.rvE != null || it.rvM != null || it.rvF != null }
+    fun rvAvg(pick: (com.ahmed.yawmi.data.DayEntity) -> Int?): String {
+        val v = rv.mapNotNull(pick)
+        return if (v.isEmpty()) "-" else String.format(java.util.Locale.US, "%.1f", v.average())
+    }
+    val habitDone = habitLogs.count { it.dayKey >= from && it.dayKey <= last }
+    val spend = expenses.sumOf { it.amount }
+    val km = trips.sumOf { it.km }
+    val best = scores.maxByOrNull { it.value }?.key
+    val worst = scores.minByOrNull { it.value }?.key
+
+    YCard(accent = p.camp) {
+        Head("إحصائيات المعسكر", null, p.camp)
+        Text(
+            "كل اللي حصل في أيام المعسكر: المهام والصلاة والعادات والمراجعة والصرف وغيرهم.",
+            color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp)
+        )
+        StatLine("الأيام المسجلة", "$tracked من $len")
+        StatLine("متوسط درجة اليوم", if (avg == null) null else "$avg%")
+        StatLine("المهام", if (tasks.isEmpty()) null else "$doneTasks من ${tasks.size}")
+        StatLine(
+            "الصلوات",
+            "$prayN (" + String.format(java.util.Locale.US, "%.1f", prayN.toDouble() / len.coerceAtLeast(1)) + " في اليوم)"
+        )
+        if (goals.isNotEmpty()) {
+            StatLine("أهداف المعسكر (نسبة التنفيذ)", "$prog%")
+            goals.forEach { g ->
+                val hit = logs.count { it.goalId == g.id && it.dayKey >= c.start && it.dayKey <= end }
+                StatLine("· ${g.t}", "$hit من $len يوم")
+            }
+        }
+        StatLine("متوسط الطاقة", rvAvg { it.rvE })
+        StatLine("متوسط المزاج", rvAvg { it.rvM })
+        StatLine("متوسط التركيز", rvAvg { it.rvF })
+        StatLine("التزام العادات", if (habits.isEmpty()) null else "$habitDone يوم")
+        StatLine("المصروفات", if (spend > 0) Dates.num(spend) + " ج" else null)
+        StatLine("الرحلات", if (km > 0) Dates.num(km) + " كم" else null)
+        StatLine("أحسن يوم", best?.let { Dates.longDate(it) })
+        StatLine("أضعف يوم", if (worst != null && worst != best) Dates.longDate(worst) else null)
+    }
+}
+
+@Composable
+private fun StatLine(label: String, value: String?) {
+    val p = LocalPal.current
+    if (value == null) return
+    Line {
+        Text(label, color = p.ink2, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(value, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }

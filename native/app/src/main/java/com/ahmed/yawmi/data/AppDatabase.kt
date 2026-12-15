@@ -12,9 +12,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DayEntity::class, TaskEntity::class, PrayerEntity::class, WirdEntity::class,
         ExpenseEntity::class, HabitEntity::class, HabitLogEntity::class, TripEntity::class,
         SettingsEntity::class, NoteEntity::class, GoalEntity::class, CampEntity::class,
-        CampLogEntity::class, ApptEntity::class, MomentEntity::class
+        CampLogEntity::class, ApptEntity::class, MomentEntity::class, CampRunEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -33,6 +33,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun campLogDao(): CampLogDao
     abstract fun apptDao(): ApptDao
     abstract fun momentDao(): MomentDao
+    abstract fun campRunDao(): CampRunDao
 
     companion object {
         /** Notes and Glow up goals arrived after the first build; the other tables are untouched. */
@@ -96,9 +97,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** A finished camp's numbers, and the camp's big goal, arrived after مراجعة اليوم. */
+        val MIG_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE camp ADD COLUMN big TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS camp_runs (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, len INTEGER NOT NULL, days INTEGER NOT NULL, progress INTEGER NOT NULL, big TEXT, goalsJson TEXT, summary TEXT, savedAt INTEGER NOT NULL DEFAULT 0)"
+                )
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "yawmi.db")
-                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4, MIG_4_5, MIG_5_6, MIG_6_7)
+                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4, MIG_4_5, MIG_5_6, MIG_6_7, MIG_7_8)
                 .build()
                 .also { instance = it }
         }

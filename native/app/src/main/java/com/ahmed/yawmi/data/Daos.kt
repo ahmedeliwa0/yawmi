@@ -340,3 +340,15 @@ interface MomentDao {
     @Query("DELETE FROM moments WHERE id = :id")
     suspend fun delete(id: String)
 }
+
+@Dao
+interface CampRunDao {
+    @Query("SELECT * FROM camp_runs ORDER BY savedAt")
+    fun flow(): Flow<List<CampRunEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(r: CampRunEntity)
+
+    @Query("DELETE FROM camp_runs WHERE id = :id")
+    suspend fun delete(id: String)
+}

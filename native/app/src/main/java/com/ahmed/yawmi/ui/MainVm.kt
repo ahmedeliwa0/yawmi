@@ -12,6 +12,7 @@ import com.ahmed.yawmi.data.ApptEntity
 import com.ahmed.yawmi.data.Auth
 import com.ahmed.yawmi.data.Sync
 import com.ahmed.yawmi.data.CampEntity
+import com.ahmed.yawmi.data.CampRunEntity
 import com.ahmed.yawmi.data.CampLogEntity
 import com.ahmed.yawmi.data.ExpenseEntity
 import com.ahmed.yawmi.data.GoalEntity
@@ -316,7 +317,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                 start = start,
                 days = days.coerceIn(1, 365),
                 remindAt = remindAt?.ifBlank { null },
-                goalsJson = old?.goalsJson
+                goalsJson = old?.goalsJson,
+                big = old?.big
             )
         )
         ReminderScheduler.scheduleAll(getApplication())
@@ -325,6 +327,34 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun delCamp() = io {
         db.campDao().clear()
         ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    fun campRuns(): Flow<List<CampRunEntity>> = db.campRunDao().flow()
+
+    /** Ends the camp: its numbers go to the history card before the row is cleared. */
+    fun endCamp(progress: Int, summary: String) = io {
+        val c = db.campDao().get() ?: return@io
+        val end = com.ahmed.yawmi.domain.Camp.endKey(c)
+        val today = Dates.todayKey()
+        db.campRunDao().upsert(
+            CampRunEntity(
+                id = uid("cr"), name = c.name, start = c.start, end = end,
+                len = com.ahmed.yawmi.domain.Camp.dayNo(c, if (today < end) today else end)
+                    .coerceIn(1, c.days),
+                days = c.days, progress = progress, big = c.big,
+                goalsJson = c.goalsJson, summary = summary,
+                savedAt = System.currentTimeMillis()
+            )
+        )
+        db.campDao().clear()
+        ReminderScheduler.scheduleAll(getApplication())
+    }
+
+    fun delCampRun(id: String) = io { db.campRunDao().delete(id) }
+
+    fun setCampBig(text: String) = io {
+        val c = db.campDao().get() ?: return@io
+        db.campDao().upsert(c.copy(big = text.trim().ifBlank { null }))
     }
 
     fun addCampGoal(text: String) {
