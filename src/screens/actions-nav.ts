@@ -37,6 +37,14 @@ export function navActions(D: NavActionDeps) {
     return ''
   },
   gomoments:function(){D.setTab('moments')},
+  /* مذاكرة: تطبيق الدراسة المنفصل. جوه الغلاف بيفتح في نفس الشاشة (والرجوع بيرجع ليومي)،
+     وبره الغلاف بيفتح في تاب جديد عشان يومي يفضل مفتوح. */
+  gostudy:function(){
+    var u='https://ahmedeliwa0.github.io/Study-preview/';
+    var C=(window as any).Capacitor;
+    if(C&&C.isNativePlatform&&C.isNativePlatform()){ location.href=u; return }
+    window.open(u,'_blank','noopener');
+  },
   shareopen:function(){D.shareOpen()},
   shareclose:function(){D.shareClose()},
   sharetog:function(a){SHARE_ON[a]=!SHARE_ON[a]; D.shareDraw()},

@@ -5862,6 +5862,17 @@ function navActions(D) {
     gomoments: function() {
       D.setTab("moments");
     },
+    /* مذاكرة: تطبيق الدراسة المنفصل. جوه الغلاف بيفتح في نفس الشاشة (والرجوع بيرجع ليومي)،
+       وبره الغلاف بيفتح في تاب جديد عشان يومي يفضل مفتوح. */
+    gostudy: function() {
+      var u = "https://ahmedeliwa0.github.io/Study-preview/";
+      var C = window.Capacitor;
+      if (C && C.isNativePlatform && C.isNativePlatform()) {
+        location.href = u;
+        return;
+      }
+      window.open(u, "_blank", "noopener");
+    },
     shareopen: function() {
       D.shareOpen();
     },
@@ -6887,7 +6898,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.105" };
+  var APP_VER = { name: "0.1.106" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
