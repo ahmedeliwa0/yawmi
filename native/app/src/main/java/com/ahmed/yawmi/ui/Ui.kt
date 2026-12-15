@@ -31,70 +31,81 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.ui.theme.LocalPal
 
+/** A card: 14dp corners, 18dp inside, one hairline border. Same numbers as `.card` on the web. */
 @Composable
-fun YCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun YCard(
+    modifier: Modifier = Modifier,
+    accent: Color? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val p = LocalPal.current
+    val border = if (accent == null) p.line else mix(accent, p.line, 0.4f)
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(p.surface)
-            .border(1.dp, p.line, RoundedCornerShape(16.dp))
-            .padding(16.dp),
+            .border(1.dp, border, RoundedCornerShape(14.dp))
+            .padding(18.dp),
         content = content
     )
 }
 
+/** `.card h2`: 16px semibold, the small count on the far side, 12dp under it. */
 @Composable
 fun Head(title: String, small: String? = null, color: Color? = null) {
     val p = LocalPal.current
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(title, color = color ?: p.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = color ?: p.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         if (small != null) {
-            Text("  $small", color = p.muted, fontSize = 13.sp)
+            Text(small, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Normal)
         }
     }
 }
 
+/** `.track`: 8px tall, 4px corners. */
 @Composable
-fun Track(frac: Float, color: Color, height: Dp = 6.dp, modifier: Modifier = Modifier) {
+fun Track(frac: Float, color: Color, height: Dp = 8.dp, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(height / 2))
+            .clip(RoundedCornerShape(4.dp))
             .background(p.sunk)
     ) {
         Box(
             Modifier
                 .fillMaxWidth(frac.coerceIn(0f, 1f))
                 .height(height)
-                .clip(RoundedCornerShape(height / 2))
+                .clip(RoundedCornerShape(4.dp))
                 .background(color)
         )
     }
 }
 
+/** `.check`: 24x24, 7dp corners, 2px border. */
 @Composable
 fun Tick(on: Boolean, onToggle: () -> Unit, color: Color) {
     val p = LocalPal.current
     Box(
         Modifier
-            .size(26.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .size(24.dp)
+            .clip(RoundedCornerShape(7.dp))
             .background(if (on) color else Color.Transparent)
-            .border(1.5.dp, if (on) color else p.line, RoundedCornerShape(8.dp))
+            .border(2.dp, if (on) color else p.muted, RoundedCornerShape(7.dp))
             .clickable { onToggle() },
         contentAlignment = Alignment.Center
     ) {
-        if (on) Text("✓", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        if (on) Text("✓", color = p.accentInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
+/** `.btn`: 10dp corners, 9x14 padding, medium weight. */
 @Composable
 fun YBtn(
     text: String,
@@ -107,43 +118,51 @@ fun YBtn(
     val c = color ?: p.accent
     Box(
         modifier
-            .clip(RoundedCornerShape(11.dp))
-            .background(if (primary) c else Color.Transparent)
-            .border(1.dp, if (primary) c else p.line, RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (primary) c else p.surface)
+            .border(1.dp, if (primary) c else p.line, RoundedCornerShape(10.dp))
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text,
-            color = if (primary) Color.White else p.ink,
+            color = if (primary) p.accentInk else p.ink,
             fontSize = 15.sp,
-            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = FontWeight.Medium
         )
     }
 }
 
+/** `.chip`: a pill, 5x12, 13px, muted text; pressed takes the section colour. */
 @Composable
 fun Chip(text: String, on: Boolean, color: Color, onClick: () -> Unit) {
     val p = LocalPal.current
     Box(
         Modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (on) color else Color.Transparent)
-            .border(1.dp, if (on) color else p.line, RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(50))
+            .background(if (on) color else p.surface)
+            .border(1.dp, if (on) color else p.line, RoundedCornerShape(50))
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
-        Text(text, color = if (on) Color.White else p.ink2, fontSize = 13.sp)
+        Text(
+            text,
+            color = if (on) p.accentInk else p.ink2,
+            fontSize = 13.sp,
+            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal
+        )
     }
 }
 
+/** `.field-label`: 12px muted, 4dp under it. */
 @Composable
 fun Label(text: String) {
     val p = LocalPal.current
-    Text(text, color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    Text(text, color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
 }
 
+/** `input`: 10dp corners, 10x12 padding, page background, one hairline border. */
 @Composable
 fun YField(
     value: String,
@@ -166,10 +185,10 @@ fun YField(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(p.sunk)
-                    .border(1.dp, p.line, RoundedCornerShape(11.dp))
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(p.bg)
+                    .border(1.dp, p.line, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 if (value.isEmpty()) Text(placeholder, color = p.muted, fontSize = 15.sp)
                 inner()
@@ -178,20 +197,34 @@ fun YField(
     )
 }
 
+/** `.empty`: 14px muted. */
 @Composable
 fun Empty(text: String) {
     val p = LocalPal.current
-    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = p.ink2, fontSize = 14.sp)
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = p.muted, fontSize = 14.sp)
     }
 }
 
+/** `.list li`: a hairline on top of every row but the first, 10dp above and below, 10dp gap. */
 @Composable
-fun Line(content: @Composable RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        content = content
-    )
+fun Line(top: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val p = LocalPal.current
+    Column(Modifier.fillMaxWidth()) {
+        if (top) Box(Modifier.fillMaxWidth().height(1.dp).background(p.grid))
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            content = content
+        )
+    }
 }
+
+/** `color-mix(in srgb, a w, b)`, the way the web tints a card border with the section colour. */
+fun mix(a: Color, b: Color, w: Float): Color = Color(
+    red = a.red * w + b.red * (1 - w),
+    green = a.green * w + b.green * (1 - w),
+    blue = a.blue * w + b.blue * (1 - w),
+    alpha = 1f
+)

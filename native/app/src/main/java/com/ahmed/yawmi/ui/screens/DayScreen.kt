@@ -71,6 +71,7 @@ import com.ahmed.yawmi.ui.YCard
 import com.ahmed.yawmi.ui.YField
 import com.ahmed.yawmi.trip.TripService
 import com.ahmed.yawmi.trip.TripTracker
+import com.ahmed.yawmi.ui.theme.DisplayFont
 import com.ahmed.yawmi.ui.theme.LocalPal
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -138,16 +139,16 @@ private fun DateCard(vm: MainVm, k: String) {
     YCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(p.sunk)
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(p.sunk)
                     .clickable { vm.shiftDay(1) },
                 contentAlignment = Alignment.Center
             ) { Text("‹", color = p.ink, fontSize = 18.sp) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(Dates.longDate(k), color = p.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(if (k == today) "النهارده" else " ", color = p.ink2, fontSize = 12.sp)
+                Text(Dates.longDate(k), color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (k == today) "النهارده" else " ", color = p.muted, fontSize = 13.sp)
             }
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(p.sunk)
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(p.sunk)
                     .clickable { vm.shiftDay(-1) },
                 contentAlignment = Alignment.Center
             ) { Text("›", color = p.ink, fontSize = 18.sp) }
@@ -166,18 +167,31 @@ private fun ScoreCard(score: Int, tracked: Boolean, prayN: Int, wdN: Int, doneH:
     val p = LocalPal.current
     YCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$score", color = p.ink, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Text("%", color = p.ink2, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
-            Spacer(Modifier.width(12.dp))
+            Text(
+                "$score",
+                color = p.ink,
+                fontSize = 46.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = DisplayFont,
+                lineHeight = 46.sp
+            )
+            Text(
+                "%",
+                color = p.ink2,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 2.dp, bottom = 10.dp)
+            )
+            Spacer(Modifier.width(16.dp))
             Column {
                 Text(
                     if (tracked) Catalog.level(score) else "لسه ما بدأتش",
                     color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
                 )
-                Text("درجة اليوم (مهام + صلاة)", color = p.muted, fontSize = 12.sp)
+                Text("درجة اليوم (مهام + صلاة)", color = p.muted, fontSize = 13.sp)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         MeterRow("الصلاة", prayN, 5, p.pray)
         MeterRow("الورد", wdN, Catalog.WRD.size, p.pray)
         if (habs > 0) MeterRow("العادات", doneH, habs, p.camp)
@@ -187,30 +201,58 @@ private fun ScoreCard(score: Int, tracked: Boolean, prayN: Int, wdN: Int, doneH:
 @Composable
 private fun MeterRow(name: String, n: Int, of: Int, color: Color) {
     val p = LocalPal.current
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-        Text(name, color = p.ink2, fontSize = 13.sp, modifier = Modifier.width(56.dp))
-        Track(n.toFloat() / of.toFloat(), color, 6.dp, Modifier.weight(1f))
-        Text(" $n من $of", color = p.muted, fontSize = 12.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End)
+    Column(Modifier.padding(bottom = 12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(color))
+            Spacer(Modifier.width(7.dp))
+            Text(name, color = p.ink2, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text("$n من $of", color = p.ink2, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+        Track(n.toFloat() / of.toFloat(), color, 8.dp)
     }
+}
+
+private fun sectionColor(id: String, p: com.ahmed.yawmi.ui.theme.Pal): Color = when (id) {
+    "wird" -> p.pray
+    "tasks" -> p.task
+    "habits" -> p.camp
+    "spend" -> p.spend
+    "trips" -> p.funColor
+    else -> p.accent
 }
 
 @Composable
 private fun SubTabs(vm: MainVm) {
     val p = LocalPal.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.sunk).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         TABS.forEach { t ->
             val on = vm.tab == t.first
+            val c = sectionColor(t.first, p)
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
-                    .background(if (on) p.surface else Color.Transparent)
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    .background(if (on) c else Color.Transparent)
                     .clickable { vm.goTab(t.first) }
-                    .padding(vertical = 9.dp),
+                    .padding(vertical = 11.dp, horizontal = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(t.second, color = if (on) p.ink else p.ink2, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(if (on) p.accentInk else c))
+                    Text(
+                        t.second,
+                        color = if (on) p.accentInk else p.ink2,
+                        fontSize = 14.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                }
             }
         }
     }
@@ -301,17 +343,36 @@ private fun PrayTab(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             wk.forEachIndexed { i, dk ->
                 val c = weekPrayers.count { it.dayKey == dk && it.done }
+                val sel = dk == k
+                val isToday = dk == Dates.todayKey()
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
-                        .background(if (dk == k) p.sunk else Color.Transparent)
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) p.accentSoft else p.sunk)
+                        .border(
+                            1.dp,
+                            if (sel) p.accent else if (isToday) p.ink2 else Color.Transparent,
+                            RoundedCornerShape(10.dp)
+                        )
                         .clickable { vm.setDay(dk) }
-                        .padding(vertical = 6.dp),
+                        .padding(top = 7.dp, bottom = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(Dates.WEEKDAYS[i].take(3), color = p.muted, fontSize = 10.sp)
-                    Text("$c", color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(Dates.WEEKDAYS[i].take(3), color = p.ink2, fontSize = 11.sp)
+                    Text(
+                        "$c",
+                        color = if (sel) p.accent else p.ink,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Spacer(Modifier.height(3.dp))
-                    Track(c / 5f, p.pray, 3.dp)
+                    Box(
+                        Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.line)
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth((c / 5f).coerceIn(0f, 1f)).height(4.dp)
+                                .background(p.pray)
+                        )
+                    }
                 }
             }
         }

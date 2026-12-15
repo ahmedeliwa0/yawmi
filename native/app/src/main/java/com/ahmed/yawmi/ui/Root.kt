@@ -2,11 +2,17 @@ package com.ahmed.yawmi.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -41,6 +47,7 @@ import com.ahmed.yawmi.ui.screens.SearchScreen
 import com.ahmed.yawmi.ui.screens.StatsScreen
 import com.ahmed.yawmi.ui.screens.HabitsAdminScreen
 import com.ahmed.yawmi.ui.screens.SettingsScreen
+import com.ahmed.yawmi.ui.theme.DisplayFont
 import com.ahmed.yawmi.ui.theme.LocalPal
 
 private const val STUDY_PACKAGE = "com.ahmedeliwa.mzakra"
@@ -75,12 +82,32 @@ fun Root(vm: MainVm, onExit: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { vm.goTab("pray") }) {
-                    Icon(Icons.Filled.Home, contentDescription = "الرئيسية", tint = p.ink2)
+                Box(
+                    Modifier.size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(p.surface)
+                        .border(1.dp, p.line, RoundedCornerShape(10.dp))
+                        .clickable { vm.goTab("wird") },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Home,
+                        contentDescription = "الرئيسية",
+                        tint = p.ink2,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
+                Spacer(Modifier.size(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("يومي", color = p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(Dates.longDate(Dates.todayKey()), color = p.ink2, fontSize = 12.sp)
+                    Text(
+                        "يومي",
+                        color = p.ink,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = DisplayFont,
+                        lineHeight = 30.sp
+                    )
+                    Text(Dates.longDate(Dates.todayKey()), color = p.ink2, fontSize = 13.sp)
                 }
                 Box {
                     IconButton(onClick = { vm.openMenu() }) {
