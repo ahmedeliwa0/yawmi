@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ahmed.yawmi.data.Auth
+import com.ahmed.yawmi.domain.Camp
 import com.ahmed.yawmi.domain.Dates
 import com.ahmed.yawmi.ui.Empty
 import com.ahmed.yawmi.ui.Head
@@ -39,6 +41,7 @@ import com.ahmed.yawmi.ui.YBtn
 import com.ahmed.yawmi.ui.YCard
 import com.ahmed.yawmi.ui.YField
 import com.ahmed.yawmi.ui.theme.LocalPal
+import kotlin.math.roundToInt
 import java.io.File
 
 /* الاتصال، المزامنة، الاستخدام، المصادر، والأماكن — the five pages that were still missing. */
@@ -223,44 +226,107 @@ fun FeedsScreen(vm: MainVm) {
     }
 }
 
-/** الأماكن: كل رحلة بمسافتها ووقتها، والخرائط بتفتح في تطبيق الخرايط. */
+/** الأماكن = «أنا فين دلوقتي» زي الويب: متوسط الأسبوع ودلته، وصفوف، وتلات أزرار بتنقلك. */
 @Composable
 fun WhereScreen(vm: MainVm) {
     val p = LocalPal.current
-    val ctx = LocalContext.current
     val today = Dates.todayKey()
-    val from = Dates.addDays(today, -120)
-    val trips by remember(from, today) { vm.tripRange(from, today) }.collectAsState(initial = emptyList())
-    Page("الأماكن", p.spend) {
-        YCard(accent = p.spend) {
-            Head("الرحلات", "${trips.size}", p.spend)
-            val km = trips.sumOf { it.km }
-            val mins = trips.sumOf { it.minutes }
-            Text(
-                "${Dates.num(km)} كم في ${trips.map { it.dayKey }.distinct().size} يوم · ${mins / 60} س ${mins % 60} د",
-                color = p.ink2, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp)
-            )
-            if (trips.isEmpty()) Empty("مفيش رحلات متسجلة.")
-            trips.sortedByDescending { it.dayKey }.forEach { t ->
-                Line {
-                    Column(Modifier.weight(1f)) {
-                        Text(Dates.longDate(t.dayKey), color = p.ink, fontSize = 14.sp)
+    val from = Dates.addDays(today, -30)
+
+    val prayers by remember(from, today) { vm.prayersRange(from, today) }.collectAsState(initial = emptyList())
+    val wird by remember(from, today) { vm.wirdRange(from, today) }.collectAsState(initial = emptyList())
+    val tasks by remember(from, today) { vm.taskRange(from, today) }.collectAsState(initial = emptyList())
+    val habits by remember { vm.habits() }.collectAsState(initial = emptyList())
+    val logs by remember { vm.allHabitLogs() }.collectAsState(initial = emptyList())
+    val goals by remember { vm.goals() }.collectAsState(initial = emptyList())
+    val camp by remember { vm.camp() }.collectAsState(initial = null)
+
+    val scores = remember(prayers, wird, tasks, habits, logs, from) {
+        dayScores(from, today, prayers, wird, tasks, habits, logs)
+    }
+    fun keys(days: Int, offset: Int) = (0 until days).map { Dates.addDays(today, -(it + offset).toLong()) }
+    fun avgOf(ks: List<String>): Int? {
+        val v = ks.mapNotNull { scores[it] }
+        return if (v.isEmpty()) null else v.average().roundToInt()
+    }
+    val a7 = avgOf(keys(7, 0))
+    val p7 = avgOf(keys(7, 7))
+    val a30 = avgOf(keys(30, 0))
+    val tracked30 = keys(30, 0).count { scores.containsKey(it) }
+    val done7 = tasks.count { it.dayKey in keys(7, 0) && it.done }
+    val total7 = tasks.count { it.dayKey in keys(7, 0) }
+    val pray7 = prayers.count { it.dayKey in keys(7, 0) && it.done }
+    val delta = if (a7 != null && p7 != null) a7 - p7 else null
+
+    val openGoals = goals.filter { it.doneAt == null }
+    val stalled = openGoals.map { g ->
+        g to (Dates.parse(today).toEpochDay() - Dates.parse(g.start).toEpochDay()).toInt()
+    }.filter { it.second >= 7 }.sortedByDescending { it.second }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        YCard(accent = p.task) {
+            Head("أنا فين دلوقتي", null, p.task)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (a7 == null) "—" else "$a7",
+                    color = p.ink, fontSize = 46.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = com.ahmed.yawmi.ui.theme.DisplayFont, lineHeight = 46.sp
+                )
+                Text("%", color = p.ink2, fontSize = 22.sp, modifier = Modifier.padding(start = 2.dp, bottom = 10.dp))
+                Spacer(Modifier.size(16.dp))
+                Column {
+                    Text(
+                        "متوسط درجة اليوم (مهام + صلاة) · آخر 7 أيام",
+                        color = p.muted, fontSize = 13.sp
+                    )
+                    if (delta != null) {
                         Text(
-                            "${Dates.num(t.km)} كم · ${t.minutes} دقيقة · ${t.startAt}–${t.endAt}",
-                            color = p.muted, fontSize = 12.sp
+                            when {
+                                delta == 0 -> "زي الأسبوع اللي قبله"
+                                delta > 0 -> "▲ أحسن بـ $delta نقطة من الأسبوع اللي قبله"
+                                else -> "▼ أقل بـ ${-delta} نقطة من الأسبوع اللي قبله"
+                            },
+                            color = if (delta >= 0) p.good else p.danger,
+                            fontSize = 13.sp
                         )
                     }
-                    YBtn("الخريطة", {
-                        try {
-                            ctx.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${t.km}+km+ride"))
-                            )
-                        } catch (e: Exception) {
-                        }
-                    }, color = p.spend)
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            StatLine("درجة آخر 30 يوم", (if (a30 == null) "—" else "$a30%") + " · $tracked30 من 30 مسجل")
+            StatLine("المهام (آخر 7 أيام)", "$done7 من $total7")
+            StatLine("الصلوات (آخر 7 أيام)", "$pray7 من ${keys(7, 0).count { it <= today } * 5}")
+            NavLine("مهام متراكمة", "${tasks.count { !it.done && it.dayKey < today }}") { vm.goTab("tasks") }
+            if (camp != null) {
+                val c = camp!!
+                NavLine("المعسكر", "يوم ${Camp.dayNo(c, today).coerceIn(1, c.days)} من ${c.days}") { vm.go("camp") }
+            }
+            NavLine("أهداف واقفة من 7+ أيام", "${stalled.size}") { vm.go("glow") }
+            if (stalled.isNotEmpty()) {
+                Text(
+                    "أقدمهم: ${stalled.first().first.text} · من ${stalled.first().second} يوم",
+                    color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun NavLine(label: String, value: String, onClick: () -> Unit) {
+    val p = LocalPal.current
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text("$value ‹", color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -276,4 +342,14 @@ private fun size(ctx: Context): String {
     } catch (e: Exception) {
     }
     return if (bytes < 1024 * 1024) "${bytes / 1024} كيلو" else String.format(java.util.Locale.US, "%.1f", bytes / 1048576.0) + " ميجا"
+}
+
+@Composable
+private fun StatLine(label: String, value: String?) {
+    val p = LocalPal.current
+    if (value == null) return
+    Line {
+        Text(label, color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(value, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
 }
