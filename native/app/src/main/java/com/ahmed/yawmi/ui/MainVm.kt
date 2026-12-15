@@ -353,6 +353,13 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         db.dayDao().setCash(dayKey, v, System.currentTimeMillis())
     }
 
+    fun setReview(e: Int?, m: Int?, f: Int?) = io {
+        db.dayDao().ensure(DayEntity(dayKey))
+        db.dayDao().setRv(dayKey, e, m, f, System.currentTimeMillis())
+    }
+
+    fun dayFlowRange(from: String, to: String): Flow<List<DayEntity>> = db.dayDao().range(from, to)
+
     fun addTrip(km: Double, minutes: Int) {
         if (km <= 0) return
         io {

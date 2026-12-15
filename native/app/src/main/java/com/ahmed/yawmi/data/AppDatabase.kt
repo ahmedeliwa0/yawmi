@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SettingsEntity::class, NoteEntity::class, GoalEntity::class, CampEntity::class,
         CampLogEntity::class, ApptEntity::class, MomentEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -87,9 +87,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** مراجعة اليوم (energy, mood, focus) arrived after لحظات. */
+        val MIG_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE days ADD COLUMN rvE INTEGER")
+                db.execSQL("ALTER TABLE days ADD COLUMN rvM INTEGER")
+                db.execSQL("ALTER TABLE days ADD COLUMN rvF INTEGER")
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, "yawmi.db")
-                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4, MIG_4_5, MIG_5_6)
+                .addMigrations(MIG_1_2, MIG_2_3, MIG_3_4, MIG_4_5, MIG_5_6, MIG_6_7)
                 .build()
                 .also { instance = it }
         }

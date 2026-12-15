@@ -8,7 +8,11 @@ import androidx.room.PrimaryKey
 data class DayEntity(
     @PrimaryKey val key: String,
     val cash: Double? = null,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    // مراجعة اليوم: الطاقة والمزاج والتركيز، من ١ لـ ٥
+    val rvE: Int? = null,
+    val rvM: Int? = null,
+    val rvF: Int? = null
 )
 
 @Entity(tableName = "tasks")

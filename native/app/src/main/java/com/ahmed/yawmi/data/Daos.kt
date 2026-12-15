@@ -26,6 +26,9 @@ interface DayDao {
 
     @Query("UPDATE days SET cash = :cash, updatedAt = :ts WHERE key = :k")
     suspend fun setCash(k: String, cash: Double?, ts: Long)
+
+    @Query("UPDATE days SET rvE = :e, rvM = :m, rvF = :f, updatedAt = :ts WHERE key = :k")
+    suspend fun setRv(k: String, e: Int?, m: Int?, f: Int?, ts: Long)
 }
 
 @Dao

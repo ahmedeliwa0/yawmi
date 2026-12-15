@@ -161,6 +161,7 @@ fun StatsScreen(vm: MainVm) {
     val habits by remember { vm.habits() }.collectAsState(initial = emptyList())
     val logs by remember { vm.allHabitLogs() }.collectAsState(initial = emptyList())
     val goals by remember { vm.goals() }.collectAsState(initial = emptyList())
+    val dayRows by remember(from, to) { vm.dayFlowRange(from, to) }.collectAsState(initial = emptyList())
 
     val scores = remember(prayers, wird, tasks, habits, logs, from, to) {
         dayScores(from, to, prayers, wird, tasks, habits, logs)
@@ -465,9 +466,32 @@ fun StatsScreen(vm: MainVm) {
         }
 
         // ---- mood + energy ----
-        YCard(accent = p.camp) {
-            Head("الطاقة والمزاج والتركيز", "آخر ٣٠ يوم · التقييم من ١ لـ ٥", null)
-            Empty("سجّل مراجعة يومك وهيظهر الرسم هنا.")
+        run {
+            val withRv = dayRows.filter { it.rvE != null || it.rvM != null || it.rvF != null }
+            fun avgOf(pick: (com.ahmed.yawmi.data.DayEntity) -> Int?): String {
+                val vals = withRv.mapNotNull(pick)
+                return if (vals.isEmpty()) "-" else String.format(java.util.Locale.US, "%.1f", vals.average())
+            }
+            YCard(accent = p.camp) {
+                Head("الطاقة والمزاج والتركيز", "التقييم من ١ لـ ٥", null)
+                if (withRv.isEmpty()) {
+                    Empty("سجّل مراجعة يومك من شاشة اليوم وهيظهر هنا.")
+                } else {
+                    Odo(
+                        listOf(
+                            avgOf { it.rvE } to "الطاقة",
+                            avgOf { it.rvM } to "المزاج",
+                            avgOf { it.rvF } to "التركيز"
+                        ),
+                        p.camp
+                    )
+                    Text(
+                        "${withRv.size} يوم فيه مراجعة في الفترة",
+                        color = p.muted,
+                        fontSize = 12.sp
+                    )
+                }
+            }
         }
 
         // ---- commitment map ----

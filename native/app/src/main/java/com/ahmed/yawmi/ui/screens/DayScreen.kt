@@ -119,6 +119,7 @@ fun DayScreen(vm: MainVm) {
     ) {
         item { DateCard(vm, k) }
         item { ScoreCard(score, tracked, prayN, wdN, doneH, active.size) }
+        item { ReviewCard(vm, k) }
         item { SubTabs(vm) }
         item {
             when (vm.tab) {
@@ -825,4 +826,49 @@ private fun showTime(ctx: Context, current: String, onSet: (String) -> Unit) {
     TimePickerDialog(ctx, { _, hh, mm ->
         onSet(Dates.p2(hh) + ":" + Dates.p2(mm))
     }, h, m, true).show()
+}
+
+/** مراجعة يومك: الطاقة والمزاج والتركيز من ١ لـ ٥ — نفس اللي صفحة المراجعة في الويب بتسجله. */
+@Composable
+private fun ReviewCard(vm: MainVm, k: String) {
+    val p = LocalPal.current
+    val day by remember(k) { vm.dayFlow(k) }.collectAsState(initial = null)
+    YCard(accent = p.log) {
+        Head(
+            "مراجعة يومك",
+            if (day?.rvE == null && day?.rvM == null && day?.rvF == null) "لسه" else "مسجلة",
+            p.log
+        )
+        RvRow("الطاقة", day?.rvE, p.pray) { vm.setReview(it, day?.rvM, day?.rvF) }
+        RvRow("المزاج", day?.rvM, p.accent) { vm.setReview(day?.rvE, it, day?.rvF) }
+        RvRow("التركيز", day?.rvF, p.funColor) { vm.setReview(day?.rvE, day?.rvM, it) }
+    }
+}
+
+@Composable
+private fun RvRow(label: String, value: Int?, color: Color, onPick: (Int?) -> Unit) {
+    val p = LocalPal.current
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(label, color = p.ink2, fontSize = 14.sp, modifier = Modifier.width(58.dp))
+        (1..5).forEach { n ->
+            val on = value == n
+            Box(
+                Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
+                    .background(if (on) color else p.sunk)
+                    .clickable { onPick(if (on) null else n) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "$n",
+                    color = if (on) p.accentInk else p.ink2,
+                    fontSize = 13.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal
+                )
+            }
+        }
+    }
 }
