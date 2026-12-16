@@ -72,7 +72,7 @@ function reviewView(){
   var delta='';
   if(A.avg!=null&&P.avg!=null){
     var dd=Math.round(A.avg-P.avg);
-    delta='<div class="delta '+(dd>=0?'up':'down')+' num">'+(dd===0?'زي '+W.prev:(dd>0?'▲ أحسن بـ '+dd+' نقطة':'▼ أقل بـ '+Math.abs(dd)+' نقطة')+' من '+W.prev)+'</div>';
+    delta='<span class="delta '+(dd>=0?'up':'down')+' num">'+(dd===0?'زي '+W.prev:(dd>0?'▲ أحسن بـ '+dd:'▼ أقل بـ '+Math.abs(dd))+' من '+W.prev)+'</span>';
   }
   var tg=0, pgl=0;
   keys.forEach(function(k){var g=gw(k); pgl+=g.pray; tg+=g.taskRate});
@@ -80,16 +80,17 @@ function reviewView(){
   if(mode==='month'||mode==='year'){var MG=gRes(mode,mode==='month'?ui.eAnchor.slice(0,7):ui.eAnchor.slice(0,4)); if(MG.explicit){pgl=Math.min(5,MG.v.pray); tg=Math.min(100,MG.v.taskRate)}}
   var PP=prayProg(A,keys,pgl);
   var tPct=A.total?A.done/A.total*100:0;
-  h+='<div class="card"><div class="score-head"><div class="big num">'+(A.avg==null?'—':Math.round(A.avg))+'<small>%</small></div><div><div class="lvl">'+(A.avg==null?'مفيش بيانات':lvl(A.avg))+'</div><div class="muted" style="font-size:13px;margin:4px 0 2px">متوسط درجة اليوم (مهام + صلاة)</div>'+delta+'</div></div>'+
-    '<div class="meters">'+
+  h+='<div class="card"><div class="yc-hd"><b>درجة اليوم</b><span>متوسط مهام + صلاة</span></div>'+
+    '<div class="yc-big"><b class="num">'+(A.avg==null?'—':Math.round(A.avg))+'%</b><span class="lvl">'+(A.avg==null?'مفيش بيانات':lvl(A.avg))+'</span>'+delta+'</div>'+
+    '<div class="yc-2m">'+
     meter('المهام','--task',A.total?A.done+' من '+A.total+' (هدفك '+tg+'%)':'مفيش مهام',tPct)+
     meter('الصلاة','--pc-pray',PP.txt,PP.pct)+'</div></div>';
 
-  h+='<button class="card mcard" data-act="emoms"><span class="mc-h"><span class="fold-t"><b>لحظات مثيرة</b></span><i class="chev" aria-hidden="true">‹</i></span><span class="big num" style="display:block;margin-top:6px">'+momsIn(keys).length+'</span></button>';
+  h+='<button class="card yc-row" data-act="emoms"><b>لحظات مثيرة</b><span class="num">'+momsIn(keys).length+'</span><i class="chev" aria-hidden="true">‹</i></button>';
 
   var gs=chartGroups(mode,ui.eAnchor), si=scoreItems(gs);
-  h+='<div class="card chartbox"><h2>درجة الإنجاز (مهام + صلاة) '+(mode==='year'?'شهر بشهر':'يوم بيوم')+'</h2>'+
-    proChart('score',si,{max:100,ticks:[0,50,100],fmt:function(t){return t+'%'},color:'--score',aria:'إنجاز المهام',h:190,sel:defSel(gs,si,mode,ui.eAnchor),legend:'<span><i class="dot" style="background:var(--score)"></i>'+(mode==='year'?'متوسط الشهر':'تحقيق اليوم')+'</span><span>100% = حققت هدف المهام والصلاة</span>'})+'</div>';
+  h+='<div class="card chartbox"><div class="yc-hd"><b>درجة الإنجاز</b><span>'+(mode==='year'?'شهر بشهر':'يوم بيوم')+'</span></div>'+
+    proChart('score',si,{max:100,ticks:[0,50,100],fmt:function(t){return t+'%'},color:'--score',aria:'إنجاز المهام',h:150,sel:defSel(gs,si,mode,ui.eAnchor)})+'</div>';
 
   h+=prayReview(A,P,mode);
   h+=glowReview(A,P,mode);

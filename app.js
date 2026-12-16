@@ -1958,7 +1958,7 @@ function review(P) {
       if (l) n++;
       c += '<i title="' + k + '" style="border-radius:3px;background:' + (l ? "color-mix(in srgb,var(--accent) " + l * 25 + "%,transparent)" : "var(--grid)") + (k === tk ? ";outline:1px solid var(--ink2)" : "") + '"></i>';
     }
-    return '<div class="card"><h2>خريطة الالتزام <small class="num">' + n + ' يوم نشط في 18 أسبوع</small></h2><div style="overflow-x:auto;direction:ltr"><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);grid-auto-columns:14px;gap:3px;width:max-content">' + c + '</div></div><div class="muted" style="font-size:12px;margin-top:8px">الصلاة + الورد والأذكار + العادات</div></div>';
+    return '<div class="card"><div class="yc-hd"><b>خريطة الالتزام</b><span class="num">' + n + ' يوم نشط · 18 أسبوع</span></div><div style="overflow-x:auto;direction:ltr"><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);grid-auto-columns:14px;gap:3px;width:max-content">' + c + '</div></div><div class="muted" style="font-size:11.5px;margin-top:6px">الصلاة + الورد والأذكار + العادات</div></div>';
   }
   function moodReview() {
     var tk = P.todayKey(), S = [["e", "الطاقة", "--score"], ["m", "المزاج", "--pc"], ["f", "التركيز", "--glow"]], cnt = 0, sv = "";
@@ -1979,10 +1979,10 @@ function review(P) {
       s.push(c ? (sum / c).toFixed(1) : "-");
       sv += '<path d="' + pth + '" fill="none" stroke="var(' + s[2] + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
     });
-    if (!cnt) return '<div class="card"><h2>الطاقة والمزاج والتركيز</h2><div class="empty">سجّل مراجعة يومك وهيظهر الرسم هنا.</div></div>';
+    if (!cnt) return '<div class="card"><div class="yc-hd"><b>الطاقة والمزاج والتركيز</b><span>آخر 30 يوم</span></div><div class="yc-ln">سجّل مراجعة يومك وهيظهر الرسم هنا.</div></div>';
     var g = "";
     for (var j = 1; j <= 5; j++) g += '<line x1="5" x2="295" y1="' + (110 - (j - 1) * 25) + '" y2="' + (110 - (j - 1) * 25) + '" stroke="var(--grid)"/>';
-    return '<div class="card"><h2>الطاقة والمزاج والتركيز <small class="num">آخر 30 يوم · التقييم من 1 لـ 5</small></h2><div style="direction:ltr"><svg viewBox="0 0 300 120" width="100%" role="img" aria-label="الطاقة والمزاج والتركيز">' + g + sv + '</svg></div><div class="row" style="gap:14px;margin-top:8px;font-size:13px">' + S.map(function(s) {
+    return '<div class="card"><div class="yc-hd"><b>الطاقة والمزاج والتركيز</b><span>آخر 30 يوم · من 1 لـ 5</span></div><div style="direction:ltr"><svg viewBox="0 0 300 120" width="100%" role="img" aria-label="الطاقة والمزاج والتركيز">' + g + sv + '</svg></div><div class="row" style="gap:12px;margin-top:4px;font-size:12.5px">' + S.map(function(s) {
       return '<span><i class="dot" style="background:var(' + s[2] + ')"></i> ' + s[1] + ' <b class="num">' + s[3] + "</b></span>";
     }).join("") + "</div></div>";
   }
@@ -1996,9 +1996,9 @@ function pray(P) {
   }
   function prayPage0(k, d) {
     var n = P.prayN(d), PT = P.ptimes(k);
-    var h = '<div class="card"><h2>الصلوات <small class="num">' + n + " من 5</small></h2>" + P.nextP(k, PT) + '<div class="track" style="margin-bottom:4px"><span style="width:' + n / 5 * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + P.PR.map(function(p) {
+    var h = '<div class="card yc-pc"><div class="yc-hd"><b>الصلوات</b><span class="num">' + n + " من 5</span></div>" + P.nextP(k, PT) + '<ul class="list prl">' + P.PR.map(function(p) {
       var on = !!(d.pray && d.pray[p[0]]);
-      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglepray" data-arg="' + p[0] + '" aria-label="' + p[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + p[1] + '</span><span class="meta num">' + P.pf(PT[p[0]]) + (on ? " · تمت" : "") + "</span></li>";
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglepray" data-arg="' + p[0] + '" aria-label="' + p[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + p[1] + '</span><span class="meta num">' + P.pf(PT[p[0]]) + "</span></li>";
     }).join("") + "</ul></div>";
     h += wirdCard(k, d);
     var ws = P.weekStart(k), tot = 0, row = "", wk = [];
@@ -2008,7 +2008,7 @@ function pray(P) {
       wk.push(dk);
       row += '<button class="dc' + (dk === P.todayKey() ? " today" : "") + '" data-act="openday" data-arg="' + dk + '" aria-pressed="' + (dk === k) + '" aria-label="' + P.longDate(dk) + '"><span class="w">' + P.WDS[i] + '</span><span class="d num">' + c + '</span><span class="bar"><i style="width:' + c / 5 * 100 + '%;background:var(--pc)"></i></span></button>';
     }
-    h += '<div class="card"><h2>الأسبوع <small class="num">' + tot + " من " + (P.elapsedN(wk) || 7) * 5 + ' صلاة</small></h2><div class="daysrow">' + row + "</div></div>";
+    h += '<div class="card yc-pc"><div class="yc-hd"><b>الأسبوع</b><span class="num">' + tot + " من " + (P.elapsedN(wk) || 7) * 5 + ' صلاة</span></div><div class="daysrow">' + row + "</div></div>";
     return h;
   }
   function wirdCard(k, d) {
@@ -2016,9 +2016,9 @@ function pray(P) {
     var rows = P.WRD.map(function(w) {
       var on = !!(d.wd && d.wd[w[0]]), tv = WRv[w[0]] || "";
       if (tv) anyT = true;
-      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglewd" data-arg="' + w[0] + '" aria-label="' + w[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + w[1] + '</span><input type="time" class="wrt' + (tv ? " has" : "") + '" id="wrt-' + w[0] + '" data-wr="' + w[0] + '" value="' + P.esc(tv) + '" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير ' + w[1] + '"><span class="meta">' + (on ? "تم" : "") + "</span></li>";
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglewd" data-arg="' + w[0] + '" aria-label="' + w[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + w[1] + '</span><input type="time" class="wrt' + (tv ? " has" : "") + '" id="wrt-' + w[0] + '" data-wr="' + w[0] + '" value="' + P.esc(tv) + '" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير ' + w[1] + '"></li>';
     }).join("");
-    return '<div class="card"><h2>الورد والأذكار <small class="num">' + n + " من " + P.WRD.length + '</small></h2><div class="track" style="margin-bottom:4px"><span style="width:' + n / P.WRD.length * 100 + '%;background:var(--pc)"></span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:8px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
+    return '<div class="card yc-pc"><div class="yc-hd"><b>الورد والأذكار</b><span class="num">' + n + " من " + P.WRD.length + '</span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:6px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
   }
   return { prayPage, prayPage0, wirdCard };
 }
@@ -2270,8 +2270,8 @@ function carry(P) {
       return mode === "month" ? P.rangeLabel(g, P.addDays(g, 6)) : mode === "year" ? P.MONTHS[+g.slice(5, 7) - 1] : P.shortD(g);
     };
     var op = !!P.ui.carryOpen;
-    var h = '<div class="card"><button class="fold" data-act="carrytog" aria-expanded="' + op + '" style="padding:0 0 4px"><span class="fold-t"><b>المهام المتراكمة</b><small class="num">' + und + " من " + tot + '</small></span><i class="chev' + (op ? " open" : "") + '">‹</i></button><div class="muted" style="font-size:13px;margin-bottom:8px">اتأجّلت: ' + mvd + " · لسه مفتوحة: " + open + (op ? "" : " · اضغط لعرض التفاصيل") + "</div>";
-    if (mode !== "day" && ord.length > 1) h += ord.map(function(g) {
+    var h = '<div class="card"><button class="fold" data-act="carrytog" aria-expanded="' + op + '" style="padding:0"><span class="fold-t"><b>المهام المتراكمة</b><small class="num">' + und + " من " + tot + " · اتأجّلت " + mvd + " · لسه مفتوحة " + open + '</small></span><i class="chev' + (op ? " open" : "") + '">‹</i></button>';
+    if (op && mode !== "day" && ord.length > 1) h += ord.map(function(g) {
       return P.meter(lab(g), "--task", grp[g] + " مهمة", mx ? grp[g] / mx * 100 : 0);
     }).join("");
     if (op) {
@@ -2333,13 +2333,13 @@ function sleep(P) {
   }
   function sleepReview(keys, pkeys, mode) {
     var S = sleepTot(keys), P2 = sleepTot(pkeys);
-    if (!S.n) return '<div class="card"><h2>النوم</h2><div class="empty">مفيش نوم متسجل في الفترة دي.</div></div>';
+    if (!S.n) return '<div class="card"><div class="yc-hd"><b>النوم</b><span>مفيش نوم متسجل في الفترة دي</span></div></div>';
     var av = S.t / S.n, d = "";
     if (P2.n && mode !== "day") {
       var df = av - P2.t / P2.n;
-      if (Math.abs(df) >= 6e4) d = '<small class="num" style="color:var(' + (df > 0 ? "--pc-pray" : "--danger") + ')">' + (df > 0 ? "+" : "−") + P2.dur(Math.abs(df)) + "</small>";
+      if (Math.abs(df) >= 6e4) d = ' · <span class="delta ' + (df > 0 ? "up" : "down") + '">' + (df > 0 ? "+" : "−") + P2.dur(Math.abs(df)) + "</span>";
     }
-    return '<div class="card"><h2>النوم</h2><ul class="list"><li><span class="tx">إجمالي النوم</span><span class="meta num" style="font-size:16px;color:var(--ink)">' + P2.dur(S.t) + "</span></li>" + (mode === "day" ? "" : '<li><span class="tx">متوسط الليلة <small class="num">' + S.n + " ليلة</small></span>" + d + '<span class="meta num" style="font-size:16px;color:var(--ink)">' + P2.dur(av) + "</span></li>") + "</ul></div>";
+    return '<div class="card"><div class="yc-hd"><b>النوم</b><span class="num">' + S.n + ' ليلة</span></div><div class="yc-ln num">إجمالي <b>' + P2.dur(S.t) + "</b>" + (mode === "day" ? "" : " · متوسط الليلة <b>" + P2.dur(av) + "</b>" + d) + "</div></div>";
   }
   return { openSleep, slTxt, sleepBox, sleepTot, sleepReview };
 }
@@ -6906,7 +6906,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.106" };
+  var APP_VER = { name: "0.1.108" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -7729,14 +7729,17 @@ function campActions(P) {
   function funReview(A, P, mode) {
     var W = PW(mode), cmp = "";
     if ((A.bikeKm > 0 || P.bikeKm > 0) && hasP(P)) cmp = cmpTxt(r2(A.bikeKm - P.bikeKm), "كم", W);
-    var gs = chartGroups(mode, ui.eAnchor), items = funItems(gs), mk = 0;
-    items.forEach(function(i) {
-      if (i.v > mk) mk = i.v;
-    });
-    var maxY = niceMax(mk, 10);
-    return '<div class="card fun chartbox"><h2>الرحلات 🚲 <small class="num">' + A.rides + " " + rideW(A.rides) + " في " + A.bikeDays + ' يوم</small></h2><div class="odo num"><div><b>' + num(A.bikeKm) + "</b><span>كيلو في " + W.per + "</span></div><div><b>" + (A.bikeMin ? hrs(A.bikeMin) : "0 س") + "</b><span>ساعات الركوب</span></div><div><b>" + speed(A.bikeKmT, A.bikeMin) + "</b><span>متوسط السرعة (كم/س)" + (A.bikeKmT < A.bikeKm ? " · للرحلات اللي ليها وقت" : "") + "</span></div></div>" + (cmp ? '<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">' + cmp + "</div>" : "") + proChart("fun", items, { max: maxY, ticks: [0, maxY / 2, maxY], fmt: function(t) {
-      return num(t);
-    }, color: "--fun", aria: "كيلومترات الرحلات", h: 190, sel: defSel(gs, items, mode, ui.eAnchor), legend: '<span><i class="dot" style="background:var(--fun)"></i>' + (mode === "year" ? "كيلومترات كل شهر" : "كيلومترات كل يوم") + "</span>" }) + "</div>";
+    var h = '<div class="card fun"><div class="yc-hd"><b>الرحلات 🚲</b><span class="num">' + A.rides + " " + rideW(A.rides) + " في " + A.bikeDays + ' يوم</span></div><div class="yc-ln num"><b>' + num(A.bikeKm) + "</b> كم في " + W.per + " · وقت الركوب <b>" + (A.bikeMin ? hrs(A.bikeMin) : "0 د") + "</b> · متوسط <b>" + speed(A.bikeKmT, A.bikeMin) + "</b> كم/س" + (cmp ? ' · <span class="delta num">' + cmp + "</span>" : "") + "</div>";
+    if (mode === "month" || mode === "year") {
+      var gs = chartGroups(mode, ui.eAnchor), items = funItems(gs), mk = 0;
+      items.forEach(function(i) {
+        if (i.v > mk) mk = i.v;
+      });
+      h += '<div class="chartbox" style="margin-top:12px">' + proChart("fun", items, { max: niceMax(mk, 10), ticks: [0, niceMax(mk, 10) / 2, niceMax(mk, 10)], fmt: function(t) {
+        return num(t);
+      }, color: "--fun", aria: "كيلومترات الرحلات", h: 120, sel: defSel(gs, items, mode, ui.eAnchor) }) + "</div>";
+    }
+    return h + "</div>";
   }
   function prayReview(A, P, mode) {
     var W = PW(mode), cmp = "", cnt = {}, full = 0;
@@ -7761,13 +7764,19 @@ function campActions(P) {
       });
     });
     if ((tot > 0 || ptot > 0) && hasP(P)) cmp = cmpTxt(tot - ptot, "صلاة", W);
-    var rows = PR2.map(function(x) {
-      return meter2(x[1], "--pc-pray", cnt[x[0]] + " من " + ne, cnt[x[0]] / ne * 100);
+    var single = mode === "day";
+    var tiles = PR2.map(function(x) {
+      var v = cnt[x[0]], on = single ? v > 0 : v >= ne;
+      return '<div class="yc-t' + (on ? " on" : "") + '"><span>' + x[1] + '</span><b class="num">' + (single ? v ? "✓" : "—" : v + " من " + ne) + "</b></div>";
     }).join("");
-    var gs = chartGroups(mode, ui.eAnchor), items = prayItems(gs);
-    return '<div class="card pr chartbox"><h2>الصلاة <small class="num">' + tot + " من " + max + ' صلاة</small></h2><div class="odo num"><div><b>' + tot + "</b><span>صلاة في " + W.per + "</span></div><div><b>" + Math.round(tot / max * 100) + "%</b><span>نسبة الالتزام (من 5 يوميًا)</span></div><div><b>" + full + "</b><span>يوم اتصلّي فيه الخمسة</span></div></div>" + (cmp ? '<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">' + cmp + "</div>" : "") + proChart("pray", items, { max: 5, ticks: [0, 5], fmt: function(t) {
-      return t;
-    }, color: "--pc-pray", aria: "الصلوات", h: 170, sel: defSel(gs, items, mode, ui.eAnchor), legend: '<span><i class="dot" style="background:var(--pc-pray)"></i>' + (mode === "year" ? "متوسط الصلوات في اليوم (من 5)" : "صلوات كل يوم (من 5)") + "</span>" }) + '<div class="meters" style="margin-top:14px">' + rows + "</div></div>";
+    var h = '<div class="card pr"><div class="yc-hd"><b>الصلاة</b><span class="num">' + W.per + '</span></div><div class="yc-ts">' + tiles + '</div><div class="yc-ln num"><b>' + tot + " من " + max + "</b> صلاة · <b>" + Math.round(tot / max * 100) + "%</b> التزام · <b>" + full + "</b> يوم تمام</div>" + (cmp ? '<div class="yc-cmp num">' + cmp + "</div>" : "");
+    if (mode === "month" || mode === "year") {
+      var gs = chartGroups(mode, ui.eAnchor), items = prayItems(gs);
+      h += '<div class="chartbox" style="margin-top:12px">' + proChart("pray", items, { max: 5, ticks: [0, 5], fmt: function(t) {
+        return t;
+      }, color: "--pc-pray", aria: "الصلوات", h: 120, sel: defSel(gs, items, mode, ui.eAnchor) }) + "</div>";
+    }
+    return h + "</div>";
   }
   function glowItems(gs) {
     return gs.map(function(g) {
@@ -7794,16 +7803,20 @@ function campActions(P) {
       return x.s <= last && (!c || c > last);
     }).length;
     var cmp = (done || pdone) && (hasP(P) || pdone) ? cmpTxt(done - pdone, "هدف", W) : "";
-    var gs = chartGroups(mode, ui.eAnchor), items = glowItems(gs), mk = 0;
-    items.forEach(function(i) {
-      if (i.v > mk) mk = i.v;
-    });
-    var maxY = niceMax(mk, 4);
-    return '<div class="card gl chartbox"><h2>Glow up ✨ <small class="num">' + done + " هدف اتحقق في " + W.per + '</small></h2><div class="odo num"><div><b>' + done + "</b><span>اتحقق في " + W.per + "</span></div><div><b>" + added + "</b><span>اتضاف في " + W.per + "</span></div><div><b>" + open + "</b><span>لسه مفتوح</span></div></div>" + (cmp ? '<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">' + cmp + "</div>" : "") + proChart("glow", items, { max: maxY, ticks: [0, maxY / 2, maxY], fmt: function(t) {
-      return num(t);
-    }, color: "--glow", aria: "Glow up", h: 170, sel: defSel(gs, items, mode, ui.eAnchor), legend: '<span><i class="dot" style="background:var(--glow)"></i>' + (mode === "year" ? "أهداف اتحققت كل شهر" : "أهداف اتحققت كل يوم") + "</span>" }) + '<div class="dh">اللي اتحقق في الفترة</div>' + (list.length ? '<ul class="glw">' + list.map(function(x) {
+    var h = '<div class="card gl"><div class="yc-hd"><b>Glow up ✨</b><span class="num">' + W.per + '</span></div><div class="yc-ln num"><b>' + done + "</b> اتحقق · <b>" + added + "</b> اتضاف · <b>" + open + "</b> لسه مفتوح" + (cmp ? ' · <span class="delta num">' + cmp + "</span>" : "") + "</div>";
+    if (mode === "month" || mode === "year") {
+      var gs = chartGroups(mode, ui.eAnchor), items = glowItems(gs), mk = 0;
+      items.forEach(function(i) {
+        if (i.v > mk) mk = i.v;
+      });
+      h += '<div class="chartbox" style="margin-top:12px">' + proChart("glow", items, { max: niceMax(mk, 4), ticks: [0, niceMax(mk, 4) / 2, niceMax(mk, 4)], fmt: function(t) {
+        return num(t);
+      }, color: "--glow", aria: "Glow up", h: 120, sel: defSel(gs, items, mode, ui.eAnchor) }) + "</div>";
+    }
+    h += '<div class="dh">اللي اتحقق في الفترة</div>' + (list.length ? '<ul class="glw yc-glw">' + list.map(function(x) {
       return '<li><span class="tx">' + esc(x.t) + '</span><span class="meta num">' + shortD(glowC(x)) + "</span></li>";
-    }).join("") + "</ul>" : '<div class="empty">مفيش أهداف اتحققت في الفترة دي.</div>') + "</div>";
+    }).join("") + "</ul>" : '<div class="yc-ln">مفيش أهداف اتحققت في الفترة دي.</div>');
+    return h + "</div>";
   }
   function spendReview(A, P, mode) {
     var W = PW(mode), cmp = "", maxD = 0;
@@ -7815,11 +7828,6 @@ function campActions(P) {
       if (v > maxD) maxD = v;
     });
     var avg = nd ? A.spend / nd : 0;
-    var gs = chartGroups(mode, ui.eAnchor), items = spendItems(gs), mv = 0;
-    items.forEach(function(i) {
-      if (i.v > mv) mv = i.v;
-    });
-    var maxY = niceMax(mv, 10);
     var rows = SPC2.filter(function(x) {
       return A.spendBy[x[0]];
     }).sort(function(a, b) {
@@ -7827,9 +7835,18 @@ function campActions(P) {
     }).map(function(x) {
       return meter2(x[1], "--spend", num(A.spendBy[x[0]]) + " جنيه", A.spendBy[x[0]] / A.spend * 100);
     }).join("");
-    return '<div class="card sp chartbox"><h2>المصروفات <small class="num">' + nd + ' يوم فيه مصروفات</small></h2><div class="odo num"><div><b>' + num(A.spend) + "</b><span>جنيه في " + W.per + "</span></div><div><b>" + num(r2(avg)) + "</b><span>متوسط يوم الصرف</span></div><div><b>" + num(maxD) + "</b><span>أعلى يوم</span></div></div>" + (cmp ? '<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">' + cmp + "</div>" : "") + proChart("spend", items, { max: maxY, ticks: [0, maxY / 2, maxY], fmt: function(t) {
-      return num(t);
-    }, color: "--spend", aria: "المصروفات", h: 190, sel: defSel(gs, items, mode, ui.eAnchor), legend: '<span><i class="dot" style="background:var(--spend)"></i>' + (mode === "year" ? "مصروفات كل شهر (جنيه)" : "مصروفات كل يوم (جنيه)") + "</span>" }) + (rows ? '<div class="meters" style="margin-top:14px">' + rows + "</div>" : "") + "</div>";
+    var h = '<div class="card sp"><div class="yc-hd"><b>المصروفات</b><span class="num">' + nd + ' يوم فيه مصروفات</span></div><div class="yc-ln num"><b>' + num(A.spend) + "</b> جنيه في " + W.per + " · متوسط <b>" + num(r2(avg)) + "</b> ج · أعلى يوم <b>" + num(maxD) + "</b> ج" + (cmp ? ' · <span class="delta num">' + cmp + "</span>" : "") + "</div>";
+    if (mode === "month" || mode === "year") {
+      var gs = chartGroups(mode, ui.eAnchor), items = spendItems(gs), mv = 0;
+      items.forEach(function(i) {
+        if (i.v > mv) mv = i.v;
+      });
+      h += '<div class="chartbox" style="margin-top:12px">' + proChart("spend", items, { max: niceMax(mv, 10), ticks: [0, niceMax(mv, 10) / 2, niceMax(mv, 10)], fmt: function(t) {
+        return num(t);
+      }, color: "--spend", aria: "المصروفات", h: 120, sel: defSel(gs, items, mode, ui.eAnchor) }) + "</div>";
+    }
+    h += rows ? '<div class="meters yc-m" style="margin-top:10px">' + rows + "</div>" : "";
+    return h + "</div>";
   }
   function agg(keys) {
     var r = { n: keys.length, tracked: 0, scoreSum: 0, pray: 0, done: 0, total: 0, per: [], bikeKm: 0, bikeKmT: 0, bikeMin: 0, rides: 0, bikeDays: 0, spend: 0, spendBy: {} };
@@ -8202,7 +8219,7 @@ function campActions(P) {
     var delta = "";
     if (A.avg != null && P.avg != null) {
       var dd = Math.round(A.avg - P.avg);
-      delta = '<div class="delta ' + (dd >= 0 ? "up" : "down") + ' num">' + (dd === 0 ? "زي " + W.prev : (dd > 0 ? "▲ أحسن بـ " + dd + " نقطة" : "▼ أقل بـ " + Math.abs(dd) + " نقطة") + " من " + W.prev) + "</div>";
+      delta = '<span class="delta ' + (dd >= 0 ? "up" : "down") + ' num">' + (dd === 0 ? "زي " + W.prev : (dd > 0 ? "▲ أحسن بـ " + dd : "▼ أقل بـ " + Math.abs(dd)) + " من " + W.prev) + "</span>";
     }
     var tg = 0, pgl = 0;
     keys.forEach(function(k) {
@@ -8221,12 +8238,12 @@ function campActions(P) {
     }
     var PP = prayProg(A, keys, pgl);
     var tPct = A.total ? A.done / A.total * 100 : 0;
-    h += '<div class="card"><div class="score-head"><div class="big num">' + (A.avg == null ? "—" : Math.round(A.avg)) + '<small>%</small></div><div><div class="lvl">' + (A.avg == null ? "مفيش بيانات" : lvl(A.avg)) + '</div><div class="muted" style="font-size:13px;margin:4px 0 2px">متوسط درجة اليوم (مهام + صلاة)</div>' + delta + '</div></div><div class="meters">' + meter2("المهام", "--task", A.total ? A.done + " من " + A.total + " (هدفك " + tg + "%)" : "مفيش مهام", tPct) + meter2("الصلاة", "--pc-pray", PP.txt, PP.pct) + "</div></div>";
-    h += '<button class="card mcard" data-act="emoms"><span class="mc-h"><span class="fold-t"><b>لحظات مثيرة</b></span><i class="chev" aria-hidden="true">‹</i></span><span class="big num" style="display:block;margin-top:6px">' + momsIn2(keys).length + "</span></button>";
+    h += '<div class="card"><div class="yc-hd"><b>درجة اليوم</b><span>متوسط مهام + صلاة</span></div><div class="yc-big"><b class="num">' + (A.avg == null ? "—" : Math.round(A.avg)) + '%</b><span class="lvl">' + (A.avg == null ? "مفيش بيانات" : lvl(A.avg)) + "</span>" + delta + '</div><div class="yc-2m">' + meter2("المهام", "--task", A.total ? A.done + " من " + A.total + " (هدفك " + tg + "%)" : "مفيش مهام", tPct) + meter2("الصلاة", "--pc-pray", PP.txt, PP.pct) + "</div></div>";
+    h += '<button class="card yc-row" data-act="emoms"><b>لحظات مثيرة</b><span class="num">' + momsIn2(keys).length + '</span><i class="chev" aria-hidden="true">‹</i></button>';
     var gs = chartGroups(mode, ui.eAnchor), si = scoreItems(gs);
-    h += '<div class="card chartbox"><h2>درجة الإنجاز (مهام + صلاة) ' + (mode === "year" ? "شهر بشهر" : "يوم بيوم") + "</h2>" + proChart("score", si, { max: 100, ticks: [0, 50, 100], fmt: function(t) {
+    h += '<div class="card chartbox"><div class="yc-hd"><b>درجة الإنجاز</b><span>' + (mode === "year" ? "شهر بشهر" : "يوم بيوم") + "</span></div>" + proChart("score", si, { max: 100, ticks: [0, 50, 100], fmt: function(t) {
       return t + "%";
-    }, color: "--score", aria: "إنجاز المهام", h: 190, sel: defSel(gs, si, mode, ui.eAnchor), legend: '<span><i class="dot" style="background:var(--score)"></i>' + (mode === "year" ? "متوسط الشهر" : "تحقيق اليوم") + "</span><span>100% = حققت هدف المهام والصلاة</span>" }) + "</div>";
+    }, color: "--score", aria: "إنجاز المهام", h: 150, sel: defSel(gs, si, mode, ui.eAnchor) }) + "</div>";
     h += prayReview(A, P, mode);
     h += glowReview(A, P, mode);
     h += spendReview(A, P, mode);

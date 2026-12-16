@@ -232,12 +232,13 @@ function cmpTxt(d,unit,W,sameWord?){
 function funReview(A,P,mode){
   var W=PW(mode), cmp='';
   if((A.bikeKm>0||P.bikeKm>0)&&hasP(P)) cmp=cmpTxt(r2(A.bikeKm-P.bikeKm),'كم',W);
-  var gs=chartGroups(mode,ui.eAnchor), items=funItems(gs), mk=0; items.forEach(function(i){if(i.v>mk) mk=i.v});
-  var maxY=niceMax(mk,10);
-  return '<div class="card fun chartbox"><h2>الرحلات 🚲 <small class="num">'+A.rides+' '+rideW(A.rides)+' في '+A.bikeDays+' يوم</small></h2>'+
-    '<div class="odo num"><div><b>'+num(A.bikeKm)+'</b><span>كيلو في '+W.per+'</span></div><div><b>'+(A.bikeMin?hrs(A.bikeMin):'0 س')+'</b><span>ساعات الركوب</span></div><div><b>'+speed(A.bikeKmT,A.bikeMin)+'</b><span>متوسط السرعة (كم/س)'+(A.bikeKmT<A.bikeKm?' · للرحلات اللي ليها وقت':'')+'</span></div></div>'+
-    (cmp?'<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">'+cmp+'</div>':'')+
-    proChart('fun',items,{max:maxY,ticks:[0,maxY/2,maxY],fmt:function(t){return num(t)},color:'--fun',aria:'كيلومترات الرحلات',h:190,sel:defSel(gs,items,mode,ui.eAnchor),legend:'<span><i class="dot" style="background:var(--fun)"></i>'+(mode==='year'?'كيلومترات كل شهر':'كيلومترات كل يوم')+'</span>'})+'</div>';
+  var h='<div class="card fun"><div class="yc-hd"><b>الرحلات 🚲</b><span class="num">'+A.rides+' '+rideW(A.rides)+' في '+A.bikeDays+' يوم</span></div>'+
+    '<div class="yc-ln num"><b>'+num(A.bikeKm)+'</b> كم في '+W.per+' · وقت الركوب <b>'+(A.bikeMin?hrs(A.bikeMin):'0 د')+'</b> · متوسط <b>'+speed(A.bikeKmT,A.bikeMin)+'</b> كم/س'+(cmp?' · <span class="delta num">'+cmp+'</span>':'')+'</div>';
+  if(mode==='month'||mode==='year'){
+    var gs=chartGroups(mode,ui.eAnchor), items=funItems(gs), mk=0; items.forEach(function(i){if(i.v>mk) mk=i.v});
+    h+='<div class="chartbox" style="margin-top:12px">'+proChart('fun',items,{max:niceMax(mk,10),ticks:[0,niceMax(mk,10)/2,niceMax(mk,10)],fmt:function(t){return num(t)},color:'--fun',aria:'كيلومترات الرحلات',h:120,sel:defSel(gs,items,mode,ui.eAnchor)})+'</div>';
+  }
+  return h+'</div>';
 }
 function prayReview(A,P,mode){
   var W=PW(mode), cmp='', cnt={}, full=0;
@@ -246,13 +247,23 @@ function prayReview(A,P,mode){
   PR.forEach(function(x){cnt[x[0]]=0});
   A.per.forEach(function(p){var c=p.d?prayN(p.d):0; if(c===5) full++; if(p.d&&p.d.pray) PR.forEach(function(x){if(p.d.pray[x[0]]) cnt[x[0]]++})});
   if((tot>0||ptot>0)&&hasP(P)) cmp=cmpTxt(tot-ptot,'صلاة',W);
-  var rows=PR.map(function(x){return meter(x[1],'--pc-pray',cnt[x[0]]+' من '+ne,cnt[x[0]]/ne*100)}).join('');
-  var gs=chartGroups(mode,ui.eAnchor), items=prayItems(gs);
-  return '<div class="card pr chartbox"><h2>الصلاة <small class="num">'+tot+' من '+max+' صلاة</small></h2>'+
-    '<div class="odo num"><div><b>'+tot+'</b><span>صلاة في '+W.per+'</span></div><div><b>'+Math.round(tot/max*100)+'%</b><span>نسبة الالتزام (من 5 يوميًا)</span></div><div><b>'+full+'</b><span>يوم اتصلّي فيه الخمسة</span></div></div>'+
-    (cmp?'<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">'+cmp+'</div>':'')+
-    proChart('pray',items,{max:5,ticks:[0,5],fmt:function(t){return t},color:'--pc-pray',aria:'الصلوات',h:170,sel:defSel(gs,items,mode,ui.eAnchor),legend:'<span><i class="dot" style="background:var(--pc-pray)"></i>'+(mode==='year'?'متوسط الصلوات في اليوم (من 5)':'صلوات كل يوم (من 5)')+'</span>'})+
-    '<div class="meters" style="margin-top:14px">'+rows+'</div></div>';
+  /* مضغوط: الخمس صلوات في صف واحد، والأرقام التلاتة في سطر واحد تحتهم. الرسم البياني
+     بيتشال في اليومي والأسبوعي لأنه نفس شريط السبعة أيام اللي فوق في كارت الدرجة،
+     ويفضل في الشهري والسنوي لأنه رسم مختلف. */
+  var single=(mode==='day');
+  var tiles=PR.map(function(x){
+    var v=cnt[x[0]], on=single?(v>0):(v>=ne);
+    return '<div class="yc-t'+(on?' on':'')+'"><span>'+x[1]+'</span><b class="num">'+(single?(v?'\u2713':'\u2014'):v+' من '+ne)+'</b></div>';
+  }).join('');
+  var h='<div class="card pr"><div class="yc-hd"><b>الصلاة</b><span class="num">'+W.per+'</span></div>'+
+    '<div class="yc-ts">'+tiles+'</div>'+
+    '<div class="yc-ln num"><b>'+tot+' من '+max+'</b> صلاة \u00b7 <b>'+Math.round(tot/max*100)+'%</b> التزام \u00b7 <b>'+full+'</b> يوم تمام</div>'+
+    (cmp?'<div class="yc-cmp num">'+cmp+'</div>':'');
+  if(mode==='month'||mode==='year'){
+    var gs=chartGroups(mode,ui.eAnchor), items=prayItems(gs);
+    h+='<div class="chartbox" style="margin-top:12px">'+proChart('pray',items,{max:5,ticks:[0,5],fmt:function(t){return t},color:'--pc-pray',aria:'الصلوات',h:120,sel:defSel(gs,items,mode,ui.eAnchor)})+'</div>';
+  }
+  return h+'</div>';
 }
 function glowItems(gs){
   return gs.map(function(g){
@@ -268,28 +279,30 @@ function glowReview(A,P,mode){
   var added=goals.g.filter(function(x){return x.s>=first&&x.s<=last}).length;
   var open=goals.g.filter(function(x){var c=glowC(x); return x.s<=last&&(!c||c>last)}).length;
   var cmp=((done||pdone)&&(hasP(P)||pdone))?cmpTxt(done-pdone,'\u0647\u062f\u0641',W):'';
-  var gs=chartGroups(mode,ui.eAnchor), items=glowItems(gs), mk=0; items.forEach(function(i){if(i.v>mk) mk=i.v});
-  var maxY=niceMax(mk,4);
-  return '<div class="card gl chartbox"><h2>Glow up \u2728 <small class="num">'+done+' \u0647\u062f\u0641 \u0627\u062a\u062d\u0642\u0642 \u0641\u064a '+W.per+'</small></h2>'+
-    '<div class="odo num"><div><b>'+done+'</b><span>\u0627\u062a\u062d\u0642\u0642 \u0641\u064a '+W.per+'</span></div><div><b>'+added+'</b><span>\u0627\u062a\u0636\u0627\u0641 \u0641\u064a '+W.per+'</span></div><div><b>'+open+'</b><span>\u0644\u0633\u0647 \u0645\u0641\u062a\u0648\u062d</span></div></div>'+
-    (cmp?'<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">'+cmp+'</div>':'')+
-    proChart('glow',items,{max:maxY,ticks:[0,maxY/2,maxY],fmt:function(t){return num(t)},color:'--glow',aria:'Glow up',h:170,sel:defSel(gs,items,mode,ui.eAnchor),legend:'<span><i class="dot" style="background:var(--glow)"></i>'+(mode==='year'?'\u0623\u0647\u062f\u0627\u0641 \u0627\u062a\u062d\u0642\u0642\u062a \u0643\u0644 \u0634\u0647\u0631':'\u0623\u0647\u062f\u0627\u0641 \u0627\u062a\u062d\u0642\u0642\u062a \u0643\u0644 \u064a\u0648\u0645')+'</span>'})+
-    '<div class="dh">\u0627\u0644\u0644\u064a \u0627\u062a\u062d\u0642\u0642 \u0641\u064a \u0627\u0644\u0641\u062a\u0631\u0629</div>'+
-    (list.length?'<ul class="glw">'+list.map(function(x){return '<li><span class="tx">'+esc(x.t)+'</span><span class="meta num">'+shortD(glowC(x))+'</span></li>'}).join('')+'</ul>':'<div class="empty">\u0645\u0641\u064a\u0634 \u0623\u0647\u062f\u0627\u0641 \u0627\u062a\u062d\u0642\u0642\u062a \u0641\u064a \u0627\u0644\u0641\u062a\u0631\u0629 \u062f\u064a.</div>')+'</div>';
+  var h='<div class="card gl"><div class="yc-hd"><b>Glow up \u2728</b><span class="num">'+W.per+'</span></div>'+
+    '<div class="yc-ln num"><b>'+done+'</b> \u0627\u062a\u062d\u0642\u0642 \u00b7 <b>'+added+'</b> \u0627\u062a\u0636\u0627\u0641 \u00b7 <b>'+open+'</b> \u0644\u0633\u0647 \u0645\u0641\u062a\u0648\u062d'+(cmp?' \u00b7 <span class="delta num">'+cmp+'</span>':'')+'</div>';
+  if(mode==='month'||mode==='year'){
+    var gs=chartGroups(mode,ui.eAnchor), items=glowItems(gs), mk=0; items.forEach(function(i){if(i.v>mk) mk=i.v});
+    h+='<div class="chartbox" style="margin-top:12px">'+proChart('glow',items,{max:niceMax(mk,4),ticks:[0,niceMax(mk,4)/2,niceMax(mk,4)],fmt:function(t){return num(t)},color:'--glow',aria:'Glow up',h:120,sel:defSel(gs,items,mode,ui.eAnchor)})+'</div>';
+  }
+  h+='<div class="dh">\u0627\u0644\u0644\u064a \u0627\u062a\u062d\u0642\u0642 \u0641\u064a \u0627\u0644\u0641\u062a\u0631\u0629</div>'+
+    (list.length?'<ul class="glw yc-glw">'+list.map(function(x){return '<li><span class="tx">'+esc(x.t)+'</span><span class="meta num">'+shortD(glowC(x))+'</span></li>'}).join('')+'</ul>':'<div class="yc-ln">\u0645\u0641\u064a\u0634 \u0623\u0647\u062f\u0627\u0641 \u0627\u062a\u062d\u0642\u0642\u062a \u0641\u064a \u0627\u0644\u0641\u062a\u0631\u0629 \u062f\u064a.</div>');
+  return h+'</div>';
 }
 function spendReview(A,P,mode){
   var W=PW(mode), cmp='', maxD=0;
   if((A.spend>0||P.spend>0)&&hasP(P)) cmp=cmpTxt(r2(A.spend-P.spend),'جنيه',W);
   var nd=0; A.per.forEach(function(p){var v=spTotal(p.d); if(v>0) nd++; if(v>maxD) maxD=v});
   var avg=nd?A.spend/nd:0;
-  var gs=chartGroups(mode,ui.eAnchor), items=spendItems(gs), mv=0; items.forEach(function(i){if(i.v>mv) mv=i.v});
-  var maxY=niceMax(mv,10);
   var rows=SPC.filter(function(x){return A.spendBy[x[0]]}).sort(function(a,b){return A.spendBy[b[0]]-A.spendBy[a[0]]}).map(function(x){return meter(x[1],'--spend',num(A.spendBy[x[0]])+' جنيه',A.spendBy[x[0]]/A.spend*100)}).join('');
-  return '<div class="card sp chartbox"><h2>المصروفات <small class="num">'+nd+' يوم فيه مصروفات</small></h2>'+
-    '<div class="odo num"><div><b>'+num(A.spend)+'</b><span>جنيه في '+W.per+'</span></div><div><b>'+num(r2(avg))+'</b><span>متوسط يوم الصرف</span></div><div><b>'+num(maxD)+'</b><span>أعلى يوم</span></div></div>'+
-    (cmp?'<div class="num" style="font-size:13px;color:var(--ink2);margin:-4px 0 12px">'+cmp+'</div>':'')+
-    proChart('spend',items,{max:maxY,ticks:[0,maxY/2,maxY],fmt:function(t){return num(t)},color:'--spend',aria:'المصروفات',h:190,sel:defSel(gs,items,mode,ui.eAnchor),legend:'<span><i class="dot" style="background:var(--spend)"></i>'+(mode==='year'?'مصروفات كل شهر (جنيه)':'مصروفات كل يوم (جنيه)')+'</span>'})+
-    (rows?'<div class="meters" style="margin-top:14px">'+rows+'</div>':'')+'</div>';
+  var h='<div class="card sp"><div class="yc-hd"><b>المصروفات</b><span class="num">'+nd+' يوم فيه مصروفات</span></div>'+
+    '<div class="yc-ln num"><b>'+num(A.spend)+'</b> جنيه في '+W.per+' · متوسط <b>'+num(r2(avg))+'</b> ج · أعلى يوم <b>'+num(maxD)+'</b> ج'+(cmp?' · <span class="delta num">'+cmp+'</span>':'')+'</div>';
+  if(mode==='month'||mode==='year'){
+    var gs=chartGroups(mode,ui.eAnchor), items=spendItems(gs), mv=0; items.forEach(function(i){if(i.v>mv) mv=i.v});
+    h+='<div class="chartbox" style="margin-top:12px">'+proChart('spend',items,{max:niceMax(mv,10),ticks:[0,niceMax(mv,10)/2,niceMax(mv,10)],fmt:function(t){return num(t)},color:'--spend',aria:'المصروفات',h:120,sel:defSel(gs,items,mode,ui.eAnchor)})+'</div>';
+  }
+  h+=(rows?'<div class="meters yc-m" style="margin-top:10px">'+rows+'</div>':'');
+  return h+'</div>';
 }
 function agg(keys): any {
   var r: any = {n:keys.length,tracked:0,scoreSum:0,pray:0,done:0,total:0,per:[],bikeKm:0,bikeKmT:0,bikeMin:0,rides:0,bikeDays:0,spend:0,spendBy:{}};

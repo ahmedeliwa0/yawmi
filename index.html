@@ -705,5 +705,49 @@ label.btn{display:inline-block; cursor:pointer}
 
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="config.js?v=5"></script><script src="shim.js?v=12"></script><script src="native.js?v=6"></script><script src="map.js?v=1"></script>
-<script src="app.js?v=62"></script>
+<style>
+/* كروت المراجعة المضغوطة: نفس المعلومات في ارتفاع أقل */
+.card.pr{padding:14px 14px 12px}
+.yc-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px}
+.yc-hd b{font-size:16px;font-weight:600}
+.yc-hd span{font-size:12px;color:var(--muted)}
+.yc-ts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.yc-t{background:var(--sunk);border-radius:9px;padding:5px 1px;text-align:center;line-height:1.3}
+.yc-t span{display:block;font-size:11px;color:var(--ink2)}
+.yc-t b{display:block;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.yc-t.on b{color:var(--pc-pray)}
+.yc-ln{font-size:12.5px;color:var(--ink2);margin-top:8px}
+.yc-ln b{font-weight:600;color:var(--ink)}
+.yc-cmp{font-size:12px;color:var(--ink2);margin-top:3px}
+.yc-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.yc-big>b{font-family:var(--font-display);font-size:32px;line-height:1;font-weight:700}
+.yc-big .lvl{font-size:11px}
+.yc-2m{display:grid;grid-template-columns:1fr;gap:6px}
+.yc-2m .track{height:5px}
+.yc-2m .meter-h{font-size:12.5px;margin-bottom:3px}
+.rd{margin-top:8px;padding:10px 12px;border-radius:12px}
+.rd-date{font-size:13px}
+.rd-val b{font-size:24px}
+.rd-val span{font-size:12px}
+.rd-det{margin-top:4px}
+.rr{padding:6px 0;font-size:13px}
+.rr b{font-size:13px}
+.yc-row{display:flex;align-items:center;gap:8px;padding:11px 14px;width:100%;text-align:right}
+.yc-row b{flex:1;font-size:15px;font-weight:600}
+.yc-row .num{font-size:14px;color:var(--muted)}
+.yc-m{gap:8px}
+.yc-m .track{height:5px}
+.yc-m .meter-h{font-size:12.5px;margin-bottom:3px}
+.yc-glw{gap:6px}
+.yc-glw li{padding:8px 12px}
+.yc-glw .tx{font-size:15px}
+.yc-pc{padding:14px 14px 10px}
+.yc-pc .prl li{padding:6px 0}
+.yc-pc .prl .check{width:26px;height:26px;font-size:14px;border-radius:8px}
+.yc-pc .prl .tx{font-size:16px}
+.yc-pc #nxP{font-size:12.5px;margin:0 0 6px}
+.yc-pc .daysrow .dc{padding:4px 0 3px}
+.yc-pc .daysrow .d{font-size:15px}
+.yc-pc .wrt{height:28px;width:92px;font-size:12px}
+</style><script src="app.js?v=63"></script>
 </body></html>

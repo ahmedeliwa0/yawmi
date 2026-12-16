@@ -24,10 +24,11 @@ function sleepBox(){
 function sleepTot(keys): any {var tk=P.todayKey(), t=0, n=0; keys.forEach(function(k){if(k>tk) return; var d=P.days[k]; if(!d) return; (d.ev||[]).forEach(function(e){if(e.k==='wake'&&e.dur>0){t+=e.dur; n++}})}); return {t:t,n:n}}
 function sleepReview(keys,pkeys,mode){
   var S=sleepTot(keys), P=sleepTot(pkeys);
-  if(!S.n) return '<div class="card"><h2>النوم</h2><div class="empty">مفيش نوم متسجل في الفترة دي.</div></div>';
+  if(!S.n) return '<div class="card"><div class="yc-hd"><b>النوم</b><span>مفيش نوم متسجل في الفترة دي</span></div></div>';
   var av=S.t/S.n, d='';
-  if(P.n&&mode!=='day'){var df=av-P.t/P.n; if(Math.abs(df)>=6e4) d='<small class="num" style="color:var('+(df>0?'--pc-pray':'--danger')+')">'+(df>0?'+':'−')+P.dur(Math.abs(df))+'</small>'}
-  return '<div class="card"><h2>النوم</h2><ul class="list"><li><span class="tx">إجمالي النوم</span><span class="meta num" style="font-size:16px;color:var(--ink)">'+P.dur(S.t)+'</span></li>'+(mode==='day'?'':'<li><span class="tx">متوسط الليلة <small class="num">'+S.n+' ليلة</small></span>'+d+'<span class="meta num" style="font-size:16px;color:var(--ink)">'+P.dur(av)+'</span></li>')+'</ul></div>';
+  if(P.n&&mode!=='day'){var df=av-P.t/P.n; if(Math.abs(df)>=6e4) d=' · <span class="delta '+(df>0?'up':'down')+'">'+(df>0?'+':'−')+P.dur(Math.abs(df))+'</span>'}
+  return '<div class="card"><div class="yc-hd"><b>النوم</b><span class="num">'+S.n+' ليلة</span></div>'+
+    '<div class="yc-ln num">إجمالي <b>'+P.dur(S.t)+'</b>'+(mode==='day'?'':' · متوسط الليلة <b>'+P.dur(av)+'</b>'+d)+'</div></div>';
 }
   return { openSleep, slTxt, sleepBox, sleepTot, sleepReview };
 }

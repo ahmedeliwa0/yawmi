@@ -53,8 +53,8 @@ function carryReview(keys,mode){
   var mx=0; ord.forEach(function(g){mx=Math.max(mx,grp[g])});
   var lab=function(g){return mode==='month'?P.rangeLabel(g,P.addDays(g,6)):mode==='year'?P.MONTHS[+g.slice(5,7)-1]:P.shortD(g)};
   var op=!!P.ui.carryOpen;
-  var h='<div class="card"><button class="fold" data-act="carrytog" aria-expanded="'+op+'" style="padding:0 0 4px"><span class="fold-t"><b>المهام المتراكمة</b><small class="num">'+und+' من '+tot+'</small></span><i class="chev'+(op?' open':'')+'">‹</i></button><div class="muted" style="font-size:13px;margin-bottom:8px">اتأجّلت: '+mvd+' · لسه مفتوحة: '+open+(op?'':' · اضغط لعرض التفاصيل')+'</div>';
-  if(mode!=='day'&&ord.length>1) h+=ord.map(function(g){return P.meter(lab(g),'--task',grp[g]+' مهمة',mx?grp[g]/mx*100:0)}).join('');
+  var h='<div class="card"><button class="fold" data-act="carrytog" aria-expanded="'+op+'" style="padding:0"><span class="fold-t"><b>المهام المتراكمة</b><small class="num">'+und+' من '+tot+' · اتأجّلت '+mvd+' · لسه مفتوحة '+open+'</small></span><i class="chev'+(op?' open':'')+'">‹</i></button>';
+  if(op&&mode!=='day'&&ord.length>1) h+=ord.map(function(g){return P.meter(lab(g),'--task',grp[g]+' مهمة',mx?grp[g]/mx*100:0)}).join('');
   if(op){
     var ks=keys.filter(function(k){return P.days[k]&&P.days[k].tasks.some(function(t){return !t.fr&&!t.d})}).sort();
     h+='<div style="margin-top:12px">'+ks.map(function(k){
