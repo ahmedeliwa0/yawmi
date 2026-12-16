@@ -450,9 +450,12 @@
   window.addEventListener('load', function () { setTimeout(tick, 2500); });
   setInterval(function () { if (!document.hidden) tick(); }, 60000);
 
-  /* the app is served from the bundle; a service worker would only cache stale copies */
+  /* لو التطبيق بيخدم نسخة متخزنة جواه (localhost) الـservice worker مالوش لازمة وبيخلي
+     نسخ قديمة تفضل. أما لو الصفحة بتيجي من النت، الـservice worker هو اللي بيخلي التطبيق
+     يفتح من غير نت بعد أول فتحة — فمانمسحوش. */
   try {
-    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+    var servedLocally = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+    if (servedLocally && navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
       navigator.serviceWorker.getRegistrations()
         .then(function (rs) { rs.forEach(function (r) { r.unregister(); }); })
         .catch(function () {});
