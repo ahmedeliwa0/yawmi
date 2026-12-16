@@ -5866,6 +5866,14 @@ function navActions(D) {
        وبره الغلاف بيفتح في تاب جديد عشان يومي يفضل مفتوح. */
     gostudy: function() {
       var u = "https://ahmedeliwa0.github.io/Study-preview/";
+      var S = window.YawmiShell;
+      if (S && S.openStudy) {
+        try {
+          S.openStudy({ url: u });
+          return;
+        } catch (e) {
+        }
+      }
       var C = window.Capacitor;
       if (C && C.isNativePlatform && C.isNativePlatform()) {
         location.href = u;

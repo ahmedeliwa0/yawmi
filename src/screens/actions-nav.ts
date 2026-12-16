@@ -41,6 +41,9 @@ export function navActions(D: NavActionDeps) {
      وبره الغلاف بيفتح في تاب جديد عشان يومي يفضل مفتوح. */
   gostudy:function(){
     var u='https://ahmedeliwa0.github.io/Study-preview/';
+    /* جوه التطبيق: الغلاف بيفتحها في نافذة جوه يومي (الرجوع بيرجع ليومي زي أي شاشة) */
+    var S=(window as any).YawmiShell;
+    if(S&&S.openStudy){ try{ S.openStudy({url:u}); return }catch(e){} }
     var C=(window as any).Capacitor;
     if(C&&C.isNativePlatform&&C.isNativePlatform()){ location.href=u; return }
     window.open(u,'_blank','noopener');
