@@ -125,11 +125,11 @@ function defSel(gs,items,mode,anchor){
   return items.length-1;
 }
 function proChart(id,items,o){
-  var Wv=chartW(), H=o.h||190, pt=14, pb=32, pr=36, pl=4, ih=H-pt-pb, n=items.length, slot=Math.max((Wv-pr-pl)/n,40), W=pl+pr+slot*n, bw=Math.max(4,Math.min(34,slot*0.58));
+  var Wv=chartW(), H=o.h||190, pt=14, pb=32, pr=36, pl=4, ih=H-pt-pb, n=items.length, slot=Math.max((Wv-pr-pl)/n,34), W=pl+pr+slot*n, bw=Math.max(4,Math.min(34,slot*0.58));
   var sel=(ui.cs[id]!=null&&ui.cs[id]<n)?ui.cs[id]:(o.sel!=null?o.sel:n-1); ui.cs[id]=sel;
   CH[id]={items:items,W:W,pr:pr,slot:slot};
   var col='var('+o.color+')', step=1;
-  var s='<div class="pcw" data-ch="'+id+'" style="--c:'+col+'"><div class="pcs" data-sc="'+id+'"><svg style="--lf:'+Math.max(9,Math.min(15,Math.floor(slot*0.8)))+'px;width:'+W+'px;max-width:none" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria)+'"><defs><linearGradient id="gr-'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:'+col+'"/><stop offset="1" style="stop-color:'+col+';stop-opacity:.55"/></linearGradient></defs>'+frame(W,H,pt,pb,pr,pl,o.max,o.ticks,o.fmt);
+  var s='<div class="pcw" data-ch="'+id+'" style="--c:'+col+'"><div class="pcs" data-sc="'+id+'"><svg style="--lf:'+Math.max(9,Math.min(15,Math.floor(slot*0.8)))+'px;width:'+(o.fit?'100%':W+'px')+';max-width:'+(o.fit?'100%':'none')+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria)+'"><defs><linearGradient id="gr-'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:'+col+'"/><stop offset="1" style="stop-color:'+col+';stop-opacity:.55"/></linearGradient></defs>'+frame(W,H,pt,pb,pr,pl,o.max,o.ticks,o.fmt);
   s+='<rect class="selband" x="0" y="'+(pt-4)+'" width="'+slot+'" height="'+(ih+4)+'" rx="9" style="transform:translateX('+(W-pr-slot*(sel+1))+'px)"/>';
   items.forEach(function(it,i){
     var cx=W-pr-slot*(i+0.5), x=cx-bw/2;
@@ -225,6 +225,19 @@ function funItems(gs){
     return {label:g.label,v:v,n:v,dec:true,big:num(v),unit:'كم',title:g.title,det:det};
   });
 }
+function taskItems(gs){
+  return gs.map(function(g){
+    var a=agg(g.keys), pct=a.total?Math.round(a.done/a.total*100):null;
+    var det=a.total?(rr('المهام',a.done+' من '+a.total)+rr('النسبة',pct+'%')):'<div class="rd-empty">مفيش مهام في اليوم ده.</div>';
+    return {label:g.label,v:pct,n:pct,dec:false,big:pct==null?'—':String(pct),unit:pct==null?'':'%',title:g.title,det:det};
+  });
+}
+/* آخر سبعة أيام، للرسم الواحد اللي فوق */
+function week7(){
+  var tk=todayKey(), gs=[];
+  for(var i=6;i>=0;i--){var k=addDays(tk,-i); gs.push({label:dayNum(k),title:longDate(k),keys:[k],k:k,today:k===tk})}
+  return gs;
+}
 function cmpTxt(d,unit,W,sameWord?){
   if(d===0) return 'زي '+W.prev;
   return (d>0?'▲ أكتر بـ ':'▼ أقل بـ ')+num(Math.abs(d))+' '+unit+' من '+W.prev;
@@ -234,10 +247,6 @@ function funReview(A,P,mode){
   if((A.bikeKm>0||P.bikeKm>0)&&hasP(P)) cmp=cmpTxt(r2(A.bikeKm-P.bikeKm),'كم',W);
   var h='<div class="card fun"><div class="yc-hd"><b>الرحلات 🚲</b><span class="num">'+A.rides+' '+rideW(A.rides)+' في '+A.bikeDays+' يوم</span></div>'+
     '<div class="yc-ln num"><b>'+num(A.bikeKm)+'</b> كم في '+W.per+' · وقت الركوب <b>'+(A.bikeMin?hrs(A.bikeMin):'0 د')+'</b> · متوسط <b>'+speed(A.bikeKmT,A.bikeMin)+'</b> كم/س'+(cmp?' · <span class="delta num">'+cmp+'</span>':'')+'</div>';
-  if(mode==='month'||mode==='year'){
-    var gs=chartGroups(mode,ui.eAnchor), items=funItems(gs), mk=0; items.forEach(function(i){if(i.v>mk) mk=i.v});
-    h+='<div class="chartbox" style="margin-top:12px">'+proChart('fun',items,{max:niceMax(mk,10),ticks:[0,niceMax(mk,10)/2,niceMax(mk,10)],fmt:function(t){return num(t)},color:'--fun',aria:'كيلومترات الرحلات',h:120,sel:defSel(gs,items,mode,ui.eAnchor)})+'</div>';
-  }
   return h+'</div>';
 }
 function prayReview(A,P,mode){
@@ -259,10 +268,6 @@ function prayReview(A,P,mode){
     '<div class="yc-ts">'+tiles+'</div>'+
     '<div class="yc-ln num"><b>'+tot+' من '+max+'</b> صلاة \u00b7 <b>'+Math.round(tot/max*100)+'%</b> التزام \u00b7 <b>'+full+'</b> يوم تمام</div>'+
     (cmp?'<div class="yc-cmp num">'+cmp+'</div>':'');
-  if(mode==='month'||mode==='year'){
-    var gs=chartGroups(mode,ui.eAnchor), items=prayItems(gs);
-    h+='<div class="chartbox" style="margin-top:12px">'+proChart('pray',items,{max:5,ticks:[0,5],fmt:function(t){return t},color:'--pc-pray',aria:'الصلوات',h:120,sel:defSel(gs,items,mode,ui.eAnchor)})+'</div>';
-  }
   return h+'</div>';
 }
 function glowItems(gs){
@@ -281,10 +286,6 @@ function glowReview(A,P,mode){
   var cmp=((done||pdone)&&(hasP(P)||pdone))?cmpTxt(done-pdone,'\u0647\u062f\u0641',W):'';
   var h='<div class="card gl"><div class="yc-hd"><b>Glow up \u2728</b><span class="num">'+W.per+'</span></div>'+
     '<div class="yc-ln num"><b>'+done+'</b> \u0627\u062a\u062d\u0642\u0642 \u00b7 <b>'+added+'</b> \u0627\u062a\u0636\u0627\u0641 \u00b7 <b>'+open+'</b> \u0644\u0633\u0647 \u0645\u0641\u062a\u0648\u062d'+(cmp?' \u00b7 <span class="delta num">'+cmp+'</span>':'')+'</div>';
-  if(mode==='month'||mode==='year'){
-    var gs=chartGroups(mode,ui.eAnchor), items=glowItems(gs), mk=0; items.forEach(function(i){if(i.v>mk) mk=i.v});
-    h+='<div class="chartbox" style="margin-top:12px">'+proChart('glow',items,{max:niceMax(mk,4),ticks:[0,niceMax(mk,4)/2,niceMax(mk,4)],fmt:function(t){return num(t)},color:'--glow',aria:'Glow up',h:120,sel:defSel(gs,items,mode,ui.eAnchor)})+'</div>';
-  }
   h+='<div class="dh">\u0627\u0644\u0644\u064a \u0627\u062a\u062d\u0642\u0642 \u0641\u064a \u0627\u0644\u0641\u062a\u0631\u0629</div>'+
     (list.length?'<ul class="glw yc-glw">'+list.map(function(x){return '<li><span class="tx">'+esc(x.t)+'</span><span class="meta num">'+shortD(glowC(x))+'</span></li>'}).join('')+'</ul>':'<div class="yc-ln">\u0645\u0641\u064a\u0634 \u0623\u0647\u062f\u0627\u0641 \u0627\u062a\u062d\u0642\u0642\u062a \u0641\u064a \u0627\u0644\u0641\u062a\u0631\u0629 \u062f\u064a.</div>');
   return h+'</div>';
@@ -297,10 +298,6 @@ function spendReview(A,P,mode){
   var rows=SPC.filter(function(x){return A.spendBy[x[0]]}).sort(function(a,b){return A.spendBy[b[0]]-A.spendBy[a[0]]}).map(function(x){return meter(x[1],'--spend',num(A.spendBy[x[0]])+' جنيه',A.spendBy[x[0]]/A.spend*100)}).join('');
   var h='<div class="card sp"><div class="yc-hd"><b>المصروفات</b><span class="num">'+nd+' يوم فيه مصروفات</span></div>'+
     '<div class="yc-ln num"><b>'+num(A.spend)+'</b> جنيه في '+W.per+' · متوسط <b>'+num(r2(avg))+'</b> ج · أعلى يوم <b>'+num(maxD)+'</b> ج'+(cmp?' · <span class="delta num">'+cmp+'</span>':'')+'</div>';
-  if(mode==='month'||mode==='year'){
-    var gs=chartGroups(mode,ui.eAnchor), items=spendItems(gs), mv=0; items.forEach(function(i){if(i.v>mv) mv=i.v});
-    h+='<div class="chartbox" style="margin-top:12px">'+proChart('spend',items,{max:niceMax(mv,10),ticks:[0,niceMax(mv,10)/2,niceMax(mv,10)],fmt:function(t){return num(t)},color:'--spend',aria:'المصروفات',h:120,sel:defSel(gs,items,mode,ui.eAnchor)})+'</div>';
-  }
   h+=(rows?'<div class="meters yc-m" style="margin-top:10px">'+rows+'</div>':'');
   return h+'</div>';
 }

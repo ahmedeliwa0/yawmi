@@ -21,6 +21,7 @@ export function navActions(D: NavActionDeps) {
   tab:function(a){D.setTab(a)},
   theme:function(){var o=['auto','light','dark'],c=window.__yawmiTheme?window.__yawmiTheme():'auto',n=o[(o.indexOf(c)+1)%3]; window.__yawmiTheme(n); D.themeLbl()},
   tkmenu:function(a){D.ui.tkMenu=(D.ui.tkMenu===a)?null:a; D.render()},
+  emetric:function(a){D.ui.eMetric=a; D.render()},
   menu:function(){var m=D.gid('menuP'),b=D.gid('menuB'); m.hidden=!m.hidden; b.setAttribute('aria-expanded',String(!m.hidden))},
   dprev:function(){D.ui.dayKey=D.addDays(D.ui.dayKey,-1); D.render()},
   dnext:function(){D.ui.dayKey=D.addDays(D.ui.dayKey,1); D.render()},

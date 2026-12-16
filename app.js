@@ -5801,6 +5801,10 @@ function navActions(D) {
       D.ui.tkMenu = D.ui.tkMenu === a ? null : a;
       D.render();
     },
+    emetric: function(a) {
+      D.ui.eMetric = a;
+      D.render();
+    },
     menu: function() {
       var m = D.gid("menuP"), b = D.gid("menuB");
       m.hidden = !m.hidden;
@@ -6906,7 +6910,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.109" };
+  var APP_VER = { name: "0.1.110" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -7570,12 +7574,12 @@ function campActions(P) {
     return items.length - 1;
   }
   function proChart(id, items, o) {
-    var Wv = chartW(), H = o.h || 190, pt = 14, pb = 32, pr = 36, pl = 4, ih = H - pt - pb, n = items.length, slot = Math.max((Wv - pr - pl) / n, 40), W = pl + pr + slot * n, bw = Math.max(4, Math.min(34, slot * 0.58));
+    var Wv = chartW(), H = o.h || 190, pt = 14, pb = 32, pr = 36, pl = 4, ih = H - pt - pb, n = items.length, slot = Math.max((Wv - pr - pl) / n, 34), W = pl + pr + slot * n, bw = Math.max(4, Math.min(34, slot * 0.58));
     var sel = ui.cs[id] != null && ui.cs[id] < n ? ui.cs[id] : o.sel != null ? o.sel : n - 1;
     ui.cs[id] = sel;
     CH[id] = { items, W, pr, slot };
     var col2 = "var(" + o.color + ")", step = 1;
-    var s = '<div class="pcw" data-ch="' + id + '" style="--c:' + col2 + '"><div class="pcs" data-sc="' + id + '"><svg style="--lf:' + Math.max(9, Math.min(15, Math.floor(slot * 0.8))) + "px;width:" + W + 'px;max-width:none" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.aria) + '"><defs><linearGradient id="gr-' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + col2 + '"/><stop offset="1" style="stop-color:' + col2 + ';stop-opacity:.55"/></linearGradient></defs>' + frame2(W, H, pt, pb, pr, pl, o.max, o.ticks, o.fmt);
+    var s = '<div class="pcw" data-ch="' + id + '" style="--c:' + col2 + '"><div class="pcs" data-sc="' + id + '"><svg style="--lf:' + Math.max(9, Math.min(15, Math.floor(slot * 0.8))) + "px;width:" + (o.fit ? "100%" : W + "px") + ";max-width:" + (o.fit ? "100%" : "none") + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.aria) + '"><defs><linearGradient id="gr-' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + col2 + '"/><stop offset="1" style="stop-color:' + col2 + ';stop-opacity:.55"/></linearGradient></defs>' + frame2(W, H, pt, pb, pr, pl, o.max, o.ticks, o.fmt);
     s += '<rect class="selband" x="0" y="' + (pt - 4) + '" width="' + slot + '" height="' + (ih + 4) + '" rx="9" style="transform:translateX(' + (W - pr - slot * (sel + 1)) + 'px)"/>';
     items.forEach(function(it, i) {
       var cx = W - pr - slot * (i + 0.5), x = cx - bw / 2;
@@ -7722,6 +7726,21 @@ function campActions(P) {
       return { label: g.label, v, n: v, dec: true, big: num(v), unit: "كم", title: g.title, det };
     });
   }
+  function taskItems(gs) {
+    return gs.map(function(g) {
+      var a = agg(g.keys), pct = a.total ? Math.round(a.done / a.total * 100) : null;
+      var det = a.total ? rr("المهام", a.done + " من " + a.total) + rr("النسبة", pct + "%") : '<div class="rd-empty">مفيش مهام في اليوم ده.</div>';
+      return { label: g.label, v: pct, n: pct, dec: false, big: pct == null ? "—" : String(pct), unit: pct == null ? "" : "%", title: g.title, det };
+    });
+  }
+  function week7() {
+    var tk = todayKey2(), gs = [];
+    for (var i = 6; i >= 0; i--) {
+      var k = addDays2(tk, -i);
+      gs.push({ label: dayNum2(k), title: longDate2(k), keys: [k], k, today: k === tk });
+    }
+    return gs;
+  }
   function cmpTxt(d, unit, W, sameWord) {
     if (d === 0) return "زي " + W.prev;
     return (d > 0 ? "▲ أكتر بـ " : "▼ أقل بـ ") + num(Math.abs(d)) + " " + unit + " من " + W.prev;
@@ -7730,15 +7749,6 @@ function campActions(P) {
     var W = PW(mode), cmp = "";
     if ((A.bikeKm > 0 || P.bikeKm > 0) && hasP(P)) cmp = cmpTxt(r2(A.bikeKm - P.bikeKm), "كم", W);
     var h = '<div class="card fun"><div class="yc-hd"><b>الرحلات 🚲</b><span class="num">' + A.rides + " " + rideW(A.rides) + " في " + A.bikeDays + ' يوم</span></div><div class="yc-ln num"><b>' + num(A.bikeKm) + "</b> كم في " + W.per + " · وقت الركوب <b>" + (A.bikeMin ? hrs(A.bikeMin) : "0 د") + "</b> · متوسط <b>" + speed(A.bikeKmT, A.bikeMin) + "</b> كم/س" + (cmp ? ' · <span class="delta num">' + cmp + "</span>" : "") + "</div>";
-    if (mode === "month" || mode === "year") {
-      var gs = chartGroups(mode, ui.eAnchor), items = funItems(gs), mk = 0;
-      items.forEach(function(i) {
-        if (i.v > mk) mk = i.v;
-      });
-      h += '<div class="chartbox" style="margin-top:12px">' + proChart("fun", items, { max: niceMax(mk, 10), ticks: [0, niceMax(mk, 10) / 2, niceMax(mk, 10)], fmt: function(t) {
-        return num(t);
-      }, color: "--fun", aria: "كيلومترات الرحلات", h: 120, sel: defSel(gs, items, mode, ui.eAnchor) }) + "</div>";
-    }
     return h + "</div>";
   }
   function prayReview(A, P, mode) {
@@ -7770,12 +7780,6 @@ function campActions(P) {
       return '<div class="yc-t' + (on ? " on" : "") + '"><span>' + x[1] + '</span><b class="num">' + (single ? v ? "✓" : "—" : v + " من " + ne) + "</b></div>";
     }).join("");
     var h = '<div class="card pr"><div class="yc-hd"><b>الصلاة</b><span class="num">' + W.per + '</span></div><div class="yc-ts">' + tiles + '</div><div class="yc-ln num"><b>' + tot + " من " + max + "</b> صلاة · <b>" + Math.round(tot / max * 100) + "%</b> التزام · <b>" + full + "</b> يوم تمام</div>" + (cmp ? '<div class="yc-cmp num">' + cmp + "</div>" : "");
-    if (mode === "month" || mode === "year") {
-      var gs = chartGroups(mode, ui.eAnchor), items = prayItems(gs);
-      h += '<div class="chartbox" style="margin-top:12px">' + proChart("pray", items, { max: 5, ticks: [0, 5], fmt: function(t) {
-        return t;
-      }, color: "--pc-pray", aria: "الصلوات", h: 120, sel: defSel(gs, items, mode, ui.eAnchor) }) + "</div>";
-    }
     return h + "</div>";
   }
   function glowItems(gs) {
@@ -7804,15 +7808,6 @@ function campActions(P) {
     }).length;
     var cmp = (done || pdone) && (hasP(P) || pdone) ? cmpTxt(done - pdone, "هدف", W) : "";
     var h = '<div class="card gl"><div class="yc-hd"><b>Glow up ✨</b><span class="num">' + W.per + '</span></div><div class="yc-ln num"><b>' + done + "</b> اتحقق · <b>" + added + "</b> اتضاف · <b>" + open + "</b> لسه مفتوح" + (cmp ? ' · <span class="delta num">' + cmp + "</span>" : "") + "</div>";
-    if (mode === "month" || mode === "year") {
-      var gs = chartGroups(mode, ui.eAnchor), items = glowItems(gs), mk = 0;
-      items.forEach(function(i) {
-        if (i.v > mk) mk = i.v;
-      });
-      h += '<div class="chartbox" style="margin-top:12px">' + proChart("glow", items, { max: niceMax(mk, 4), ticks: [0, niceMax(mk, 4) / 2, niceMax(mk, 4)], fmt: function(t) {
-        return num(t);
-      }, color: "--glow", aria: "Glow up", h: 120, sel: defSel(gs, items, mode, ui.eAnchor) }) + "</div>";
-    }
     h += '<div class="dh">اللي اتحقق في الفترة</div>' + (list.length ? '<ul class="glw yc-glw">' + list.map(function(x) {
       return '<li><span class="tx">' + esc(x.t) + '</span><span class="meta num">' + shortD(glowC(x)) + "</span></li>";
     }).join("") + "</ul>" : '<div class="yc-ln">مفيش أهداف اتحققت في الفترة دي.</div>');
@@ -7836,15 +7831,6 @@ function campActions(P) {
       return meter2(x[1], "--spend", num(A.spendBy[x[0]]) + " جنيه", A.spendBy[x[0]] / A.spend * 100);
     }).join("");
     var h = '<div class="card sp"><div class="yc-hd"><b>المصروفات</b><span class="num">' + nd + ' يوم فيه مصروفات</span></div><div class="yc-ln num"><b>' + num(A.spend) + "</b> جنيه في " + W.per + " · متوسط <b>" + num(r2(avg)) + "</b> ج · أعلى يوم <b>" + num(maxD) + "</b> ج" + (cmp ? ' · <span class="delta num">' + cmp + "</span>" : "") + "</div>";
-    if (mode === "month" || mode === "year") {
-      var gs = chartGroups(mode, ui.eAnchor), items = spendItems(gs), mv = 0;
-      items.forEach(function(i) {
-        if (i.v > mv) mv = i.v;
-      });
-      h += '<div class="chartbox" style="margin-top:12px">' + proChart("spend", items, { max: niceMax(mv, 10), ticks: [0, niceMax(mv, 10) / 2, niceMax(mv, 10)], fmt: function(t) {
-        return num(t);
-      }, color: "--spend", aria: "المصروفات", h: 120, sel: defSel(gs, items, mode, ui.eAnchor) }) + "</div>";
-    }
     h += rows ? '<div class="meters yc-m" style="margin-top:10px">' + rows + "</div>" : "";
     return h + "</div>";
   }
@@ -8213,6 +8199,36 @@ function campActions(P) {
     var h = '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:14px"><div class="seg" role="group" aria-label="الفترة">' + SEG.map(function(s) {
       return '<button data-act="emode" data-arg="' + s[0] + '" aria-pressed="' + (mode === s[0]) + '">' + s[1] + "</button>";
     }).join("") + "</div>" + (cur ? "" : '<button class="btn sm" data-act="enow">' + W.now + "</button>") + '</div><div class="datenav"><button class="icon-btn" data-act="eprev" aria-label="الفترة اللي قبلها">›</button><div class="t"><b class="num">' + title + "</b><span>" + sub + '</span></div><button class="icon-btn" data-act="enext" aria-label="الفترة اللي بعدها">‹</button></div></div>';
+    var MET = [["score", "درجة", "--score"], ["pray", "صلاة", "--pc-pray"], ["task", "مهام", "--task"], ["spend", "مصروف", "--spend"], ["fun", "ركوب", "--fun"]];
+    var em = ui.eMetric || "score";
+    var g7 = week7();
+    var it7 = em === "task" ? taskItems(g7) : em === "spend" ? spendItems(g7) : em === "fun" ? funItems(g7) : em === "pray" ? prayItems(g7) : scoreItems(g7);
+    var mx7 = 0;
+    it7.forEach(function(x) {
+      if (x.v > mx7) mx7 = x.v;
+    });
+    var nm7 = niceMax(mx7, 10), sum7 = 0, cnt7 = 0;
+    it7.forEach(function(x) {
+      if (x.v != null) {
+        sum7 += +x.v || 0;
+        cnt7++;
+      }
+    });
+    var cfg7 = em === "pray" ? { max: 5, ticks: [0, 5], fmt: function(t) {
+      return t;
+    }, color: "--pc-pray", aria: "الصلوات في آخر 7 أيام" } : em === "task" ? { max: 100, ticks: [0, 50, 100], fmt: function(t) {
+      return t + "%";
+    }, color: "--task", aria: "نسبة المهام في آخر 7 أيام" } : em === "spend" ? { max: nm7, ticks: [0, nm7 / 2, nm7], fmt: function(t) {
+      return num(t);
+    }, color: "--spend", aria: "المصروفات في آخر 7 أيام" } : em === "fun" ? { max: nm7, ticks: [0, nm7 / 2, nm7], fmt: function(t) {
+      return num(t);
+    }, color: "--fun", aria: "كيلومترات الرحلات في آخر 7 أيام" } : { max: 100, ticks: [0, 50, 100], fmt: function(t) {
+      return t + "%";
+    }, color: "--score", aria: "درجة اليوم في آخر 7 أيام" };
+    var lab7 = em === "pray" ? Math.round(sum7) + " صلاة" : em === "task" ? cnt7 ? Math.round(sum7 / cnt7) + "% متوسط" : "مفيش مهام" : em === "spend" ? num(r2(sum7)) + " ج" : em === "fun" ? num(r2(sum7)) + " كم" : cnt7 ? Math.round(sum7 / cnt7) + "% متوسط" : "مفيش بيانات";
+    h += '<div class="card chartbox yc-one"><div class="yc-hd"><b>آخر 7 أيام</b><span class="num">' + lab7 + '</span></div><div class="yc-seg" role="group" aria-label="المقياس">' + MET.map(function(m) {
+      return '<button data-act="emetric" data-arg="' + m[0] + '" aria-pressed="' + (em === m[0]) + '" style="--c:var(' + m[2] + ')">' + m[1] + "</button>";
+    }).join("") + "</div>" + proChart("one", it7, { max: cfg7.max, ticks: cfg7.ticks, fmt: cfg7.fmt, color: cfg7.color, aria: cfg7.aria, h: 150, fit: true, sel: defSel(g7, it7, "week", todayKey2()) }) + "</div>";
     if (mode === "week") h += wrCard(keys[0]);
     h += carryReview(keys, mode);
     h += sleepReview(keys, evalKeys(shiftAnchor(ui.eAnchor, mode, -1), mode), mode);
@@ -8240,10 +8256,6 @@ function campActions(P) {
     var tPct = A.total ? A.done / A.total * 100 : 0;
     h += '<div class="card"><div class="yc-hd"><b>درجة اليوم</b><span>متوسط مهام + صلاة</span></div><div class="yc-big"><b class="num">' + (A.avg == null ? "—" : Math.round(A.avg)) + '%</b><span class="lvl">' + (A.avg == null ? "مفيش بيانات" : lvl(A.avg)) + "</span>" + delta + '</div><div class="yc-2m">' + meter2("المهام", "--task", A.total ? A.done + " من " + A.total + " (هدفك " + tg + "%)" : "مفيش مهام", tPct) + meter2("الصلاة", "--pc-pray", PP.txt, PP.pct) + "</div></div>";
     h += '<button class="card yc-row" data-act="emoms"><b>لحظات مثيرة</b><span class="num">' + momsIn2(keys).length + '</span><i class="chev" aria-hidden="true">‹</i></button>';
-    var gs = chartGroups(mode, ui.eAnchor), si = scoreItems(gs);
-    h += '<div class="card chartbox"><div class="yc-hd"><b>درجة الإنجاز</b><span>' + (mode === "year" ? "شهر بشهر" : "يوم بيوم") + "</span></div>" + proChart("score", si, { max: 100, ticks: [0, 50, 100], fmt: function(t) {
-      return t + "%";
-    }, color: "--score", aria: "إنجاز المهام", h: 150, sel: defSel(gs, si, mode, ui.eAnchor) }) + "</div>";
     h += prayReview(A, P, mode);
     h += glowReview(A, P, mode);
     h += spendReview(A, P, mode);

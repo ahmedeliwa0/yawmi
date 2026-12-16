@@ -66,6 +66,24 @@ function reviewView(){
     (cur?'':'<button class="btn sm" data-act="enow">'+W.now+'</button>')+'</div>'+
     '<div class="datenav"><button class="icon-btn" data-act="eprev" aria-label="الفترة اللي قبلها">›</button><div class="t"><b class="num">'+title+'</b><span>'+sub+'</span></div><button class="icon-btn" data-act="enext" aria-label="الفترة اللي بعدها">‹</button></div></div>';
 
+  /* رسم واحد للصفحة: آخر ٧ أيام، وأزرار صغيرة تغيّر المقياس من غير ما الصفحة تتحرك */
+  var MET=[['score','درجة','--score'],['pray','صلاة','--pc-pray'],['task','مهام','--task'],['spend','مصروف','--spend'],['fun','ركوب','--fun']];
+  var em=ui.eMetric||'score';
+  var g7=week7();
+  var it7=em==='task'?taskItems(g7):em==='spend'?spendItems(g7):em==='fun'?funItems(g7):em==='pray'?prayItems(g7):scoreItems(g7);
+  var mx7=0; it7.forEach(function(x){if(x.v>mx7) mx7=x.v});
+  var nm7=niceMax(mx7,10), sum7=0, cnt7=0;
+  it7.forEach(function(x){if(x.v!=null){sum7+=+x.v||0; cnt7++}});
+  var cfg7=em==='pray'?{max:5,ticks:[0,5],fmt:function(t){return t},color:'--pc-pray',aria:'الصلوات في آخر 7 أيام'}
+          :em==='task'?{max:100,ticks:[0,50,100],fmt:function(t){return t+'%'},color:'--task',aria:'نسبة المهام في آخر 7 أيام'}
+          :em==='spend'?{max:nm7,ticks:[0,nm7/2,nm7],fmt:function(t){return num(t)},color:'--spend',aria:'المصروفات في آخر 7 أيام'}
+          :em==='fun'?{max:nm7,ticks:[0,nm7/2,nm7],fmt:function(t){return num(t)},color:'--fun',aria:'كيلومترات الرحلات في آخر 7 أيام'}
+          :{max:100,ticks:[0,50,100],fmt:function(t){return t+'%'},color:'--score',aria:'درجة اليوم في آخر 7 أيام'};
+  var lab7=em==='pray'?(Math.round(sum7)+' صلاة'):em==='task'?(cnt7?(Math.round(sum7/cnt7)+'% متوسط'):'مفيش مهام'):em==='spend'?(num(r2(sum7))+' ج'):em==='fun'?(num(r2(sum7))+' كم'):(cnt7?(Math.round(sum7/cnt7)+'% متوسط'):'مفيش بيانات');
+  h+='<div class="card chartbox yc-one"><div class="yc-hd"><b>آخر 7 أيام</b><span class="num">'+lab7+'</span></div>'+
+    '<div class="yc-seg" role="group" aria-label="المقياس">'+MET.map(function(m){return '<button data-act="emetric" data-arg="'+m[0]+'" aria-pressed="'+(em===m[0])+'" style="--c:var('+m[2]+')">'+m[1]+'</button>'}).join('')+'</div>'+
+    proChart('one',it7,{max:cfg7.max,ticks:cfg7.ticks,fmt:cfg7.fmt,color:cfg7.color,aria:cfg7.aria,h:150,fit:true,sel:defSel(g7,it7,'week',todayKey())})+'</div>';
+
   if(mode==='week') h+=wrCard(keys[0]);
   h+=carryReview(keys,mode);
   h+=sleepReview(keys,evalKeys(shiftAnchor(ui.eAnchor,mode,-1),mode),mode);
@@ -87,10 +105,6 @@ function reviewView(){
     meter('الصلاة','--pc-pray',PP.txt,PP.pct)+'</div></div>';
 
   h+='<button class="card yc-row" data-act="emoms"><b>لحظات مثيرة</b><span class="num">'+momsIn(keys).length+'</span><i class="chev" aria-hidden="true">‹</i></button>';
-
-  var gs=chartGroups(mode,ui.eAnchor), si=scoreItems(gs);
-  h+='<div class="card chartbox"><div class="yc-hd"><b>درجة الإنجاز</b><span>'+(mode==='year'?'شهر بشهر':'يوم بيوم')+'</span></div>'+
-    proChart('score',si,{max:100,ticks:[0,50,100],fmt:function(t){return t+'%'},color:'--score',aria:'إنجاز المهام',h:150,sel:defSel(gs,si,mode,ui.eAnchor)})+'</div>';
 
   h+=prayReview(A,P,mode);
   h+=glowReview(A,P,mode);
