@@ -476,6 +476,22 @@
     }
   } catch (e) {}
 
+  /* ---- مذاكرة: opens Study as its own Android task ---------------------- */
+
+  /* الصفحة بتدوّر على window.YawmiShell.openStudy (Capacitor بيحط البلجنز في
+     Capacitor.Plugins.YawmiShell، فالمتغير ده مش موجود لوحده). الأبك بيفتح مذاكرة في تاسك
+     أندرويد لوحده فتبان كارت في الريكوتس؛ لو النداء فشل بنرجع للطريقة القديمة. */
+  if (SHELL && SHELL.openStudy) {
+    var STUDY_URL = 'https://ahmedeliwa0.github.io/Study-preview/';
+    window.YawmiShell = window.YawmiShell || {};
+    window.YawmiShell.openStudy = function (o) {
+      var u = (o && o.url) || STUDY_URL;
+      return SHELL.openStudy({ url: u })
+        .then(function () { return true; })
+        .catch(function () { location.href = u; return false; });
+    };
+  }
+
   /* first launch: ask once so reminders work without hunting the menu */
   setTimeout(function () {
     var asked = '0';
