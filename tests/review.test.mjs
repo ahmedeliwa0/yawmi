@@ -41,3 +41,23 @@ test('a review draws one point per recorded day and averages it', () => {
   assert.equal((s.match(/<path /g) || []).length, 3);
   assert.ok(s.includes('4.0') && s.includes('2.0') && s.includes('5.0'));
 });
+
+// Both scores must be different to exercise the weekday labels in this branch.
+test('weekly review names the correct best and weakest scored days', () => {
+  const today = '2026-12-10';
+  const scores = { '2026-12-09': 83, [today]: 46 };
+  const { weekPage } = Y.GOALSX2M.goalsViewFactory({
+    todayKey: () => today, addDays: Y.addDays, parse: Y.parse,
+    weekStart: Y.weekStart, wIdx: Y.wIdx, rangeLabel: Y.rangeLabel,
+    agg: (days) => {
+      const tracked = days.filter((day) => day in scores);
+      return { tracked: tracked.length, scoreSum: tracked.reduce((sum, day) => sum + scores[day], 0), pray: 0, done: 0, total: 0 };
+    },
+    dayM: (day) => ({ tracked: day in scores, score: scores[day] }),
+    elapsedN: (days) => days.length,
+    goals: {}, ui: {}, carryList: () => [], lvl: String,
+  });
+  const result = weekPage(today);
+  assert.match(result, /أحسن يوم<\/span><b>الأربعاء · <span class="num">83%/);
+  assert.match(result, /أضعف يوم<\/span><b>الخميس · <span class="num">46%/);
+});

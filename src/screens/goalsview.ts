@@ -1,4 +1,6 @@
 /* The goals, glow-up, week and settings pages, plus the camp draft helpers and the goal progress lines. */
+import { WD } from '../core/dates';
+
 export interface GoalsViewDeps {
   addDays: any;
   agg: any;

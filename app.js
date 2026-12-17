@@ -117,7 +117,7 @@ function buildReminders(days, goals, now, d) {
 
 // src/core/dates.ts
 var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-var WD2 = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
+var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
 var WDS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
 function p2(n) {
   return n < 10 ? "0" + n : "" + n;
@@ -154,7 +154,7 @@ function todayKey() {
 }
 function longDate(k) {
   var d = parse(k);
-  return WD2[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+  return WD[wIdx(k)] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
 }
 function rangeLabel(a, b) {
   var da = parse(a), db = parse(b);
@@ -7607,8 +7607,8 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.121" };
-  var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
+  var APP_VER = { name: "0.1.122" };
+  var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p22(n) {
     return p2(n);
   }
@@ -10696,7 +10696,7 @@ function campActions(P) {
       ui.mM = n.getMonth();
     }
     var tl = gid("todayLabel");
-    if (tl) tl.textContent = WD3[wIdx2(nk)] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
+    if (tl) tl.textContent = WD2[wIdx2(nk)] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
     render();
   }
   document.addEventListener("visibilitychange", function() {
@@ -11433,7 +11433,7 @@ function campActions(P) {
   }
   (function() {
     var n = /* @__PURE__ */ new Date();
-    gid("todayLabel").textContent = WD3[wIdx2(key2(n))] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
+    gid("todayLabel").textContent = WD2[wIdx2(key2(n))] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
     var h = location.hash.slice(1);
     if (["day", "month", "review", "goals"].indexOf(h) >= 0) ui.tab = h;
     loadLocal2();
