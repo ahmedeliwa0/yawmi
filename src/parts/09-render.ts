@@ -48,7 +48,7 @@ function swapLite(...a:any[]){ return (RENDERX.swapLite as any)(...a) }
 function soft(...a:any[]){ return (RENDERX.soft as any)(...a) }
 function setTab(...a:any[]){ return (RENDERX.setTab as any)(...a) }
 /* the habits lock closes itself again after the app has been in the background a while */
-HABLOCK.onReturn(function(){ try{ if(ui.tab==='habsx') render() }catch(e){} });
+HABLOCK.onReturn(function(){ try{ if(ui.tab==='habsx'||(ui.tab==='day'&&(ui.dsub||'pray')==='habits'&&!ui.page)) render() }catch(e){} });
 function navSnap(...a:any[]){ return (RENDERX.navSnap as any)(...a) }
 function navSig(...a:any[]){ return (RENDERX.navSig as any)(...a) }
 function navTrack(...a:any[]){ return (RENDERX.navTrack as any)(...a) }

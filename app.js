@@ -2743,7 +2743,6 @@ function habitsView(P) {
 var HL_KEY = "yawmi.hlock";
 var HL_ITER = 2e5;
 var HL_MIN = 4;
-var HL_RELOCK_MS = 12e4;
 var HL_TRIES = 5;
 var HL_COOL_MS = 3e4;
 function hlB64(u) {
@@ -2757,7 +2756,7 @@ function hlUnb64(s) {
   return u;
 }
 function habitsLock() {
-  var open = false, md = "", msg = "", tries = 0, cool = 0, hiddenAt = 0, back = null;
+  var open = false, md = "", msg = "", tries = 0, cool = 0, back = null;
   function rec() {
     try {
       var r = JSON.parse(localStorage.getItem(HL_KEY) || "null");
@@ -2849,21 +2848,21 @@ function habitsLock() {
   }
   function onReturn(fn) {
     back = fn;
+    function gone() {
+      if (open) lockNow();
+    }
+    function came() {
+      if (back) try {
+        back();
+      } catch (e) {
+      }
+    }
     document.addEventListener("visibilitychange", function() {
-      if (document.hidden) {
-        if (open) hiddenAt = Date.now();
-        return;
-      }
-      var away = hiddenAt ? Date.now() - hiddenAt : 0;
-      hiddenAt = 0;
-      if (open && away > HL_RELOCK_MS) {
-        lockNow();
-        if (back) try {
-          back();
-        } catch (e) {
-        }
-      }
+      if (document.hidden) gone();
+      else came();
     });
+    window.addEventListener("blur", gone);
+    window.addEventListener("pagehide", gone);
   }
   function head() {
     return '<div class="pgh"><b style="color:var(--camp)">العادات</b></div>';
@@ -7210,7 +7209,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.112" };
+  var APP_VER = { name: "0.1.113" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9286,7 +9285,7 @@ function campActions(P) {
   }
   HABLOCK.onReturn(function() {
     try {
-      if (ui.tab === "habsx") render();
+      if (ui.tab === "habsx" || ui.tab === "day" && (ui.dsub || "pray") === "habits" && !ui.page) render();
     } catch (e) {
     }
   });

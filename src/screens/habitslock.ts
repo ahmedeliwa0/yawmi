@@ -13,7 +13,6 @@
 const HL_KEY = 'yawmi.hlock';
 const HL_ITER = 200000;
 const HL_MIN = 4;
-const HL_RELOCK_MS = 120000;   /* two minutes in the background and it closes again */
 const HL_TRIES = 5;
 const HL_COOL_MS = 30000;
 
@@ -48,7 +47,7 @@ function hlUnb64(s: string): Uint8Array {
 }
 
 export function habitsLock(): HabLockApi {
-  var open = false, md = '', msg = '', tries = 0, cool = 0, hiddenAt = 0, back: any = null;
+  var open = false, md = '', msg = '', tries = 0, cool = 0, back: any = null;
 
   function rec(): HLRec | null {
     try {
@@ -101,14 +100,18 @@ export function habitsLock(): HabLockApi {
 
   /* called from the page once, with a way to redraw: coming back to the app after a
      while closes the habits tab again */
+  /* the moment the app leaves the screen (another app, the phone locked, the tab hidden)
+     the habits tab closes; coming back asks for the password again */
   function onReturn(fn: () => void) {
     back = fn;
+    function gone() { if (open) lockNow() }
+    function came() { if (back) try { back() } catch (e) {} }
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { if (open) hiddenAt = Date.now(); return }
-      var away = hiddenAt ? Date.now() - hiddenAt : 0;
-      hiddenAt = 0;
-      if (open && away > HL_RELOCK_MS) { lockNow(); if (back) try { back() } catch (e) {} }
+      if (document.hidden) gone(); else came();
     });
+    /* the WebView in the APK also drops focus when the app is put away */
+    window.addEventListener('blur', gone);
+    window.addEventListener('pagehide', gone);
   }
 
   function head() { return '<div class="pgh"><b style="color:var(--camp)">العادات</b></div>' }

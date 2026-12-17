@@ -16,6 +16,12 @@ await import('../build/app.test.js');
 const Y = globalThis.__yawmi;
 const plain = (s) => String(s == null ? '' : s);
 
+// the page's own events, kept so a test can fire them
+const listeners = {};
+globalThis.document.addEventListener = (t, fn) => { (listeners[t] = listeners[t] || []).push(fn) };
+globalThis.addEventListener = () => {};
+globalThis.document.hidden = false;
+
 test('with no password the tab is open and nothing asks for one', () => {
   const L = Y.habitsLock();
   assert.equal(L.has(), false);
@@ -60,6 +66,20 @@ test('closing it on purpose closes it at once, without a password', async () => 
   L.lockNow();
   assert.equal(L.locked(), true, 'leaving the tab closes it straight away');
   assert.ok(L.gate(plain).includes('hlPw'), 'and the next visit asks again');
+});
+
+test('going to the background closes it at once, and coming back asks for a redraw', async () => {
+  const L = Y.habitsLock();
+  let redraws = 0;
+  L.onReturn(() => { redraws++ });
+  assert.equal(await L.check('1234'), true);
+  assert.equal(L.locked(), false);
+  globalThis.document.hidden = true;
+  (listeners.visibilitychange || []).forEach((f) => f());
+  assert.equal(L.locked(), true, 'closed the moment the app leaves the screen');
+  globalThis.document.hidden = false;
+  (listeners.visibilitychange || []).forEach((f) => f());
+  assert.equal(redraws, 1, 'and the page is asked to redraw on the way back');
 });
 
 test('forgetting it removes the record and gives the tab back', () => {
