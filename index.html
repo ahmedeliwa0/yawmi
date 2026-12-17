@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset=utf8><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://yawmi-push.ahmedeliwa2007.workers.dev https://tile.openstreetmap.org https://tiles.openfreemap.org https://cdn.jsdelivr.net https://unpkg.com; worker-src 'self' blob:; frame-src 'self' https://*.firebaseapp.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>يومي</title><link rel="stylesheet" href="cinematic.css?v=1"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--ink)}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset=utf8><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://yawmi-push.ahmedeliwa2007.workers.dev https://tile.openstreetmap.org https://tiles.openfreemap.org https://cdn.jsdelivr.net https://unpkg.com; worker-src 'self' blob:; frame-src 'self' https://*.firebaseapp.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>يومي</title><link rel="stylesheet" href="cinematic.css?v=2"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--ink)}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 /* pro charts */
 .pcw{position:relative}
 .pcw svg{display:block; direction:ltr; width:100%; height:auto; overflow:visible; -webkit-tap-highlight-color:transparent; touch-action:pan-y; user-select:none; -webkit-user-select:none}
@@ -150,7 +150,7 @@ button{cursor:pointer}
 
 .wk h2{margin:0 0 4px}.wk .rw{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.wk .rw b{font-weight:600}
 .wk .nudge{background:var(--accent-soft);color:var(--accent-text);border-radius:10px;padding:10px 12px;font-size:13px;margin:10px 0}
-.wk textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface);margin:4px 0 8px;font-size:14px}
+.wk textarea{width:100%;min-height:70px;border:1px solid var(--field-line, var(--control-line));border-radius:10px;padding:10px;background:var(--surface);margin:4px 0 8px;font-size:14px}
 .wk .gl{padding:8px 0;border-top:1px solid var(--line);font-size:14px}.wk .gl .track{margin-top:6px;height:6px}
 .gtag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:8px;background:var(--accent-soft);color:var(--accent-text);margin-inline-start:6px}
 .stp{display:block;width:100%;border:0;background:transparent;text-align:right;padding:5px 0;font-size:13px;color:var(--ink)}
@@ -178,7 +178,7 @@ main{display:flex; flex-direction:column; gap:12px; padding-top:6px}
 .chip{border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:5px 12px; font-size:13px; color:var(--ink2)}
 .chip:hover{background:var(--sunk)}
 input[type=text],input[type=number],input[type=time],input[type=date],input[type=password],textarea,select{
-  width:100%; border:1px solid var(--line); background:var(--bg); border-radius:10px; padding:10px 12px; min-width:0;
+  width:100%; border:1px solid var(--field-line, var(--control-line)); background:var(--bg); border-radius:10px; padding:10px 12px; min-width:0;
 }
 textarea{resize:vertical; min-height:64px}
 input[type=date]{color:var(--ink); font:inherit; min-height:44px; text-align:right}
@@ -290,7 +290,7 @@ svg .hit:hover{fill:color-mix(in srgb, var(--ink) 7%, transparent)}
 .odo div{background:var(--surface); border:1px solid color-mix(in srgb,var(--fun) 28%,transparent); border-radius:12px; padding:10px 4px; text-align:center}
 .odo b{display:block; font-family:var(--font-display); font-size:26px; line-height:1.15; color:var(--fun); font-weight:700}
 .odo span{font-size:12px; color:var(--ink2)}
-.fun input[type=time]{width:100%; border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:3px 6px; font-size:13px; height:32px; min-width:0}
+.fun input[type=time]{width:100%; border:1px solid var(--field-line, var(--control-line)); background:var(--surface); border-radius:8px; padding:3px 6px; font-size:13px; height:32px; min-width:0}
 .tm .field-label{font-size:11px; margin-bottom:2px}
 .ridebox{background:var(--surface); border:1px solid color-mix(in srgb,var(--fun) 40%,transparent); border-radius:12px; padding:14px; margin-bottom:14px; text-align:center}
 .ridebox .rt{font-family:var(--font-display); font-size:34px; font-weight:700; color:var(--fun); line-height:1.2; margin:4px 0 10px}
@@ -536,8 +536,8 @@ label.btn{display:inline-block; cursor:pointer}
 }
 
 /* wird / adhkar reminder time picker (native input, RTL, dark-card friendly) */
-.prl input.wrt{flex:none; width:106px; min-width:0; height:36px; min-height:0; padding:2px 6px; font-size:13px; border:1px solid var(--line); border-radius:9px; background:var(--sunk); color:var(--ink2); text-align:center; font-variant-numeric:tabular-nums}
-.prl input.wrt.has{border-color:color-mix(in srgb,var(--pc) 55%,var(--line)); background:color-mix(in srgb,var(--pc) 12%,var(--surface)); color:var(--ink)}
+.prl input.wrt{flex:none; width:106px; min-width:0; height:36px; min-height:0; padding:2px 6px; font-size:13px; border:1px solid var(--field-line, var(--control-line)); border-radius:9px; background:var(--sunk); color:var(--ink2); text-align:center; font-variant-numeric:tabular-nums}
+.prl input.wrt.has{border-color:color-mix(in srgb,var(--pc) 30%,var(--field-line,var(--control-line))); background:color-mix(in srgb,var(--pc) 12%,var(--surface)); color:var(--ink)}
 .prl input.wrt:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
 
 
@@ -586,7 +586,7 @@ label.btn{display:inline-block; cursor:pointer}
 
 
 /* ---------- search ---------- */
-.sqbox{display:flex; align-items:center; gap:9px; padding:10px 12px; border:1px solid var(--line); background:var(--bg); border-radius:11px}
+.sqbox{display:flex; align-items:center; gap:9px; padding:10px 12px; border:1px solid var(--field-line, var(--control-line)); background:var(--bg); border-radius:11px}
 .sqbox input{flex:1; min-width:0; border:0; background:transparent; padding:0; font-size:15px; color:var(--ink)}
 .sqbox input:focus{outline:0}
 .sqbox .si{color:var(--muted); flex:none; display:grid; place-items:center}
@@ -711,5 +711,5 @@ label.btn{display:inline-block; cursor:pointer}
 .yc-pc .daysrow .dc{padding:4px 0 3px}
 .yc-pc .daysrow .d{font-size:15px}
 .yc-pc .wrt{height:28px;width:92px;font-size:12px}
-</style><link rel="stylesheet" href="cinematic-controls.css?v=1"><script src="app.js?v=78"></script>
+</style><link rel="stylesheet" href="cinematic-controls.css?v=2"><script src="app.js?v=79"></script>
 </body></html>

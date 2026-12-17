@@ -10,6 +10,8 @@
   --sunk: color-mix(in srgb, var(--bg) 62%, var(--surface));
   --line: color-mix(in srgb, var(--ink) 17%, var(--surface));
   --control-line: color-mix(in srgb, var(--ink) 40%, var(--surface));
+  /* Fields carry a softer outline than buttons: enough to read as a field, never a hard edge. */
+  --field-line: color-mix(in srgb, var(--ink) 20%, var(--surface));
   --grid: color-mix(in srgb, var(--ink) 11%, var(--surface));
   --accent-ink: var(--bg);
   --accent-text: var(--accent);
@@ -53,6 +55,8 @@
   --primary-fill: var(--accent-soft);
   --primary-text: var(--ink);
   --primary-border: var(--accent);
+  /* Light surfaces need a touch more ink to keep the same soft outline readable. */
+  --field-line: color-mix(in srgb, var(--ink) 26%, var(--surface));
   --shadow-ink: var(--ink);
   --card-shadow: 0 5px 16px color-mix(in srgb, var(--ink) 11%, transparent), inset 0 1px color-mix(in srgb, var(--ink) 5%, transparent);
   --night-gradient: linear-gradient(150deg, color-mix(in srgb, var(--accent) 9%, var(--bg)), transparent min(90vh, 56rem));

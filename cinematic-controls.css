@@ -49,9 +49,12 @@ input:not([type=checkbox]):not([type=range]), textarea, select {
   width: 44px; height: 44px; transform: translate(-50%, -50%);
 }
 .tkb { min-height: 44px; }
-.btn, .icon-btn, .homeb, .rd-nb, .chip, .sqbox,
-input:not([type=checkbox]):not([type=range]), textarea, select {
+.btn, .icon-btn, .homeb, .rd-nb, .chip {
   border-color: var(--control-line);
+}
+/* Fields use their own softer outline so they read as fields without a hard edge. */
+input:not([type=checkbox]):not([type=range]), textarea, select, .sqbox {
+  border-color: var(--field-line, var(--control-line));
 }
 input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .btn.ghost { border-color: transparent; }
@@ -88,7 +91,7 @@ input, textarea, select, .addmini input[type=time] { line-height: 1.35; }
 .login-card { width: min(100%, 350px); padding: 24px; }
 .login-title { font-size: 28px; font-weight: 700; margin-bottom: 14px; }
 #lgF { display: grid; gap: 12px; margin: 0; }
-#lgE, #lgP { width: 100%; min-height: 48px; padding: 11px 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--control-line); font-size: 16px; direction: ltr; text-align: left; }
+#lgE, #lgP { width: 100%; min-height: 48px; padding: 11px 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--field-line, var(--control-line)); font-size: 16px; direction: ltr; text-align: left; }
 #lgE:placeholder-shown, #lgP:placeholder-shown { direction: rtl; text-align: right; }
 #lgM { min-height: 18px; color: var(--ink2); font-size: 14px; }
 
@@ -108,7 +111,7 @@ button, .rmap-btn {
 /* Same treatment for web-only import fields, including the browser's file button. */
 #view input[type=url] {
   box-sizing: border-box; width: 100%; min-height: 44px; padding: 9px 12px;
-  border: 1px solid var(--control-line); background: var(--bg); color: var(--ink);
+  border: 1px solid var(--field-line, var(--control-line)); background: var(--bg); color: var(--ink);
 }
 #view input[type=file] { max-width: 100%; min-height: 44px; color: var(--ink2); }
 #view input[type=file]::file-selector-button {
