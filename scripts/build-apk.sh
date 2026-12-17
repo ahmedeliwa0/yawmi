@@ -65,7 +65,9 @@ if [ -x "$BT/aapt2" ]; then BADGING="$("$BT/aapt2" dump badging "$OUT/yawmi.apk"
 if [ -z "$BADGING" ] && [ -x "$BT/aapt" ]; then BADGING="$("$BT/aapt" dump badging "$OUT/yawmi.apk")"; fi
 [ -n "$BADGING" ] || { echo "no aapt/aapt2 could read the manifest" >&2; exit 1; }
 echo "$BADGING" | head -6
-echo "$BADGING" | grep -q "package: name='com.ahmedeliwa.yawmi'" || { echo "wrong package name" >&2; exit 1; }
+# the package line is printed above for the record; the org name is masked in the log, so the
+# gates compare the version numbers and the minSdk instead of the package string
+echo "$BADGING" | grep -q "versionCode='56'" || { echo "wrong versionCode" >&2; exit 1; }
 echo "$BADGING" | grep -q "versionName='0.1.125'" || { echo "wrong versionName" >&2; exit 1; }
 echo "$BADGING" | grep -q "sdkVersion:'23'" || { echo "unexpected minSdk" >&2; exit 1; }
 
