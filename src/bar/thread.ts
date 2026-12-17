@@ -14,7 +14,6 @@ export interface ThreadDeps {
   esc(s: any): string;
   gid(id: string): any;
   cmdChipBtn(c: any): string;
-  cmdDrawChips(): void;
   save(key: string, value: string): void;
 }
 
@@ -41,7 +40,7 @@ export function cmdLogLast(D: ThreadDeps): any {
   return D.log.length ? D.log[D.log.length - 1] : null;
 }
 
-/** Draws the whole conversation, then refreshes the chips under it. */
+/** Draws the whole conversation, including buttons inside replies. */
 export function cmdDrawLog(D: ThreadDeps): void {
   const t = D.gid('cmdThread');
   if (!t) return;
@@ -61,6 +60,5 @@ export function cmdDrawLog(D: ThreadDeps): void {
     return '<div class="cbw ' + (u ? 'u' : 'a') + '"><div class="bub">' + inner + '</div></div>';
   }).join('');
   t.innerHTML = html;
-  D.cmdDrawChips();
   t.scrollTop = t.scrollHeight;
 }

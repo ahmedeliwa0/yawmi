@@ -708,15 +708,7 @@ function runPlan(p, D) {
     if (!rows2.length) return { say: "مفيش حاجة " + D.cmdDayPhrase(kb) + " — يومك فاضي." };
     return { say: D.cmdDayPhrase(kb) + " عندك " + D.cmdDigits(rows2.length) + ": " + rows2.join(" · ") + "." };
   }
-  if (p.intent === "gear") {
-    D.gear = true;
-    try {
-      D.cmdOpen();
-      D.cmdDrawLearn();
-    } catch (e) {
-    }
-    return { say: "فتحتلك الترس — فيه الساعات المحفوظة والجمل اللي اتعلمتها.", close: false };
-  }
+  if (p.intent === "gear") return { say: "الإعدادات من الصفحة الرئيسية." };
   if (p.intent === "spend") {
     var dd2 = D.editDay(p.k), n = /* @__PURE__ */ new Date();
     if (!dd2.expenses) dd2.expenses = [];
@@ -1010,25 +1002,6 @@ function cmdOptsFor(pend) {
   if (p.kind === "guess" && p.opts) return p.opts;
   return null;
 }
-function cmdChips(log, learned) {
-  const last = log.length ? log[log.length - 1] : null;
-  const out = [], seen = {};
-  if (last && last.w === "a" && last.opts && last.opts.length) return last.opts.slice();
-  if (!log.length) return ["افتح المهمات", "بكره ٥ العصر دكتور", "صرفت خمسين جنيه أكل", "فكرني أذاكر بعد ساعتين"];
-  for (let i = log.length - 1; i >= 0 && out.length < 3; i--) {
-    const m = log[i];
-    if (m.w !== "u" || !m.t || seen[m.t]) continue;
-    seen[m.t] = 1;
-    out.push(m.t);
-  }
-  for (let i = 0; i < learned.length && out.length < 5; i++) {
-    if (!seen[learned[i].raw]) {
-      seen[learned[i].raw] = 1;
-      out.push(learned[i].raw);
-    }
-  }
-  return out;
-}
 function cmdChipBtn(c, esc, addHit) {
   const label = c && typeof c === "object" ? String(c.t || "") : String(c == null ? "" : c);
   const arg = c && typeof c === "object" && c.p ? addHit({ p: c.p, label }) : label;
@@ -1081,30 +1054,7 @@ function cmdDrawLog(D) {
     return '<div class="cbw ' + (u ? "u" : "a") + '"><div class="bub">' + inner + "</div></div>";
   }).join("");
   t.innerHTML = html;
-  D.cmdDrawChips();
   t.scrollTop = t.scrollHeight;
-}
-
-// src/bar/gear.ts
-function cmdGearToggle(D) {
-  D.gear = !D.gear;
-  cmdDrawLearn(D);
-}
-function cmdDrawLearn(D) {
-  const el = D.gid("cmdLearn");
-  if (!el) return;
-  if (!D.gear) {
-    el.hidden = true;
-    el.innerHTML = "";
-    return;
-  }
-  const list = D.cmdLearnList(), hrs = D.cmdHourList();
-  el.hidden = false;
-  el.innerHTML = '<div class="lsheet"><div class="chathead"><button class="ic" data-act="cmdgear" aria-label="اقفل">✕</button><div class="tt">اللي اتعلمته منك</div></div><div class="lbody"><div class="lsec">الساعات' + (hrs.length ? '<button class="lnk" data-act="cmdhourclear">امسح الساعات</button>' : "") + "</div>" + (hrs.length ? hrs.map((x) => {
-    return '<div class="l"><span>الساعة ' + D.esc(D.cmdHourName(x.h)) + " " + D.esc(D.cmdPerWord(x.per)) + '</span><button class="x" data-act="cmdhourdel" data-arg="' + D.esc(String(x.h)) + '" aria-label="امسح الساعة">×</button></div>';
-  }).join("") : '<div class="muted" style="padding:6px 0">لسه مفيش ساعة محفوظة. لما تقول «بالليل» أو «الصبح» مع ساعة، هحفظها وأبطل أسأل.</div>') + '<div class="lsec">جمل اتعلمتها (' + list.length + ")</div>" + (list.length ? list.map((x) => {
-    return '<div class="l"><span>' + D.esc(x.raw) + '</span><button class="x" data-act="cmdforget" data-arg="' + D.esc(x.k) + '" aria-label="امسح الجملة">×</button></div>';
-  }).join("") : '<div class="muted" style="padding:6px 0">لسه مفيش حاجة. أول مرة أسألك وتجاوب، أحفظ الجملة هنا.</div>') + "</div>" + (list.length ? '<div class="lfoot"><button class="btn" data-act="cmdforgetall">امسح الجمل</button></div>' : "") + "</div>";
 }
 
 // src/bar/sanitize.ts
@@ -1417,7 +1367,6 @@ function plans(P) {
       return { intent: "spend", k, amount: amt, note: note || ti };
     }
     if (op === "open") return P.CMD_SECNAME[String(a.sec || "")] ? { intent: "open", sec: String(a.sec) } : null;
-    if (op === "settings") return { intent: "gear" };
     if (op === "list" || op === "query") return { intent: "brief", k, kind };
     var scopeDay = String(a.scope || "") === "day", hit = [];
     if (kind === "expense") hit = P.cmdFindLoose("expense", ti || note, k);
@@ -1635,7 +1584,9 @@ function plans(P) {
     if (pendAsk && pend0.q) P.CMDASK = pend0.q;
     P.CMDLOG.push({ w: "a", t: "بفكر…", sys: 1, wait: 1 });
     P.cmdDrawLog();
+    const generation = P.CMDGEN;
     cmdAiAsk(raw).then(function(out) {
+      if (generation !== P.CMDGEN) return;
       P.CMDPEND = null;
       if (out === "down") {
         P.cmdDone(raw, { say: "مش قادر أفهم دلوقتي — مفيش حاجة اتكتبت. جرّب تاني بعد لحظة." });
@@ -3950,16 +3901,11 @@ function cmdBar(D) {
     }
     cmdDone(label, res);
   }
-  function cmdDrawChips() {
-    var el = D.gid("cmdChips");
-    if (!el) return;
-    var c = D.cmdChips();
-    el.innerHTML = c.map(D.cmdChipBtn).join("");
-    el.style.display = c.length ? "flex" : "none";
-  }
   function cmdClear() {
     if (typeof confirm === "function" && !confirm("تمسح المحادثة كلها؟")) return;
+    D.CMDGEN++;
     D.CMDLOG = [];
+    D.CMDBATCH = null;
     D.CMDPEND = null;
     D.CMDLAST = null;
     D.CMDCTX = [];
@@ -3989,7 +3935,6 @@ function cmdBar(D) {
     }
     var b = D.gid("cmdPage");
     if (b && b.parentNode) b.parentNode.removeChild(b);
-    D.CMDGEAR = false;
   }
   function watchChatViewport(box, field) {
     const thread = box.querySelector("#cmdThread");
@@ -4029,7 +3974,7 @@ function cmdBar(D) {
     box.id = "cmdPage";
     box.className = "chatpg";
     box.setAttribute("dir", "rtl");
-    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div><div class="thread" id="cmdThread"></div><div class="lpanel" id="cmdLearn" hidden></div><div class="chatbar"><div class="qr" id="cmdChips"></div><div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
+    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button></div><div class="thread" id="cmdThread"></div><div class="chatbar"><div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
     document.body.appendChild(box);
     const field = box.querySelector("#cmdIn");
     const thread = box.querySelector("#cmdThread");
@@ -4041,7 +3986,6 @@ function cmdBar(D) {
     });
     unwatchChatViewport = watchChatViewport(box, field);
     D.cmdDrawLog();
-    D.cmdDrawLearn();
     setTimeout(() => {
       if (box.isConnected) {
         field.focus();
@@ -4085,7 +4029,6 @@ function cmdBar(D) {
     } catch (e) {
     }
     D.cmdDrawLog();
-    if (D.CMDGEAR) D.cmdDrawLearn();
     if (res.close) {
       cmdClose();
       D.toast(say || "تمام");
@@ -4113,7 +4056,7 @@ function cmdBar(D) {
       return "";
     }
   }
-  return { cmdChipAdd, cmdRunPlan, cmdDrawChips, cmdClear, cmdClose, cmdOpen, cmdWaitClear, cmdDone, cmdFinish, cmdAiReady, cmdAiUrl };
+  return { cmdChipAdd, cmdRunPlan, cmdClear, cmdClose, cmdOpen, cmdWaitClear, cmdDone, cmdFinish, cmdAiReady, cmdAiUrl };
 }
 
 // src/screens/render.ts
@@ -7424,30 +7367,6 @@ function cmdActions(D) {
     cmdvoice: function() {
       D.cmdVoice();
     },
-    cmdgear: function() {
-      D.cmdGearToggle();
-    },
-    cmdhourdel: function(a) {
-      D.cmdHourDel(a);
-      D.cmdDrawLearn();
-      D.toast("مسحت الساعة دي");
-    },
-    cmdhourclear: function() {
-      D.cmdHourClear();
-      D.cmdDrawLearn();
-      D.toast("مسحت الساعات المحفوظة");
-    },
-    cmdforget: function(a) {
-      D.cmdLearnDel(a);
-      D.cmdDrawLearn();
-      D.toast("مسحت الجملة دي");
-    },
-    cmdforgetall: function() {
-      D.CMDLEARN = {};
-      D.cmdLearnSave();
-      D.cmdDrawLearn();
-      D.toast("مسحت الجمل المتعلّمة");
-    },
     cmdundo: function(a) {
       var fn = D.CMDUNDO[a];
       if (!fn) return;
@@ -7693,7 +7612,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.119" };
+  var APP_VER = { name: "0.1.120" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9906,7 +9825,7 @@ function campActions(P) {
   var navHist = [], navCur = null, navCurSig = "";
   function backLayer() {
     if (gid("shareSheet")) return shareClose2;
-    if (gid("cmdPage")) return CMDGEAR ? cmdGearToggle2 : cmdClose;
+    if (gid("cmdPage")) return cmdClose;
     var sheets = document.querySelectorAll("#calBox,#edBox");
     if (sheets.length) return sheets[sheets.length - 1].id === "calBox" ? calEvClose : edClose2;
     if (view.querySelector(".lightbox")) return function() {
@@ -10363,15 +10282,6 @@ function campActions(P) {
     get CMDHITS() {
       return CMDHITS;
     },
-    set CMDHITS(v) {
-      CMDHITS = v;
-    },
-    get CMDLEARN() {
-      return CMDLEARN;
-    },
-    set CMDLEARN(v) {
-      CMDLEARN = v;
-    },
     get CMDUNDO() {
       return CMDUNDO;
     },
@@ -10383,19 +10293,12 @@ function campActions(P) {
     cmdNoteOnce,
     cmdClear,
     cmdClose,
-    cmdDrawLearn: cmdDrawLearn2,
-    cmdGearToggle: cmdGearToggle2,
-    cmdHourClear,
-    cmdHourDel,
-    cmdLearnDel,
-    cmdLearnSave,
     cmdOpen,
     cmdRunPlan,
     cmdSend,
     cmdVoice: cmdVoice2,
     render,
     swap,
-    toast,
     get ui() {
       return ui;
     }
@@ -11077,8 +10980,6 @@ function campActions(P) {
     cmdTimeFromMs: cmdTimeFromMs2,
     cmdTimeFromR: cmdTimeFromR2,
     cmdWhenTxt: cmdWhenTxt2,
-    cmdOpen,
-    cmdDrawLearn: cmdDrawLearn2,
     cmdDays,
     cmdDoneWords,
     cmdSharedDay,
@@ -11100,12 +11001,6 @@ function campActions(P) {
     },
     set batch(v) {
       CMDBATCH = v;
-    },
-    get gear() {
-      return CMDGEAR;
-    },
-    set gear(v) {
-      CMDGEAR = v;
     },
     get pend() {
       return CMDPEND;
@@ -11147,7 +11042,7 @@ function campActions(P) {
       } : null
     };
   }
-  var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEAR = false, CMDBATCH = null;
+  var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEN = 0, CMDBATCH = null;
   try {
     CMDLOG = JSON.parse(localStorage.getItem("yawmi.cmd") || "[]") || [];
   } catch (e) {
@@ -11193,9 +11088,6 @@ function campActions(P) {
     cmdChipBtn: function(c) {
       return cmdChipBtn2(c);
     },
-    cmdDrawChips: function() {
-      cmdDrawChips();
-    },
     save: function(k, v) {
       try {
         localStorage.setItem(k, v);
@@ -11221,9 +11113,6 @@ function campActions(P) {
   function cmdOptsFor2() {
     return cmdOptsFor(CMDPEND);
   }
-  function cmdChips2() {
-    return cmdChips(CMDLOG, cmdLearnList2());
-  }
   function cmdChipBtn2(c) {
     return cmdChipBtn(c, esc, cmdChipAdd);
   }
@@ -11247,14 +11136,30 @@ function campActions(P) {
     set CMDCTX(v) {
       CMDCTX = v;
     },
-    get CMDGEAR() {
-      return CMDGEAR;
+    get CMDGEN() {
+      return CMDGEN;
     },
-    set CMDGEAR(v) {
-      CMDGEAR = v;
+    set CMDGEN(v) {
+      CMDGEN = v;
     },
-    CMDHITN,
-    CMDHITS,
+    get CMDBATCH() {
+      return CMDBATCH;
+    },
+    set CMDBATCH(v) {
+      CMDBATCH = v;
+    },
+    get CMDHITN() {
+      return CMDHITN;
+    },
+    set CMDHITN(v) {
+      CMDHITN = v;
+    },
+    get CMDHITS() {
+      return CMDHITS;
+    },
+    set CMDHITS(v) {
+      CMDHITS = v;
+    },
     get CMDLAST() {
       return CMDLAST;
     },
@@ -11303,11 +11208,8 @@ function campActions(P) {
     set CMDUNDO(v) {
       CMDUNDO = v;
     },
-    cmdChipBtn: cmdChipBtn2,
-    cmdChips: cmdChips2,
     cmdCtxAdd: cmdCtxAdd2,
     cmdDo,
-    cmdDrawLearn: cmdDrawLearn2,
     cmdDrawLog: cmdDrawLog2,
     cmdLogAdd: cmdLogAdd2,
     cmdOptsFor: cmdOptsFor2,
@@ -11321,9 +11223,6 @@ function campActions(P) {
   }
   function cmdRunPlan(...a) {
     return CMDBAR.cmdRunPlan(...a);
-  }
-  function cmdDrawChips(...a) {
-    return CMDBAR.cmdDrawChips(...a);
   }
   function cmdClear(...a) {
     return CMDBAR.cmdClear(...a);
@@ -11348,26 +11247,6 @@ function campActions(P) {
   }
   function cmdAiUrl(...a) {
     return CMDBAR.cmdAiUrl(...a);
-  }
-  var GEAR_DEPS = {
-    gid,
-    esc,
-    cmdLearnList: cmdLearnList2,
-    cmdHourList,
-    cmdHourName,
-    cmdPerWord,
-    get gear() {
-      return CMDGEAR;
-    },
-    set gear(v) {
-      CMDGEAR = v;
-    }
-  };
-  function cmdGearToggle2() {
-    return cmdGearToggle(GEAR_DEPS);
-  }
-  function cmdDrawLearn2() {
-    return cmdDrawLearn(GEAR_DEPS);
   }
   var VOICE_DEPS = {
     gid,
@@ -11434,6 +11313,8 @@ function campActions(P) {
     return CMDLAST;
   }, set CMDLAST(v) {
     CMDLAST = v;
+  }, get CMDGEN() {
+    return CMDGEN;
   }, get CMDCTX() {
     return CMDCTX;
   }, set CMDCTX(v) {

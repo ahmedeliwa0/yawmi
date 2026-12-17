@@ -217,24 +217,16 @@ rideCheck:rideCheck,   commit:commit,
 });
 Object.assign(A_, SHEET_ACTIONS);
 var CMD_ACTIONS = CMDACT.cmdActions({
-  get CMDHITS(){ return CMDHITS }, set CMDHITS(v){ CMDHITS = v },
-  get CMDLEARN(){ return CMDLEARN }, set CMDLEARN(v){ CMDLEARN = v },
+  get CMDHITS(){ return CMDHITS },
   get CMDUNDO(){ return CMDUNDO }, set CMDUNDO(v){ CMDUNDO = v },
   cmdLogAdd:cmdLogAdd, cmdDrawLog:cmdDrawLog, cmdNoteOnce:cmdNoteOnce,   cmdClear:cmdClear,
   cmdClose:cmdClose,
-  cmdDrawLearn:cmdDrawLearn,
-  cmdGearToggle:cmdGearToggle,
-  cmdHourClear:cmdHourClear,
-  cmdHourDel:cmdHourDel,
-  cmdLearnDel:cmdLearnDel,
-  cmdLearnSave:cmdLearnSave,
   cmdOpen:cmdOpen,
   cmdRunPlan:cmdRunPlan,
   cmdSend:cmdSend,
   cmdVoice:cmdVoice,
   render:render,
   swap:swap,
-  toast:toast,
   get ui(){ return ui }
 });
 Object.assign(A_, CMD_ACTIONS);

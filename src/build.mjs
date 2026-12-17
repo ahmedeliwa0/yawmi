@@ -18,7 +18,7 @@ if (!all.length) throw new Error('no parts in src/parts');
 const testMode = process.argv.includes('--test');
 const parts = testMode ? all.filter((f) => /^(01-core|11-parse)\.ts$/.test(f)) : all;
 const hook = testMode
-  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,CMP,ICS,FEED,CALG,APPT,PHONECALX,CALPAGE_X,CALEVACT,GUARDX,TITLEX,PLANX,CORE,TIME,HOURX,FINDX,PLANWORDS,CHART,REVIEWX,PRAYX,SPENDX,DAYPANELX,DAYVIEWX,MONTHVIEWX,CARRYX,SLEEPX,CAMPVIEWX,HABITSX,HABVIEWX,USAGEVIEWX,PERACT,CAMPSTATSX,WHEREX,SEARCHX,EXAMS:EXAMX,FEEDSVIEWX,LRN,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad,habitsLock};`
+  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,CMP,ICS,FEED,CALG,APPT,PHONECALX,CALPAGE_X,CALEVACT,GUARDX,TITLEX,PLANX,CORE,TIME,HOURX,FINDX,PLANWORDS,CHART,REVIEWX,PRAYX,SPENDX,DAYPANELX,DAYVIEWX,MONTHVIEWX,CARRYX,SLEEPX,CAMPVIEWX,HABITSX,HABVIEWX,USAGEVIEWX,PERACT,CAMPSTATSX,WHEREX,SEARCHX,EXAMS:EXAMX,FEEDSVIEWX,LRN,CMDBAR_M,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad,habitsLock};`
   : '';
 
 const body = parts
@@ -40,7 +40,6 @@ import * as W from './bar/when';
 import * as X from './bar/exec';
 import * as C from './bar/chips';
 import * as T from './bar/thread';
-import * as G from './bar/gear';
 import * as S from './bar/sanitize';
 import * as V from './bar/voice';
 import * as GUARDX from './bar/guards';

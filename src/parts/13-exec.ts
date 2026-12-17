@@ -24,12 +24,11 @@ var EXEC_DEPS:any = {
   editDay:editDay, commit:commit, uid:uid, render:render, evSave:evSave, evDrop:evDrop,
   getDay:getDay, todayKey:todayKey, cmdDayPhrase:cmdDayPhrase, num:num, r2:r2, cmdDigits:cmdDigits,
   cmdClockWords:cmdClockWords, cmdTimeFromMs:cmdTimeFromMs, cmdTimeFromR:cmdTimeFromR, cmdWhenTxt:cmdWhenTxt,
-  cmdOpen:cmdOpen, cmdDrawLearn:cmdDrawLearn, cmdDays:cmdDays, cmdDoneWords:cmdDoneWords,
+  cmdDays:cmdDays, cmdDoneWords:cmdDoneWords,
   cmdSharedDay:cmdSharedDay, cmdItemWords:cmdItemWords, cmdDo:function(pl){ return cmdDo(pl) },
   p2:p2, CMD_SECNAME:CMD_SECNAME, CMDNAV:CMDNAV,
   get last(){ return CMDLAST }, set last(v){ CMDLAST = v },
   get batch(){ return CMDBATCH }, set batch(v){ CMDBATCH = v },
-  get gear(){ return CMDGEAR }, set gear(v){ CMDGEAR = v },
   get pend(){ return CMDPEND }, set pend(v){ CMDPEND = v }
 };
 function cmdDoOne(p){ return X.runPlan(p, EXEC_DEPS) }

@@ -21,8 +21,6 @@ export interface ExecDeps {
   cmdTimeFromMs(ms: number): any;
   cmdTimeFromR(r: string): any;
   cmdWhenTxt(p: any): string;
-  cmdOpen(): void;
-  cmdDrawLearn(): void;
   cmdDays(): string[];
   cmdDoneWords(p: any): string;
   cmdSharedDay(plans: any[]): string;
@@ -31,10 +29,9 @@ export interface ExecDeps {
   p2(n: number): string;
   CMD_SECNAME: Record<string, string>;
   CMDNAV: Record<string, () => void>;
-  /** state the page owns: the last thing he did, a batch waiting to be undone, the gear panel */
+  /** state the page owns: the last thing he did, and a batch waiting to be undone */
   last: any;
   batch: any;
-  gear: any;
   pend: any;
 }
 
@@ -104,11 +101,7 @@ export function runPlan(p: Plan, D: ExecDeps): PlanResult {
     if (!rows2.length) return { say: 'مفيش حاجة ' + D.cmdDayPhrase(kb) + ' — يومك فاضي.' };
     return { say: D.cmdDayPhrase(kb) + ' عندك ' + D.cmdDigits(rows2.length) + ': ' + rows2.join(' · ') + '.' };
   }
-  if (p.intent === 'gear') {
-    D.gear = true;
-    try { D.cmdOpen(); D.cmdDrawLearn() } catch (e) {}
-    return { say: 'فتحتلك الترس — فيه الساعات المحفوظة والجمل اللي اتعلمتها.', close: false };
-  }
+  if (p.intent === 'gear') return { say: 'الإعدادات من الصفحة الرئيسية.' };
   if (p.intent === 'spend') {
     var dd2 = D.editDay(p.k), n = new Date();
     if (!dd2.expenses) dd2.expenses = [];

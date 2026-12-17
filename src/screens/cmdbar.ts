@@ -1,9 +1,10 @@
-/* The bar's own page: opening and closing it, the chips under it, running a stored plan, the thinking line, and clearing the conversation. */
+/* The bar's own page: opening and closing it, running a stored plan, the thinking line, and clearing the conversation. */
 export interface CmdBarDeps {
   CMDAMB: any;
   CMDASK: any;
+  CMDBATCH: any;
+  CMDGEN: number;
   CMDCTX: any;
-  CMDGEAR: any;
   CMDHITN: any;
   CMDHITS: any;
   CMDLAST: any;
@@ -14,11 +15,8 @@ export interface CmdBarDeps {
   CMDSEQ: any;
   CMDSLEARN: any;
   CMDUNDO: any;
-  cmdChipBtn: any;
-  cmdChips: any;
   cmdCtxAdd: any;
   cmdDo: any;
-  cmdDrawLearn: any;
   cmdDrawLog: any;
   cmdLogAdd: any;
   cmdOptsFor: any;
@@ -39,16 +37,11 @@ function cmdRunPlan(p, lbl?){
   try { res = D.cmdDo(p) } catch (e) { res = { say: 'مش قدرت أنفذ.' } }
   cmdDone(label, res);
 }
-function cmdDrawChips(){
-  var el = D.gid('cmdChips');
-  if (!el) return;
-  var c = D.cmdChips();
-  el.innerHTML = c.map(D.cmdChipBtn).join('');
-  el.style.display = c.length ? 'flex' : 'none';
-}
 function cmdClear(){
   if (typeof confirm === 'function' && !confirm('تمسح المحادثة كلها؟')) return;
-  D.CMDLOG = []; D.CMDPEND = null; D.CMDLAST = null; D.CMDCTX = []; D.CMDUNDO = {}; D.CMDSEQ = 0;
+  // Clear only this conversation; learned hours and phrases live in separate stores.
+  D.CMDGEN++;
+  D.CMDLOG = []; D.CMDBATCH = null; D.CMDPEND = null; D.CMDLAST = null; D.CMDCTX = []; D.CMDUNDO = {}; D.CMDSEQ = 0;
   D.CMDSLEARN = null; D.CMDNOTE = null; D.CMDAMB = null; D.CMDSENT = ''; D.CMDASK = null; D.CMDHITS = {}; D.CMDHITN = 0;
   try {
     localStorage.removeItem('yawmi.cmd');
@@ -61,7 +54,7 @@ function cmdClear(){
 let unwatchChatViewport: (() => void) | null = null;
 function cmdClose(){
   if (unwatchChatViewport) { unwatchChatViewport(); unwatchChatViewport = null; }
-  var b = D.gid('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b); D.CMDGEAR = false;
+  var b = D.gid('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b);
 }
 function watchChatViewport(box: HTMLElement, field: HTMLElement){
   const thread = box.querySelector<HTMLElement>('#cmdThread')!;
@@ -102,10 +95,9 @@ function cmdOpen(){
   var box = document.createElement('div');
   box.id = 'cmdPage'; box.className = 'chatpg'; box.setAttribute('dir', 'rtl');
   box.innerHTML =
-    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div>' +
+    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button></div>' +
     '<div class="thread" id="cmdThread"></div>' +
-    '<div class="lpanel" id="cmdLearn" hidden></div>' +
-    '<div class="chatbar"><div class="qr" id="cmdChips"></div>' +
+    '<div class="chatbar">' +
     '<div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea>' +
     '<button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + '</div></div>';
   document.body.appendChild(box);
@@ -119,7 +111,6 @@ function cmdOpen(){
   });
   unwatchChatViewport = watchChatViewport(box, field);
   D.cmdDrawLog();
-  D.cmdDrawLearn();
   setTimeout(() => { if (box.isConnected) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); } }, 80);
 }
 function cmdWaitClear() {
@@ -142,7 +133,6 @@ function cmdFinish(res){
   if (D.CMDNOTE) { D.cmdLogAdd({ w: 'a', t: D.CMDNOTE.t, sys: 1, act: D.CMDNOTE.act }); D.CMDNOTE = null }
   try { localStorage.setItem('yawmi.last', JSON.stringify(D.CMDLAST)) } catch (e) {}
   D.cmdDrawLog();
-  if (D.CMDGEAR) D.cmdDrawLearn();
   if (res.close) { cmdClose(); D.toast(say || 'تمام'); return }
   try { D.hap(12) } catch (e) {}
 }
@@ -157,5 +147,5 @@ function cmdAiUrl(){
     return w ? w.replace(/\/+$/, '') + '/ai' : '';
   } catch (e) { return '' }
 }
-  return { cmdChipAdd, cmdRunPlan, cmdDrawChips, cmdClear, cmdClose, cmdOpen, cmdWaitClear, cmdDone, cmdFinish, cmdAiReady, cmdAiUrl };
+  return { cmdChipAdd, cmdRunPlan, cmdClear, cmdClose, cmdOpen, cmdWaitClear, cmdDone, cmdFinish, cmdAiReady, cmdAiUrl };
 }

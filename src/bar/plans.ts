@@ -41,6 +41,7 @@ export interface PlanDeps {
   CMDPEND: any;
   CMDLAST: any;
   CMDCTX: any;
+  readonly CMDGEN: number;
   CMDLOG: any;
   CMDSENT: any;
   CMDASK: any;
@@ -70,7 +71,6 @@ function cmdActPlan(a) {
     return { intent: 'spend', k: k, amount: amt, note: note || ti };
   }
   if (op === 'open') return P.CMD_SECNAME[String(a.sec || '')] ? { intent: 'open', sec: String(a.sec) } : null;
-  if (op === 'settings') return { intent: 'gear' };
   if (op === 'list' || op === 'query') return { intent: 'brief', k: k, kind: kind };
   /* الباقي محتاج نلاقي الحاجة في بياناته */
   var scopeDay = String(a.scope || '') === 'day', hit = [];
@@ -220,7 +220,9 @@ function cmdSend(txt) {
   if (pendAsk && pend0.q) P.CMDASK = pend0.q;
   P.CMDLOG.push({ w: 'a', t: 'بفكر…', sys: 1, wait: 1 });
   P.cmdDrawLog();
+  const generation = P.CMDGEN;
   cmdAiAsk(raw).then(function (out) {
+    if (generation !== P.CMDGEN) return; // Clear was tapped while this reply was in flight.
     P.CMDPEND = null;
     if (out === 'down') { P.cmdDone(raw, { say: 'مش قادر أفهم دلوقتي — مفيش حاجة اتكتبت. جرّب تاني بعد لحظة.' }); return }
     if (!out) { P.CMDASK = null; P.cmdDone(raw, { say: 'مش فاهم الجملة دي — مفيش حاجة اتكتبت. قولها بصيغة تانية.' }); return }

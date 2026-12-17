@@ -1,6 +1,6 @@
 /* Normalising what he typed, and the sentences the bar learned from his corrections.
    Nothing new is stored any more (CMDLEARN_ON is false); the old store is still readable
-   so he can clear it from the gear panel. */
+   for compatibility; clearing the conversation does not touch it. */
 
 export interface LearnDeps {
   /** the saved sentences, keyed by their normalised form */

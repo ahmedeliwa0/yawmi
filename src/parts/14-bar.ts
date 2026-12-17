@@ -1,5 +1,5 @@
 /* ---------- الشريط والواجهة ---------- */
-var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEAR = false, CMDBATCH = null;
+var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEN = 0, CMDBATCH = null;
 try { CMDLOG = JSON.parse(localStorage.getItem('yawmi.cmd') || '[]') || [] } catch (e) { CMDLOG = [] }
 if (!(CMDLOG instanceof Array)) CMDLOG = [];
 var CMDCTX = [];
@@ -13,7 +13,7 @@ var THREAD_DEPS:any = {
   get ctx(){ return CMDCTX }, set ctx(v){ CMDCTX = v },
   get undo(){ return CMDUNDO },
   get seq(){ return CMDSEQ }, set seq(v){ CMDSEQ = v },
-  esc:esc, gid:gid, cmdChipBtn:function(c){ return cmdChipBtn(c) }, cmdDrawChips:function(){ cmdDrawChips() },
+  esc:esc, gid:gid, cmdChipBtn:function(c){ return cmdChipBtn(c) },
   save:function(k,v){ try { localStorage.setItem(k,v) } catch(e) {} }
 };
 function cmdCtxAdd(u, a){ return T.cmdCtxAdd(THREAD_DEPS, u, a) }
@@ -22,18 +22,18 @@ function cmdLogAdd(m){ return T.cmdLogAdd(THREAD_DEPS, m) }
 function cmdLogLast(){ return T.cmdLogLast(THREAD_DEPS) }
 function cmdDrawLog(){ return T.cmdDrawLog(THREAD_DEPS) }
 /* إجابات مقترحة للسؤال المعلّق، على حسب نوعه */
-/* the chips and the pending-question options live in src/bar/chips.ts */
+/* buttons inside assistant replies live in src/bar/chips.ts */
 function cmdOptsFor(){ return C.cmdOptsFor(CMDPEND) }
-function cmdChips(){ return C.cmdChips(CMDLOG, cmdLearnList()) }
 function cmdChipBtn(c){ return C.cmdChipBtn(c, esc, cmdChipAdd) }
 var CMDHITS = {}, CMDHITN = 0;
 var CMDBAR = CMDBAR_M.cmdBar({
   get CMDAMB(){ return CMDAMB }, set CMDAMB(v){ CMDAMB = v },
   get CMDASK(){ return CMDASK }, set CMDASK(v){ CMDASK = v },
   get CMDCTX(){ return CMDCTX }, set CMDCTX(v){ CMDCTX = v },
-  get CMDGEAR(){ return CMDGEAR }, set CMDGEAR(v){ CMDGEAR = v },
-  CMDHITN:CMDHITN,
-  CMDHITS:CMDHITS,
+  get CMDGEN(){ return CMDGEN }, set CMDGEN(v){ CMDGEN = v },
+  get CMDBATCH(){ return CMDBATCH }, set CMDBATCH(v){ CMDBATCH = v },
+  get CMDHITN(){ return CMDHITN }, set CMDHITN(v){ CMDHITN = v },
+  get CMDHITS(){ return CMDHITS }, set CMDHITS(v){ CMDHITS = v },
   get CMDLAST(){ return CMDLAST }, set CMDLAST(v){ CMDLAST = v },
   get CMDLOG(){ return CMDLOG }, set CMDLOG(v){ CMDLOG = v },
   get CMDNOTE(){ return CMDNOTE }, set CMDNOTE(v){ CMDNOTE = v },
@@ -42,11 +42,8 @@ var CMDBAR = CMDBAR_M.cmdBar({
   get CMDSEQ(){ return CMDSEQ }, set CMDSEQ(v){ CMDSEQ = v },
   get CMDSLEARN(){ return CMDSLEARN }, set CMDSLEARN(v){ CMDSLEARN = v },
   get CMDUNDO(){ return CMDUNDO }, set CMDUNDO(v){ CMDUNDO = v },
-  cmdChipBtn:cmdChipBtn,
-  cmdChips:cmdChips,
   cmdCtxAdd:cmdCtxAdd,
   cmdDo:cmdDo,
-  cmdDrawLearn:cmdDrawLearn,
   cmdDrawLog:cmdDrawLog,
   cmdLogAdd:cmdLogAdd,
   cmdOptsFor:cmdOptsFor,
@@ -57,7 +54,6 @@ var CMDBAR = CMDBAR_M.cmdBar({
 });
 function cmdChipAdd(...a:any[]){ return (CMDBAR.cmdChipAdd as any)(...a) }
 function cmdRunPlan(...a:any[]){ return (CMDBAR.cmdRunPlan as any)(...a) }
-function cmdDrawChips(...a:any[]){ return (CMDBAR.cmdDrawChips as any)(...a) }
 function cmdClear(...a:any[]){ return (CMDBAR.cmdClear as any)(...a) }
 function cmdClose(...a:any[]){ return (CMDBAR.cmdClose as any)(...a) }
 function cmdOpen(...a:any[]){ return (CMDBAR.cmdOpen as any)(...a) }
@@ -72,13 +68,6 @@ function cmdAiUrl(...a:any[]){ return (CMDBAR.cmdAiUrl as any)(...a) }
    بيمسح اللي شايفه وكمان الحالة المحفوظة اللي بتفضل بعد ما يقفل التطبيق:
    آخر أمر اتنفذ، سياق آخر الأدوار، السؤال المعلّق، والتراجع. من غير كده
    «امسح الشات» بيبقى منظر بس، والرد الجاي لسه شايف اللي قبله. */
-/* the gear panel lives in src/bar/gear.ts */
-var GEAR_DEPS:any = {
-  gid:gid, esc:esc, cmdLearnList:cmdLearnList, cmdHourList:cmdHourList, cmdHourName:cmdHourName, cmdPerWord:cmdPerWord,
-  get gear(){ return CMDGEAR }, set gear(v){ CMDGEAR = v }
-};
-function cmdGearToggle(){ return G.cmdGearToggle(GEAR_DEPS) }
-function cmdDrawLearn(){ return G.cmdDrawLearn(GEAR_DEPS) }
 /* the voice helpers live in src/bar/voice.ts */
 var VOICE_DEPS:any = {
   gid:gid, toast:toast, cmdSend:function(t){ cmdSend(t) },

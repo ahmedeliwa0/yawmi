@@ -73,7 +73,7 @@ var softT=null;
 var navHist=[], navCur=null, navCurSig='';
 function backLayer(): (() => void) | null {
   if(gid('shareSheet')) return shareClose;
-  if(gid('cmdPage')) return CMDGEAR ? cmdGearToggle : cmdClose;
+  if(gid('cmdPage')) return cmdClose;
   // Both edit sheets use the same z-index, so the last one in the DOM is on top.
   var sheets=document.querySelectorAll('#calBox,#edBox');
   if(sheets.length) return sheets[sheets.length-1].id==='calBox' ? calEvClose : edClose;
