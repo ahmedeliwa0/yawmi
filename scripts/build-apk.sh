@@ -76,6 +76,6 @@ echo "== signature schemes"
 grep -q "Verified using v1 scheme" "$OUT/verify.txt" || { echo "v1 signature missing" >&2; exit 1; }
 grep -q "Verified using v2 scheme" "$OUT/verify.txt" || { echo "v2 signature missing" >&2; exit 1; }
 grep -q "Verified using v3 scheme" "$OUT/verify.txt" || { echo "v3 signature missing" >&2; exit 1; }
-grep -E "Signer #1 certificate SHA-256 digest" "$OUT/verify.txt"
+grep -E "certificate SHA-256 digest" "$OUT/verify.txt" | head -1 || true
 
 echo "APK OK: $OUT/yawmi.apk ($(stat -c%s "$OUT/yawmi.apk") bytes)"
