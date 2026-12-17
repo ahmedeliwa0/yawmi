@@ -1081,8 +1081,8 @@ function cmdDrawLog(D) {
     return '<div class="cbw ' + (u ? "u" : "a") + '"><div class="bub">' + inner + "</div></div>";
   }).join("");
   t.innerHTML = html;
-  t.scrollTop = t.scrollHeight;
   D.cmdDrawChips();
+  t.scrollTop = t.scrollHeight;
 }
 
 // src/bar/gear.ts
@@ -1608,7 +1608,10 @@ function plans(P) {
       return;
     }
     var inp = P.gid("cmdIn");
-    if (inp) inp.value = "";
+    if (inp) {
+      inp.value = "";
+      inp.dispatchEvent(new Event("input"));
+    }
     P.cmdLogAdd({ w: "u", t: raw });
     P.CMDSENT = raw;
     var pend0 = P.CMDPEND, pendAsk = !!(pend0 && (pend0.kind === "batch" || pend0.kind === "delall")), yn = pendAsk ? P.cmdYesNo(raw) : "";
@@ -3978,10 +3981,46 @@ function cmdBar(D) {
     D.cmdDrawLog();
     D.toast("مسحت المحادثة.");
   }
+  let unwatchChatViewport = null;
   function cmdClose() {
+    if (unwatchChatViewport) {
+      unwatchChatViewport();
+      unwatchChatViewport = null;
+    }
     var b = D.gid("cmdPage");
     if (b && b.parentNode) b.parentNode.removeChild(b);
     D.CMDGEAR = false;
+  }
+  function watchChatViewport(box, field) {
+    const thread = box.querySelector("#cmdThread");
+    const viewport = window.visualViewport;
+    let frame2 = 0;
+    function update() {
+      if (frame2) return;
+      frame2 = requestAnimationFrame(() => {
+        frame2 = 0;
+        if (viewport && Math.abs(viewport.scale - 1) > 0.01) return;
+        if (viewport) {
+          const top = Math.max(0, viewport.offsetTop);
+          const bottom = Math.max(0, document.documentElement.clientHeight - viewport.height - top);
+          box.style.top = top ? top + "px" : "";
+          box.style.bottom = bottom ? bottom + "px" : "";
+        }
+        thread.scrollTop = thread.scrollHeight;
+      });
+    }
+    field.addEventListener("focus", update);
+    window.addEventListener("resize", update);
+    viewport == null ? void 0 : viewport.addEventListener("resize", update);
+    viewport == null ? void 0 : viewport.addEventListener("scroll", update);
+    update();
+    return () => {
+      if (frame2) cancelAnimationFrame(frame2);
+      field.removeEventListener("focus", update);
+      window.removeEventListener("resize", update);
+      viewport == null ? void 0 : viewport.removeEventListener("resize", update);
+      viewport == null ? void 0 : viewport.removeEventListener("scroll", update);
+    };
   }
   function cmdOpen() {
     cmdClose();
@@ -3990,18 +4029,23 @@ function cmdBar(D) {
     box.id = "cmdPage";
     box.className = "chatpg";
     box.setAttribute("dir", "rtl");
-    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div><div class="thread" id="cmdThread"></div><div class="lpanel" id="cmdLearn" hidden></div><div class="chatbar"><div class="qr" id="cmdChips"></div><div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off"><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
+    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button><button class="ic" data-act="cmdgear" aria-label="جمل اتعلمتها">⚙</button></div><div class="thread" id="cmdThread"></div><div class="lpanel" id="cmdLearn" hidden></div><div class="chatbar"><div class="qr" id="cmdChips"></div><div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
     document.body.appendChild(box);
+    const field = box.querySelector("#cmdIn");
+    const thread = box.querySelector("#cmdThread");
+    field.addEventListener("input", () => {
+      const pinned = thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 2;
+      field.style.height = "";
+      if (field.value) field.style.height = field.scrollHeight + 2 + "px";
+      if (pinned) thread.scrollTop = thread.scrollHeight;
+    });
+    unwatchChatViewport = watchChatViewport(box, field);
     D.cmdDrawLog();
     D.cmdDrawLearn();
-    setTimeout(function() {
-      var i = D.gid("cmdIn");
-      if (i) {
-        i.focus();
-        try {
-          i.selectionStart = i.selectionEnd = i.value.length;
-        } catch (e) {
-        }
+    setTimeout(() => {
+      if (box.isConnected) {
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
       }
     }, 80);
   }
@@ -7655,7 +7699,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.117" };
+  var APP_VER = { name: "0.1.118" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);

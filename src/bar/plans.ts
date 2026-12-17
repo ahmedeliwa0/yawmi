@@ -204,7 +204,8 @@ function cmdPreview(p) {
 function cmdSend(txt) {
   var raw = String(txt == null ? (P.val('cmdIn') || '') : txt).trim();
   if (!raw) { var i0 = P.gid('cmdIn'); if (i0) i0.focus(); return }
-  var inp = P.gid('cmdIn'); if (inp) inp.value = '';
+  var inp = P.gid('cmdIn');
+  if (inp) { inp.value = ''; inp.dispatchEvent(new Event('input')); }
   P.cmdLogAdd({ w: 'u', t: raw });
   P.CMDSENT = raw;
   var pend0 = P.CMDPEND, pendAsk = !!(pend0 && (pend0.kind === 'batch' || pend0.kind === 'delall')), yn = pendAsk ? P.cmdYesNo(raw) : '';

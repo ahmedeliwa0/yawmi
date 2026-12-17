@@ -61,6 +61,6 @@ export function cmdDrawLog(D: ThreadDeps): void {
     return '<div class="cbw ' + (u ? 'u' : 'a') + '"><div class="bub">' + inner + '</div></div>';
   }).join('');
   t.innerHTML = html;
-  t.scrollTop = t.scrollHeight;
   D.cmdDrawChips();
+  t.scrollTop = t.scrollHeight;
 }

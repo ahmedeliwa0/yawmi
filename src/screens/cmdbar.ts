@@ -58,7 +58,44 @@ function cmdClear(){
   D.cmdDrawLog();
   D.toast('مسحت المحادثة.');
 }
-function cmdClose(){ var b = D.gid('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b); D.CMDGEAR = false }
+let unwatchChatViewport: (() => void) | null = null;
+function cmdClose(){
+  if (unwatchChatViewport) { unwatchChatViewport(); unwatchChatViewport = null; }
+  var b = D.gid('cmdPage'); if (b && b.parentNode) b.parentNode.removeChild(b); D.CMDGEAR = false;
+}
+function watchChatViewport(box: HTMLElement, field: HTMLElement){
+  const thread = box.querySelector<HTMLElement>('#cmdThread')!;
+  const viewport = window.visualViewport;
+  let frame = 0;
+  function update(){
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      // A soft keyboard may shrink just the visual viewport, not the fixed page.
+      // Leave the normal page geometry alone while the user is pinch-zoomed.
+      if (viewport && Math.abs(viewport.scale - 1) > 0.01) return;
+      if (viewport) {
+        const top = Math.max(0, viewport.offsetTop);
+        const bottom = Math.max(0, document.documentElement.clientHeight - viewport.height - top);
+        box.style.top = top ? top + 'px' : '';
+        box.style.bottom = bottom ? bottom + 'px' : '';
+      }
+      thread.scrollTop = thread.scrollHeight;
+    });
+  }
+  field.addEventListener('focus', update);
+  window.addEventListener('resize', update);
+  viewport?.addEventListener('resize', update);
+  viewport?.addEventListener('scroll', update);
+  update();
+  return () => {
+    if (frame) cancelAnimationFrame(frame);
+    field.removeEventListener('focus', update);
+    window.removeEventListener('resize', update);
+    viewport?.removeEventListener('resize', update);
+    viewport?.removeEventListener('scroll', update);
+  };
+}
 function cmdOpen(){
   cmdClose();
   var mic = D.cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : '';
@@ -69,12 +106,21 @@ function cmdOpen(){
     '<div class="thread" id="cmdThread"></div>' +
     '<div class="lpanel" id="cmdLearn" hidden></div>' +
     '<div class="chatbar"><div class="qr" id="cmdChips"></div>' +
-    '<div class="row"><input id="cmdIn" type="text" placeholder="اكتب أو قول أمرك" data-enter="cmdsend" autocomplete="off">' +
+    '<div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea>' +
     '<button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + '</div></div>';
   document.body.appendChild(box);
+  const field = box.querySelector<HTMLTextAreaElement>('#cmdIn')!;
+  const thread = box.querySelector<HTMLElement>('#cmdThread')!;
+  field.addEventListener('input', () => {
+    const pinned = thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 2;
+    field.style.height = '';
+    if (field.value) field.style.height = field.scrollHeight + 2 + 'px';
+    if (pinned) thread.scrollTop = thread.scrollHeight;
+  });
+  unwatchChatViewport = watchChatViewport(box, field);
   D.cmdDrawLog();
   D.cmdDrawLearn();
-  setTimeout(function () { var i = D.gid('cmdIn'); if (i) { i.focus(); try { i.selectionStart = i.selectionEnd = i.value.length } catch (e) {} } }, 80);
+  setTimeout(() => { if (box.isConnected) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); } }, 80);
 }
 function cmdWaitClear() {
   for (var i = D.CMDLOG.length - 1; i >= 0; i--) if (D.CMDLOG[i] && D.CMDLOG[i].wait) D.CMDLOG.splice(i, 1);
