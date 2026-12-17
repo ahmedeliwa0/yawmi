@@ -1,5 +1,8 @@
 /* The bar's buttons: opening and closing it, sending, the quick chips, voice, the gear panel, and forgetting a learned hour or sentence. Also the feeds page opener. */
 export interface CmdActionDeps {
+  CMDHITS: any;
+  CMDLEARN: any;
+  CMDUNDO: any;
   cmdLogAdd: any;
   cmdDrawLog: any;
   cmdNoteOnce: any;
@@ -29,16 +32,16 @@ export function cmdActions(D: CmdActionDeps) {
   cmdclear:function(){D.cmdClear()},
   cmdstop:function(){},
   cmdsend:function(){D.cmdSend()},
-  cmdchip:function(a){ if(typeof CMDHITS!=='undefined'&&CMDHITS[a]){var _cp=CMDHITS[a];delete CMDHITS[a];D.cmdRunPlan(_cp)}else D.cmdSend(a) },
+  cmdchip:function(a){ var _cp=D.CMDHITS[a]; if(_cp){delete D.CMDHITS[a]; D.cmdRunPlan(_cp)}else D.cmdSend(a) },
   cmdvoice:function(){D.cmdVoice()},
   cmdgear:function(){D.cmdGearToggle()},
   cmdhourdel:function(a){D.cmdHourDel(a);D.cmdDrawLearn();D.toast('مسحت الساعة دي')},
   cmdhourclear:function(){D.cmdHourClear();D.cmdDrawLearn();D.toast('مسحت الساعات المحفوظة')},
   cmdforget:function(a){D.cmdLearnDel(a);D.cmdDrawLearn();D.toast('مسحت الجملة دي')},
-  cmdforgetall:function(){CMDLEARN={};D.cmdLearnSave();D.cmdDrawLearn();D.toast('مسحت الجمل المتعلّمة')},
+  cmdforgetall:function(){D.CMDLEARN={};D.cmdLearnSave();D.cmdDrawLearn();D.toast('مسحت الجمل المتعلّمة')},
   cmdundo:function(a){
-    var fn=CMDUNDO[a]; if(!fn) return;
-    delete CMDUNDO[a];
+    var fn=D.CMDUNDO[a]; if(!fn) return;
+    delete D.CMDUNDO[a];
     var say='تراجعت.';
     try{fn()}catch(e){}
     if(fn.say) say=fn.say;

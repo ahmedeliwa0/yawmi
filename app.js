@@ -1761,7 +1761,7 @@ var SHARE_SEC = [
   ["perf", "الأداء والمراجعة", ["rv"]],
   ["events", "الأحداث (نوم وأكل وغيره)", ["ev"]]
 ];
-var SHARE_ON2 = {};
+var SHARE_ON = {};
 function shareEmpty(v) {
   return v == null || v === "" || v instanceof Array && !v.length || typeof v === "object" && !(v instanceof Array) && !Object.keys(v).length;
 }
@@ -6533,15 +6533,15 @@ function navActions(D) {
       D.shareClose();
     },
     sharetog: function(a) {
-      SHARE_ON[a] = !SHARE_ON[a];
+      D.SHARE_ON[a] = !D.SHARE_ON[a];
       D.shareDraw();
     },
     shareall: function() {
       var on = !D.SHARE_SEC.every(function(x) {
-        return SHARE_ON[x[0]];
+        return D.SHARE_ON[x[0]];
       });
       D.SHARE_SEC.forEach(function(x) {
-        SHARE_ON[x[0]] = on;
+        D.SHARE_ON[x[0]] = on;
       });
       D.shareDraw();
     },
@@ -6851,14 +6851,18 @@ function settingsActions(D) {
       }
       window.yawmiAlarmTest().then(function(st) {
         D.toast(st && st.testAt ? "التنبيه جاي بعد ١٠ ثواني" : "مش قادر أسلّح التجربة");
-        setTimeout(alarmPaint, 500);
+        setTimeout(function() {
+          D.alarmPaint();
+        }, 500);
       }).catch(function() {
         D.toast("مش قادر أسلّح التجربة");
       });
     },
     alarmset: function() {
       if (window.yawmiAlarmSettings) window.yawmiAlarmSettings().then(function() {
-        setTimeout(alarmPaint, 800);
+        setTimeout(function() {
+          D.alarmPaint();
+        }, 800);
       });
       else D.toast("ده في تطبيق الأندرويد بس");
     },
@@ -7374,9 +7378,9 @@ function cmdActions(D) {
       D.cmdSend();
     },
     cmdchip: function(a) {
-      if (typeof CMDHITS !== "undefined" && CMDHITS[a]) {
-        var _cp = CMDHITS[a];
-        delete CMDHITS[a];
+      var _cp = D.CMDHITS[a];
+      if (_cp) {
+        delete D.CMDHITS[a];
         D.cmdRunPlan(_cp);
       } else D.cmdSend(a);
     },
@@ -7402,15 +7406,15 @@ function cmdActions(D) {
       D.toast("مسحت الجملة دي");
     },
     cmdforgetall: function() {
-      CMDLEARN = {};
+      D.CMDLEARN = {};
       D.cmdLearnSave();
       D.cmdDrawLearn();
       D.toast("مسحت الجمل المتعلّمة");
     },
     cmdundo: function(a) {
-      var fn = CMDUNDO[a];
+      var fn = D.CMDUNDO[a];
       if (!fn) return;
-      delete CMDUNDO[a];
+      delete D.CMDUNDO[a];
       var say = "تراجعت.";
       try {
         fn();
@@ -7651,7 +7655,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.116" };
+  var APP_VER = { name: "0.1.117" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9720,7 +9724,7 @@ function campActions(P) {
   var view = gid("view");
   var pillInit = false;
   var RENDERX = renderer({
-    alarmPaint: alarmPaint2,
+    alarmPaint,
     campView: campView2,
     connView,
     dayView: dayView2,
@@ -9890,7 +9894,7 @@ function campActions(P) {
   window.addEventListener("popstate", function() {
     if (navHist.length) navRestore();
   });
-  function alarmPaint2() {
+  function alarmPaint() {
     var b = gid("alarmBody");
     if (!b) return;
     if (!window.yawmiAlarmState) {
@@ -9913,7 +9917,7 @@ function campActions(P) {
     }).catch(function() {
     });
   }
-  window.yawmiAlarmPaint = alarmPaint2;
+  window.yawmiAlarmPaint = alarmPaint;
   var CAMP_ACTIONS = campActions({ campInfo: campInfo2, campProg: campProg2, campSum: campSum2, cmSave, commit, get days() {
     return days;
   }, dr, gid, get goals() {
@@ -10050,6 +10054,12 @@ function campActions(P) {
   var NAV_ACTIONS = navActions({
     A_,
     SHARE_SEC: SHARE_SEC2,
+    get SHARE_ON() {
+      return SHARE_ON2;
+    },
+    set SHARE_ON(v) {
+      SHARE_ON2 = v;
+    },
     addDays: addDays2,
     gid,
     render,
@@ -10134,6 +10144,7 @@ function campActions(P) {
   });
   Object.assign(A_, MOMENTS_ACTIONS);
   var SETTINGS_ACTIONS = settingsActions({
+    alarmPaint,
     collectPhotos,
     commit,
     firebase,
@@ -10254,6 +10265,24 @@ function campActions(P) {
   });
   Object.assign(A_, SHEET_ACTIONS);
   var CMD_ACTIONS = cmdActions({
+    get CMDHITS() {
+      return CMDHITS;
+    },
+    set CMDHITS(v) {
+      CMDHITS = v;
+    },
+    get CMDLEARN() {
+      return CMDLEARN;
+    },
+    set CMDLEARN(v) {
+      CMDLEARN = v;
+    },
+    get CMDUNDO() {
+      return CMDUNDO;
+    },
+    set CMDUNDO(v) {
+      CMDUNDO = v;
+    },
     cmdLogAdd: cmdLogAdd2,
     cmdDrawLog: cmdDrawLog2,
     cmdNoteOnce,
@@ -10755,19 +10784,19 @@ function campActions(P) {
     fr.readAsText(file);
   });
   var CMDPEND = null, CMDLAST = null, CMDSLEARN = null, CMDNOTE = null, CMDSENT = "", CMDASK = null;
-  var CMDLEARN2 = {};
+  var CMDLEARN = {};
   try {
-    CMDLEARN2 = JSON.parse(localStorage.getItem("yawmi.cmdlearn") || "{}") || {};
+    CMDLEARN = JSON.parse(localStorage.getItem("yawmi.cmdlearn") || "{}") || {};
   } catch (e) {
-    CMDLEARN2 = {};
+    CMDLEARN = {};
   }
   var CMDLEARN_ON = false;
   var LEARN_DEPS = {
     get learn() {
-      return CMDLEARN2;
+      return CMDLEARN;
     },
     set learn(v) {
-      CMDLEARN2 = v;
+      CMDLEARN = v;
     },
     get on() {
       return CMDLEARN_ON;
@@ -10784,13 +10813,13 @@ function campActions(P) {
   }
   function cmdLearnSave() {
     try {
-      localStorage.setItem("yawmi.cmdlearn", JSON.stringify(CMDLEARN2));
+      localStorage.setItem("yawmi.cmdlearn", JSON.stringify(CMDLEARN));
     } catch (e) {
     }
   }
   function cmdLearnDel(key3) {
-    if (CMDLEARN2[key3]) {
-      delete CMDLEARN2[key3];
+    if (CMDLEARN[key3]) {
+      delete CMDLEARN[key3];
       cmdLearnSave();
     }
   }
@@ -11023,7 +11052,7 @@ function campActions(P) {
       } : null
     };
   }
-  var CMDLOG = [], CMDUNDO2 = {}, CMDSEQ = 0, CMDGEAR = false, CMDBATCH = null;
+  var CMDLOG = [], CMDUNDO = {}, CMDSEQ = 0, CMDGEAR = false, CMDBATCH = null;
   try {
     CMDLOG = JSON.parse(localStorage.getItem("yawmi.cmd") || "[]") || [];
   } catch (e) {
@@ -11056,7 +11085,7 @@ function campActions(P) {
       CMDCTX = v;
     },
     get undo() {
-      return CMDUNDO2;
+      return CMDUNDO;
     },
     get seq() {
       return CMDSEQ;
@@ -11103,7 +11132,7 @@ function campActions(P) {
   function cmdChipBtn2(c) {
     return cmdChipBtn(c, esc, cmdChipAdd);
   }
-  var CMDHITS2 = {}, CMDHITN = 0;
+  var CMDHITS = {}, CMDHITN = 0;
   var CMDBAR = cmdBar({
     get CMDAMB() {
       return CMDAMB;
@@ -11130,7 +11159,7 @@ function campActions(P) {
       CMDGEAR = v;
     },
     CMDHITN,
-    CMDHITS: CMDHITS2,
+    CMDHITS,
     get CMDLAST() {
       return CMDLAST;
     },
@@ -11174,10 +11203,10 @@ function campActions(P) {
       CMDSLEARN = v;
     },
     get CMDUNDO() {
-      return CMDUNDO2;
+      return CMDUNDO;
     },
     set CMDUNDO(v) {
-      CMDUNDO2 = v;
+      CMDUNDO = v;
     },
     cmdChipBtn: cmdChipBtn2,
     cmdChips: cmdChips2,
@@ -11398,10 +11427,10 @@ function campActions(P) {
       return moms;
     },
     get on() {
-      return SHARE_ON3;
+      return SHARE_ON2;
     },
     set on(v) {
-      SHARE_ON3 = v;
+      SHARE_ON2 = v;
     },
     doc: function() {
       return document;
@@ -11410,7 +11439,7 @@ function campActions(P) {
       return navigator;
     }
   };
-  var SHARE_SEC2 = SHARE_SEC, SHARE_ON3 = SHARE_ON2;
+  var SHARE_SEC2 = SHARE_SEC, SHARE_ON2 = SHARE_ON;
   function shareEmpty2(v) {
     return shareEmpty(v);
   }

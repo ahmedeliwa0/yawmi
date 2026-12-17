@@ -64,6 +64,7 @@ Object.assign(A_, SPEND_ACTIONS);
 var NAV_ACTIONS = NAVACT.navActions({
   A_:A_,
   SHARE_SEC:SHARE_SEC,
+  get SHARE_ON(){ return SHARE_ON }, set SHARE_ON(v){ SHARE_ON = v },
   addDays:addDays,
   gid:gid,
   render:render,
@@ -128,6 +129,7 @@ var MOMENTS_ACTIONS = MOMACT.momentsActions({
 });
 Object.assign(A_, MOMENTS_ACTIONS);
 var SETTINGS_ACTIONS = SETACT.settingsActions({
+  alarmPaint:alarmPaint,
   collectPhotos:collectPhotos,
   commit:commit,
   firebase:firebase,
@@ -215,7 +217,10 @@ rideCheck:rideCheck,   commit:commit,
 });
 Object.assign(A_, SHEET_ACTIONS);
 var CMD_ACTIONS = CMDACT.cmdActions({
-cmdLogAdd:cmdLogAdd, cmdDrawLog:cmdDrawLog, cmdNoteOnce:cmdNoteOnce,   cmdClear:cmdClear,
+  get CMDHITS(){ return CMDHITS }, set CMDHITS(v){ CMDHITS = v },
+  get CMDLEARN(){ return CMDLEARN }, set CMDLEARN(v){ CMDLEARN = v },
+  get CMDUNDO(){ return CMDUNDO }, set CMDUNDO(v){ CMDUNDO = v },
+  cmdLogAdd:cmdLogAdd, cmdDrawLog:cmdDrawLog, cmdNoteOnce:cmdNoteOnce,   cmdClear:cmdClear,
   cmdClose:cmdClose,
   cmdDrawLearn:cmdDrawLearn,
   cmdGearToggle:cmdGearToggle,

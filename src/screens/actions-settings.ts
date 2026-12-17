@@ -1,5 +1,6 @@
 /* Settings and data: sync now, the alarm test and settings, adding a glow-up goal, signing out, wiping the device copy, notifications, and exporting or importing the backup. */
 export interface SettingsActionDeps {
+  alarmPaint: any;
   collectPhotos: any;
   commit: any;
   firebase: any;
@@ -23,8 +24,8 @@ export function settingsActions(D: SettingsActionDeps) {
   return {
   retrynow:function(){D.flushAll(); D.setStatus('wait','جاري المزامنة')},
   alarmtest:function(){ if(!window.yawmiAlarmTest){ D.toast('التجربة في تطبيق الأندرويد بس'); return }
-    window.yawmiAlarmTest().then(function(st){ D.toast(st&&st.testAt? 'التنبيه جاي بعد ١٠ ثواني' : 'مش قادر أسلّح التجربة'); setTimeout(alarmPaint,500); }).catch(function(){ D.toast('مش قادر أسلّح التجربة') }) },
-  alarmset:function(){ if(window.yawmiAlarmSettings) window.yawmiAlarmSettings().then(function(){ setTimeout(alarmPaint,800) }); else D.toast('ده في تطبيق الأندرويد بس') },
+    window.yawmiAlarmTest().then(function(st){ D.toast(st&&st.testAt? 'التنبيه جاي بعد ١٠ ثواني' : 'مش قادر أسلّح التجربة'); setTimeout(function(){ D.alarmPaint() },500); }).catch(function(){ D.toast('مش قادر أسلّح التجربة') }) },
+  alarmset:function(){ if(window.yawmiAlarmSettings) window.yawmiAlarmSettings().then(function(){ setTimeout(function(){ D.alarmPaint() },800) }); else D.toast('ده في تطبيق الأندرويد بس') },
   addglow:function(){
     var t=D.val('glTx').trim(); if(!t){var e0=D.gid('glTx'); if(e0) e0.focus(); return}
     D.goals.g=D.goals.g||[]; D.goals.g.push({id:D.uid(),t:t,s:D.todayKey(),c:null,r:D.val('glRm')||null});

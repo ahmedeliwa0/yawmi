@@ -1,6 +1,7 @@
 /* The day's list actions: adding, starting, ticking and deleting a task, moving the day's carried tasks forward, notes, the wird and prayer toggles, and glow-up goals. */
 export interface ListActionDeps {
   addDays: any;
+  days: any;
   carryMove: any;
   commit: any;
   editDay: any;

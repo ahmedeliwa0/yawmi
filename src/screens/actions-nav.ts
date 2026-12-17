@@ -1,6 +1,7 @@
 /* Moving around: the tabs, the day arrows, the home-screen cards' landing pages, and the share panel. */
 export interface NavActionDeps {
   A_: any;
+  SHARE_ON: any;
   SHARE_SEC: any;
   addDays: any;
   gid: any;
@@ -51,8 +52,8 @@ export function navActions(D: NavActionDeps) {
   },
   shareopen:function(){D.shareOpen()},
   shareclose:function(){D.shareClose()},
-  sharetog:function(a){SHARE_ON[a]=!SHARE_ON[a]; D.shareDraw()},
-  shareall:function(){var on=!D.SHARE_SEC.every(function(x){return SHARE_ON[x[0]]}); D.SHARE_SEC.forEach(function(x){SHARE_ON[x[0]]=on}); D.shareDraw()},
+  sharetog:function(a){D.SHARE_ON[a]=!D.SHARE_ON[a]; D.shareDraw()},
+  shareall:function(){var on=!D.SHARE_SEC.every(function(x){return D.SHARE_ON[x[0]]}); D.SHARE_SEC.forEach(function(x){D.SHARE_ON[x[0]]=on}); D.shareDraw()},
   sharego:function(){D.shareGo()},
   gocarry:function(){D.ui.dsub='carry'; D.setTab('day')},
   goglow:function(){D.setTab('goals')},
