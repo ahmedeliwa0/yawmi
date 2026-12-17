@@ -89,7 +89,7 @@ function soft(){
   D.softT=setTimeout(function(){D.view.classList.remove('soft')},260);
 }
 function setTab(t){
-  D.ui.tab=t; D.ui.page=null; D.ui.eMom=false; D.ui.momBig=null; try{ if(location.hash!=='#'+t) history.replaceState(null,'','#'+t) }catch(e){}
+  D.ui.tab=t; D.ui.page=null; D.ui.eMom=false; D.ui.momBig=null; try{ if(location.hash!=='#'+t) history.replaceState(history.state,'','#'+t) }catch(e){}
   var mp=D.gid('menuP'); if(mp){mp.hidden=true; D.gid('menuB').setAttribute('aria-expanded','false')}
   render(); window.scrollTo(0,0); swap();
 }
@@ -100,8 +100,6 @@ function navTrack(){
   if(D.navCur===null){D.navCur=cur; D.navCurSig=sig; return}
   if(sig!==D.navCurSig){
     D.navHist.push(D.navCur); if(D.navHist.length>60) D.navHist.shift(); D.navCur=cur; D.navCurSig=sig;
-    /* in a browser this is what makes the back button walk the app instead of leaving the site */
-    try{ history.pushState({y:D.navHist.length},'','#'+cur.t) }catch(e){}
   }
 }
 function navRestore(){
@@ -109,7 +107,7 @@ function navRestore(){
   var prev=D.navHist.pop();
   D.ui.tab=prev.t; D.ui.page=prev.p; D.ui.dsub=prev.s; D.ui.dayKey=prev.k;
   D.navCur=prev; D.navCurSig=navSig(prev);
-  try{ if(location.hash!=='#'+prev.t) history.replaceState(null,'','#'+prev.t) }catch(e){}
+  try{ if(location.hash!=='#'+prev.t) history.replaceState(history.state,'','#'+prev.t) }catch(e){}
   render(); window.scrollTo(0,0); swapBack();
   return true;
 }

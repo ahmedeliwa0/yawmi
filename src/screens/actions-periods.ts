@@ -9,7 +9,7 @@ export interface PeriodActionDeps {
   p2: any;
   render: any;
   setTab: any;
-  swap: any;
+  back: () => boolean;
   toast: any;
   todayKey: any;
   ui: any;
@@ -17,7 +17,7 @@ export interface PeriodActionDeps {
 
 export function periodActions(D: PeriodActionDeps) {
   return {
-  pageback:function(){D.ui.page=null; D.render(); window.scrollTo(0,0); D.swap()},
+  pageback:function(){D.back()},
   togglestep:function(a){var p=a.split('|'), all=false; (D.goals.g||[]).forEach(function(x){if(x.id!==p[0]) return; (x.st||[]).forEach(function(y){if(y.id===p[1]) y.d=!y.d}); all=(x.st||[]).length>0&&x.st.every(function(y){return y.d})}); D.commit('goals'); if(all) D.toast('خلصت كل الخطوات. علّم الهدف إنه اتحقق.')},
   carrytog:function(){D.ui.carryOpen=!D.ui.carryOpen; D.render()},
   mstats:function(){D.ui.eMode='month'; D.ui.eAnchor=D.ui.mY+'-'+D.p2(D.ui.mM+1)+'-01'; D.ui.cs={}; D.ui.eMom=false; D.setTab('review')},

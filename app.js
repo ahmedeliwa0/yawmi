@@ -4239,7 +4239,7 @@ function renderer(D) {
     D.ui.eMom = false;
     D.ui.momBig = null;
     try {
-      if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
+      if (location.hash !== "#" + t) history.replaceState(history.state, "", "#" + t);
     } catch (e) {
     }
     var mp = D.gid("menuP");
@@ -4269,10 +4269,6 @@ function renderer(D) {
       if (D.navHist.length > 60) D.navHist.shift();
       D.navCur = cur;
       D.navCurSig = sig;
-      try {
-        history.pushState({ y: D.navHist.length }, "", "#" + cur.t);
-      } catch (e) {
-      }
     }
   }
   function navRestore() {
@@ -4285,7 +4281,7 @@ function renderer(D) {
     D.navCur = prev;
     D.navCurSig = navSig(prev);
     try {
-      if (location.hash !== "#" + prev.t) history.replaceState(null, "", "#" + prev.t);
+      if (location.hash !== "#" + prev.t) history.replaceState(history.state, "", "#" + prev.t);
     } catch (e) {
     }
     render();
@@ -7163,10 +7159,7 @@ function wirdActions(D) {
 function periodActions(D) {
   return {
     pageback: function() {
-      D.ui.page = null;
-      D.render();
-      window.scrollTo(0, 0);
-      D.swap();
+      D.back();
     },
     togglestep: function(a) {
       var p = a.split("|"), all = false;
@@ -7691,6 +7684,7 @@ function campActions(P) {
 // <stdin>
 (function() {
   "use strict";
+  var _a;
   var days = store.days, goals = store.goals, st = store.st, moms = store.moms;
   function gid(id) {
     return document.getElementById(id);
@@ -7699,7 +7693,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.118" };
+  var APP_VER = { name: "0.1.119" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9910,34 +9904,91 @@ function campActions(P) {
   var viewAnim = null;
   var softT = null;
   var navHist = [], navCur = null, navCurSig = "";
-  window.yawmiBack = function() {
-    try {
-      if (closeMenu()) return true;
-      if (ui.tkMenu) {
-        ui.tkMenu = null;
-        render();
-        return true;
-      }
-      if (ui.eMom) {
-        ui.eMom = false;
-        ui.momBig = null;
-        render();
-        return true;
-      }
-      if (ui.wrOpen) {
-        ui.wrOpen = false;
-        ui.wrW = ui.wrN = void 0;
-        render();
-        return true;
-      }
-      return navRestore();
-    } catch (e) {
+  function backLayer() {
+    if (gid("shareSheet")) return shareClose2;
+    if (gid("cmdPage")) return CMDGEAR ? cmdGearToggle2 : cmdClose;
+    var sheets = document.querySelectorAll("#calBox,#edBox");
+    if (sheets.length) return sheets[sheets.length - 1].id === "calBox" ? calEvClose : edClose2;
+    if (view.querySelector(".lightbox")) return function() {
+      A_.momclose();
+    };
+    var menu = gid("menuP");
+    if (menu && !menu.hidden) return closeMenu;
+    if (ui.tab === "review" && ui.eMom) return function() {
+      A_.emback();
+    };
+    if (ui.tkMenu && view.querySelector('[data-act="tkmenu"][aria-expanded="true"]')) return function() {
+      ui.tkMenu = null;
+      render();
+    };
+    if (ui.wrOpen && gid("wrW")) return function() {
+      A_.wrcancel();
+    };
+    if (ui.tab === "cal" && CAL.add && gid("caT")) return function() {
+      CAL.add = false;
+      ui.calPick = false;
+      render();
+    };
+    if (ui.tab === "exams" && ui.xAdd) return function() {
+      A_.xaddclose();
+    };
+    return null;
+  }
+  function backAtHome() {
+    return ui.tab === "day" && !ui.page && (ui.dsub || "pray") === "pray" && ui.dayKey === todayKey2();
+  }
+  function backOneStep() {
+    var close = backLayer();
+    if (close) {
+      close();
+      return true;
+    }
+    if (navRestore()) return true;
+    if (!backAtHome()) {
+      navCur = null;
+      ui.dsub = "pray";
+      ui.dayKey = todayKey2();
+      setTab("day");
+      return true;
     }
     return false;
-  };
-  window.addEventListener("popstate", function() {
-    if (navHist.length) navRestore();
+  }
+  var backEntryKey = "yawmiBackEntry";
+  var backOnGuard = ((_a = history.state) == null ? void 0 : _a[backEntryKey]) === "guard", backDroppingGuard = false;
+  function syncBackEntry() {
+    if (backDroppingGuard) return;
+    var needed = !!(backLayer() || navHist.length || !backAtHome());
+    try {
+      if (needed === backOnGuard) return;
+      if (needed) {
+        history.replaceState({ ...history.state, [backEntryKey]: "base" }, "");
+        history.pushState({ ...history.state, [backEntryKey]: "guard" }, "");
+        backOnGuard = true;
+      } else {
+        backDroppingGuard = true;
+        history.back();
+      }
+    } catch (e) {
+      backDroppingGuard = false;
+    }
+  }
+  window.addEventListener("popstate", function(e) {
+    var _a2, _b;
+    var wasGuard = backOnGuard, cleanup = backDroppingGuard;
+    backOnGuard = ((_a2 = e.state) == null ? void 0 : _a2[backEntryKey]) === "guard";
+    backDroppingGuard = false;
+    if (wasGuard && ((_b = e.state) == null ? void 0 : _b[backEntryKey]) === "base" && !cleanup) backOneStep();
+    syncBackEntry();
   });
+  window.yawmiBack = function() {
+    var used = backOneStep();
+    syncBackEntry();
+    return used;
+  };
+  var backObserver = new MutationObserver(syncBackEntry);
+  backObserver.observe(document.body, { childList: true });
+  backObserver.observe(view, { childList: true });
+  backObserver.observe(gid("menuP"), { attributes: true, attributeFilter: ["hidden"] });
   function alarmPaint() {
     var b = gid("alarmBody");
     if (!b) return;
@@ -10272,7 +10323,7 @@ function campActions(P) {
     p2: p22,
     render,
     setTab,
-    swap,
+    back: backOneStep,
     toast,
     todayKey: todayKey2,
     get ui() {

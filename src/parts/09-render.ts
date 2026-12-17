@@ -68,25 +68,76 @@ var viewAnim=null;
 var softT=null;
 
 /* ---------- in-app back stack ----------
-   Android's back gesture must walk back through the app, not leave it. Every distinct
-   (tab, page, sub-tab, day) state is recorded as render() runs, so no action has to
-   remember to register itself. window.yawmiBack() is what the shell calls. */
+   The native bridge and browser Back both dismiss the top visible layer first,
+   then restore one recorded (tab, page, sub-tab, day) state. */
 var navHist=[], navCur=null, navCurSig='';
-/* step back one recorded state; true when there was something to go back to */
-/* true = the app used the back press; false = nothing left to close, Android may leave the app */
-window.yawmiBack=function(){
-  try{
-    if(closeMenu()) return true;
-    if(ui.tkMenu){ui.tkMenu=null; render(); return true}
-    if(ui.eMom){ui.eMom=false; ui.momBig=null; render(); return true}
-    if(ui.wrOpen){ui.wrOpen=false; ui.wrW=ui.wrN=undefined; render(); return true}
-    return navRestore();
-  }catch(e){}
+function backLayer(): (() => void) | null {
+  if(gid('shareSheet')) return shareClose;
+  if(gid('cmdPage')) return CMDGEAR ? cmdGearToggle : cmdClose;
+  // Both edit sheets use the same z-index, so the last one in the DOM is on top.
+  var sheets=document.querySelectorAll('#calBox,#edBox');
+  if(sheets.length) return sheets[sheets.length-1].id==='calBox' ? calEvClose : edClose;
+  if(view.querySelector('.lightbox')) return function(){(A_ as any).momclose()};
+  var menu=gid('menuP');
+  if(menu&&!menu.hidden) return closeMenu;
+  if(ui.tab==='review'&&ui.eMom) return function(){(A_ as any).emback()};
+  if(ui.tkMenu&&view.querySelector('[data-act="tkmenu"][aria-expanded="true"]')) return function(){ui.tkMenu=null; render()};
+  if(ui.wrOpen&&gid('wrW')) return function(){(A_ as any).wrcancel()};
+  if(ui.tab==='cal'&&CAL.add&&gid('caT')) return function(){CAL.add=false; ui.calPick=false; render()};
+  if(ui.tab==='exams'&&ui.xAdd) return function(){(A_ as any).xaddclose()};
+  return null;
+}
+function backAtHome(){return ui.tab==='day'&&!ui.page&&(ui.dsub||'pray')==='pray'&&ui.dayKey===todayKey()}
+function backOneStep(){
+  var close=backLayer();
+  if(close){close(); return true}
+  if(navRestore()) return true;
+  // There may be no previous snapshot on a deep link or when the date changed at midnight.
+  if(!backAtHome()){
+    navCur=null; ui.dsub='pray'; ui.dayKey=todayKey(); setTab('day'); return true;
+  }
   return false;
-};
-/* browser back (and the phone's back gesture on the web) walks the same stack */
-window.addEventListener('popstate',function(){ if(navHist.length) navRestore() });
+}
 
+/* Keep one same-document Back entry whenever the app can step back. The UI stack,
+   not the browser, owns the individual screens/sheets: this also handles sheets
+   dismissed by X, by saving, or by a command that opens another tab. */
+var backEntryKey='yawmiBackEntry';
+var backOnGuard=history.state?.[backEntryKey]==='guard', backDroppingGuard=false;
+function syncBackEntry(){
+  if(backDroppingGuard) return;
+  var needed=!!(backLayer()||navHist.length||!backAtHome());
+  try{
+    if(needed===backOnGuard) return;
+    if(needed){
+      history.replaceState({...history.state,[backEntryKey]:'base'},'');
+      history.pushState({...history.state,[backEntryKey]:'guard'},'');
+      backOnGuard=true;
+    }else{
+      backDroppingGuard=true;
+      history.back();
+    }
+  }catch(e){backDroppingGuard=false}
+}
+window.addEventListener('popstate',function(e){
+  var wasGuard=backOnGuard, cleanup=backDroppingGuard;
+  backOnGuard=e.state?.[backEntryKey]==='guard';
+  backDroppingGuard=false;
+  if(wasGuard&&e.state?.[backEntryKey]==='base'&&!cleanup) backOneStep();
+  syncBackEntry();
+});
+/* The wrapper asks synchronously whether Android may leave. */
+window.yawmiBack=function(){
+  var used=backOneStep();
+  syncBackEntry();
+  return used;
+};
+// Observe only the roots that mount/remove sheets, repaint the view, or toggle the menu.
+// The same observer catches button-driven changes and async closes after save/send.
+var backObserver=new MutationObserver(syncBackEntry);
+backObserver.observe(document.body,{childList:true});
+backObserver.observe(view,{childList:true});
+backObserver.observe(gid('menuP'),{attributes:true,attributeFilter:['hidden']});
 
 /* ---------- the alarm card in settings: what the phone has actually armed ---------- */
 function alarmPaint(){

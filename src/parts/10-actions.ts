@@ -189,7 +189,7 @@ shiftAnchor:shiftAnchor, gShift:gShift, soft:soft, swapLite:swapLite,   commit:c
   p2:p2,
   render:render,
   setTab:setTab,
-  swap:swap,
+  back:backOneStep,
   toast:toast,
   todayKey:todayKey,
   get ui(){ return ui }
