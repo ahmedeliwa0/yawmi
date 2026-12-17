@@ -6631,7 +6631,8 @@ function calEvActions(D) {
     },
     calevdur: function(a) {
       if (!D.calEvUI) return;
-      D.calEvOpen(String(D.calEvUI.eventId) + "|" + +D.calEvUI.begin, +a || 60);
+      var cur = D.calEvUI;
+      D.calEvOpen(String(cur.eventId || "") + "|" + +cur.begin + "|" + String(cur.recId || "") + "|" + String(cur.day || ""), +a || 60);
     },
     calevsave: function() {
       if (!D.calEvUI) return;
@@ -7650,7 +7651,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.115" };
+  var APP_VER = { name: "0.1.116" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -10089,7 +10090,9 @@ function campActions(P) {
     apptNotify,
     calEvClose,
     calEvOpen,
-    calEvUI,
+    get calEvUI() {
+      return calEvUI;
+    },
     evDrop,
     evSave,
     key: key2,

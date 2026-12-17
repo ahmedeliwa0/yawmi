@@ -23,7 +23,13 @@ export function calEvActions(D: CalEvActionDeps) {
   calev:function(a){D.calEvOpen(a)},
   calstop:function(){},
   calevcancel:function(){D.calEvClose()},
-  calevdur:function(a){if(!D.calEvUI) return; D.calEvOpen(String(D.calEvUI.eventId)+'|'+(+D.calEvUI.begin),+a||60)},
+  calevdur:function(a){
+    if(!D.calEvUI) return;
+    var cur=D.calEvUI;
+    /* the sheet is rebuilt from the same four parts it was opened with, so a length change
+       keeps the يومي record (and the day it lives on) attached to the appointment */
+    D.calEvOpen(String(cur.eventId||'')+'|'+(+cur.begin)+'|'+String(cur.recId||'')+'|'+String(cur.day||''),+a||60);
+  },
   calevsave:function(){
     if(!D.calEvUI) return;
     var t=(D.val('ceT')||'').trim(); if(!t){D.toast('اكتب اسم الموعد'); return}
