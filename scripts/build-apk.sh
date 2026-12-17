@@ -51,5 +51,28 @@ UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
   --out "$OUT/yawmi.apk" "$OUT/app-aligned.apk"
 rm -f "$OUT/app-aligned.apk"
 
-"$BT/apksigner" verify --verbose --print-certs "$OUT/yawmi.apk"
-echo "APK: $OUT/yawmi.apk ($(stat -c%s "$OUT/yawmi.apk") bytes)"
+"$BT/apksigner" verify --verbose --print-certs "$OUT/yawmi.apk" | tee "$OUT/verify.txt"
+
+# --- gates: the phone must accept this file ---------------------------------
+echo "== zip integrity"
+unzip -t "$OUT/yawmi.apk" > /dev/null
+DUPS="$(zipinfo -1 "$OUT/yawmi.apk" | sort | uniq -d)"
+[ -z "$DUPS" ] || { echo "duplicate zip entries: $DUPS" >&2; exit 1; }
+
+echo "== manifest readback"
+BADGING=""
+if [ -x "$BT/aapt2" ]; then BADGING="$("$BT/aapt2" dump badging "$OUT/yawmi.apk")"; fi
+if [ -z "$BADGING" ] && [ -x "$BT/aapt" ]; then BADGING="$("$BT/aapt" dump badging "$OUT/yawmi.apk")"; fi
+[ -n "$BADGING" ] || { echo "no aapt/aapt2 could read the manifest" >&2; exit 1; }
+echo "$BADGING" | head -6
+echo "$BADGING" | grep -q "package: name='com.ahmedeliwa.yawmi'" || { echo "wrong package name" >&2; exit 1; }
+echo "$BADGING" | grep -q "versionName='0.1.125'" || { echo "wrong versionName" >&2; exit 1; }
+echo "$BADGING" | grep -q "sdkVersion:'23'" || { echo "unexpected minSdk" >&2; exit 1; }
+
+echo "== signature schemes"
+grep -q "Verified using v1 scheme" "$OUT/verify.txt" || { echo "v1 signature missing" >&2; exit 1; }
+grep -q "Verified using v2 scheme" "$OUT/verify.txt" || { echo "v2 signature missing" >&2; exit 1; }
+grep -q "Verified using v3 scheme" "$OUT/verify.txt" || { echo "v3 signature missing" >&2; exit 1; }
+grep -E "Signer #1 certificate SHA-256 digest" "$OUT/verify.txt"
+
+echo "APK OK: $OUT/yawmi.apk ($(stat -c%s "$OUT/yawmi.apk") bytes)"
