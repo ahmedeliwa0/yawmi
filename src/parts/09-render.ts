@@ -13,6 +13,7 @@ var RENDERX = RENDERX_M.renderer({
   connView:connView,
   dayView:dayView,
   document:document,
+  examsView:examsView,
   feedsView:feedsView,
   gid:gid,
   goalsView:goalsView,

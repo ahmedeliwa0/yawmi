@@ -18,7 +18,7 @@ if (!all.length) throw new Error('no parts in src/parts');
 const testMode = process.argv.includes('--test');
 const parts = testMode ? all.filter((f) => /^(01-core|11-parse)\.ts$/.test(f)) : all;
 const hook = testMode
-  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,CMP,ICS,FEED,CALG,APPT,PHONECALX,CALPAGE_X,GUARDX,TITLEX,PLANX,CORE,TIME,HOURX,FINDX,PLANWORDS,CHART,REVIEWX,PRAYX,SPENDX,DAYPANELX,DAYVIEWX,MONTHVIEWX,CARRYX,SLEEPX,CAMPVIEWX,HABITSX,HABVIEWX,USAGEVIEWX,PERACT,CAMPSTATSX,WHEREX,SEARCHX,FEEDSVIEWX,LRN,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad,habitsLock};`
+  ? `globalThis.__yawmi={p2,key,parse,addDays,wIdx,weekStart,daysIn,dayNum,longDate,rangeLabel,monthWeeks,digits,r2,esc,norm,cmdNumConvert,cmdHourName,cmdLoose,P,W,S,SHX,K,CMP,ICS,FEED,CALG,APPT,PHONECALX,CALPAGE_X,GUARDX,TITLEX,PLANX,CORE,TIME,HOURX,FINDX,PLANWORDS,CHART,REVIEWX,PRAYX,SPENDX,DAYPANELX,DAYVIEWX,MONTHVIEWX,CARRYX,SLEEPX,CAMPVIEWX,HABITSX,HABVIEWX,USAGEVIEWX,PERACT,CAMPSTATSX,WHEREX,SEARCHX,EXAMS:EXAMX,FEEDSVIEWX,LRN,buildReminders,store,storeNorm,storeGet,storeEdit,storeSave,storeLoad,habitsLock};`
   : '';
 
 const body = parts
@@ -64,6 +64,7 @@ import * as CAMPSTATSX from './data/campstats';
 import * as WHEREX from './screens/whereview';
 import * as SEARCHX from './screens/search';
 import * as FEEDSVIEWX from './screens/feedsview';
+import * as EXAMSVIEWX from './screens/examsview';
 import * as HABVIEWX from './screens/habitsview';
 import { HABLOCK, habitsLock } from './screens/habitslock';
 import * as HABLOCKACT from './screens/actions-habitslock';
@@ -78,6 +79,7 @@ import * as K from './data/calc';
 import * as CMP from './data/camp';
 import * as ICS from './data/ics';
 import * as FEED from './data/feeds';
+import * as EXAMX from './data/exams';
 import * as CALG from './data/calgrid';
 import * as APPT from './data/appts';
 import * as PHONECALX from './data/phonecal';
@@ -96,6 +98,7 @@ import * as CALEVACT from './screens/actions-calev';
 import * as MOMACT from './screens/actions-moments';
 import * as SETACT from './screens/actions-settings';
 import * as FEEDACT from './screens/actions-feeds';
+import * as EXAMACT from './screens/actions-exams';
 import * as WIRDACT from './screens/actions-wird';
 import * as PERACT from './screens/actions-periods';
 import * as SHEETACT from './screens/actions-sheet';

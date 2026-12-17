@@ -2651,6 +2651,89 @@ function feedsPage(P) {
   return { feedsView };
 }
 
+// src/screens/examsview.ts
+function examsPage(P) {
+  function xClock(ms) {
+    var d = /* @__PURE__ */ new Date(+ms), h = d.getHours();
+    return (h % 12 || 12) + (d.getMinutes() ? ":" + P.p2(d.getMinutes()) : "");
+  }
+  function xRange(s, e) {
+    var a = /* @__PURE__ */ new Date(+s), b = /* @__PURE__ */ new Date(+e);
+    var t1 = xClock(s), t2 = xClock(e);
+    var ap1 = a.getHours() >= 12 ? "م" : "ص", ap2 = b.getHours() >= 12 ? "م" : "ص";
+    return ap1 === ap2 ? t1 + "–" + t2 + " " + ap2 : t1 + " " + ap1 + " – " + t2 + " " + ap2;
+  }
+  function xDay(k) {
+    var d = new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10), 12);
+    return P.wd(k) + " " + d.getDate() + "/" + (d.getMonth() + 1);
+  }
+  function xCount(n) {
+    if (!n) return "مفيش امتحانات";
+    if (n === 1) return "امتحان واحد";
+    if (n === 2) return "امتحانين";
+    return n + " امتحانات";
+  }
+  function xLeft(k) {
+    var d = P.daysTo(P.todayKey(), k);
+    if (d < 0) return "";
+    if (d === 0) return "النهارده";
+    if (d === 1) return "بكرة";
+    if (d === 2) return "بعد بكرة";
+    return "فاضل " + d + " أيام";
+  }
+  function xRow(x, now, nextId) {
+    var k = P.key(/* @__PURE__ */ new Date(+x.s));
+    var cls = "exr" + (x.e < now ? " past" : "") + (x.id === nextId ? " next" : "");
+    return '<button class="' + cls + '" data-act="xeditopen" data-arg="' + P.esc(x.id) + '"><span class="exn">' + P.esc(x.n) + (x.c ? '<small class="excode">' + P.esc(x.c) + "</small>" : "") + '</span><span class="exd num">' + P.esc(xDay(k)) + '</span><span class="ext num">' + P.esc(xRange(+x.s, +x.e)) + "</span></button>";
+  }
+  function xForm() {
+    var id = P.ui.xEdit || "";
+    var cur = id ? P.exams().filter(function(x) {
+      return x.id === id;
+    })[0] : null;
+    var tk = P.todayKey();
+    var dk = cur ? P.key(/* @__PURE__ */ new Date(+cur.s)) : tk;
+    var s1 = cur ? P.p2((/* @__PURE__ */ new Date(+cur.s)).getHours()) + ":" + P.p2((/* @__PURE__ */ new Date(+cur.s)).getMinutes()) : "09:00";
+    var e1 = cur ? P.p2((/* @__PURE__ */ new Date(+cur.e)).getHours()) + ":" + P.p2((/* @__PURE__ */ new Date(+cur.e)).getMinutes()) : "11:00";
+    var h = '<div class="card"><h2>' + (cur ? "عدّل الامتحان" : "امتحان جديد") + "<small>" + P.esc(P.longDate(dk)) + '</small></h2><label class="field-label" for="xN">المادة</label><input type="text" id="xN" value="' + P.esc(cur ? cur.n : "") + '" placeholder="مثال: الرياضيات (0)" data-enter="xsave" autocomplete="off"><div class="row" style="gap:8px;margin-top:10px"><div style="flex:1 1 130px"><label class="field-label" for="xD">اليوم</label><input type="date" id="xD" value="' + P.esc(dk) + '"></div><div style="flex:1 1 80px"><label class="field-label" for="xS">من</label><input type="time" id="xS" value="' + P.esc(s1) + '"></div><div style="flex:1 1 80px"><label class="field-label" for="xE">لـ</label><input type="time" id="xE" value="' + P.esc(e1) + '"></div></div><label class="field-label" for="xL" style="margin-top:10px">المكان (اختياري)</label><input type="text" id="xL" value="' + P.esc(cur ? cur.loc || "" : "") + '" placeholder="مثال: قاعة 3" autocomplete="off"><div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="xsave">حفظ</button><button class="btn" style="flex:1" data-act="xaddclose">إلغاء</button>' + (cur ? '<button class="btn" style="color:var(--danger)" data-act="xdel" data-arg="' + P.esc(cur.id) + '">احذف</button>' : "") + '</div><div class="muted" style="font-size:12px;margin-top:8px">الامتحان بيتحفظ في يومي وبيظهر في التقويم في يومه.</div></div>';
+    return h;
+  }
+  function examsView() {
+    var list = P.exams(), now = Date.now(), nx = P.nextExam(now), tk = P.todayKey();
+    var h = '<div class="pgh"><b>الامتحانات</b>' + (P.link() ? '<button class="btn sm" data-act="xrefresh">تحديث</button>' : "") + "</div>";
+    h += '<div class="pg" style="--pc:var(--accent)">';
+    if (nx) {
+      var k = P.key(/* @__PURE__ */ new Date(+nx.s)), lt = xLeft(k);
+      h += '<div class="card exnext"><div class="muted" style="font-size:12px">الجاي</div><div class="row" style="justify-content:space-between;align-items:baseline;margin-top:4px;gap:8px"><span class="exbig">' + P.esc(nx.n) + (nx.c ? '<small class="excode">' + P.esc(nx.c) + "</small>" : "") + "</span>" + (lt ? '<span class="chip num" style="pointer-events:none">' + P.esc(lt) + "</span>" : "") + '</div><div class="muted" style="font-size:13px;margin-top:6px">' + P.esc(P.longDate(k)) + " · " + P.esc(xRange(+nx.s, +nx.e)) + (nx.loc ? " · " + P.esc(nx.loc) : "") + "</div></div>";
+    } else {
+      h += '<div class="card"><div class="empty">' + (list.length ? "الامتحانات كلها خلصت." : "مفيش امتحانات جاية.") + "</div></div>";
+    }
+    h += '<div class="card"><h2>الجدول كله <small class="num">' + P.esc(xCount(list.length)) + "</small></h2>";
+    if (list.length) {
+      h += '<div class="exhead"><span>المادة</span><span>اليوم</span><span>الوقت</span></div>';
+      h += list.map(function(x) {
+        return xRow(x, now, nx ? nx.id : "");
+      }).join("");
+    } else {
+      h += '<div class="empty">لسه مفيش امتحانات. استوردهم من الرابط تحت، أو ضيفهم بإيدك.</div>';
+    }
+    h += "</div>";
+    if (P.ui.xAdd) {
+      h += xForm();
+    } else {
+      h += '<div class="card caladd"><button class="btn primary" data-act="xaddopen" style="width:100%">+ ضيف امتحان بإيدك</button></div>';
+    }
+    var lk = P.link();
+    var st = P.at() ? "آخر تحديث " + P.agoTxt(P.at()) : "لسه ما اتحدّثش";
+    if (P.err()) st += " · " + P.err();
+    h += '<div class="card"><b style="font-size:15px">جدول من رابط</b><div class="muted" style="font-size:13px;margin:6px 0 10px">الصق رابط تقويم فيه امتحاناتك (.ics). المواعيد بتنزل في التقويم، والرابط بيتحدّث لوحده كل ما تفتح التطبيق.</div><input type="url" id="xUrl" dir="ltr" value="' + P.esc(lk || P.defaultUrl) + '" placeholder="https://..." autocomplete="off"><button class="btn primary" data-act="ximport" style="width:100%;margin-top:10px">استورد من الرابط</button>' + (lk ? '<div class="muted" style="font-size:12px;margin-top:10px">' + P.esc(st) + '</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="xrefresh">حدّث دلوقتي</button><button class="btn sm" data-act="xdrop" style="color:var(--danger)">شيل الجدول المستورد</button></div>' : '<div class="muted" style="font-size:12px;margin-top:10px">اللي فوق ده رابط جدول المستوى الأول — لو عندك جدول تاني الصق رابطه مكانه.</div>') + "</div>";
+    h += '<div class="card"><div class="muted" style="font-size:12px">الامتحانات اللي بتستوردها من الرابط بتتحدّث من المصدر، واللي بتضيفها بإيدك بتفضل زي ما هي. الاتنين بيظهروا في التقويم في يومهم.</div></div>';
+    h += "</div>";
+    return h;
+  }
+  return { examsView };
+}
+
 // src/screens/habitsview.ts
 function habitsView(P) {
   function habsActive(k) {
@@ -3994,7 +4077,7 @@ function renderer(D) {
   function movePill() {
     var ap = D.gid("app");
     if (ap) ap.classList.toggle("sub", !!D.ui.page);
-    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "usage" || D.ui.tab === "search");
+    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "usage" || D.ui.tab === "search" || D.ui.tab === "exams");
     var b = document.querySelector('.tabs button[aria-selected="true"]'), p = D.gid("pill");
     if (p) p.style.opacity = b ? 1 : 0;
     Array.prototype.forEach.call(document.querySelectorAll("#menuP button"), function(x) {
@@ -4026,7 +4109,7 @@ function renderer(D) {
       keep.push({ id: el.id, v: el.value, f: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd });
     });
     var scrollY = window.scrollY;
-    var html = D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "usage" ? D.usageView() : D.ui.tab === "settings" ? D.settingsView() : D.goalsView();
+    var html = D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "usage" ? D.usageView() : D.ui.tab === "settings" ? D.settingsView() : D.ui.tab === "exams" ? D.examsView() : D.goalsView();
     D.view.innerHTML = html;
     try {
       D.view.setAttribute("data-tab", D.ui.tab);
@@ -4703,6 +4786,268 @@ function feedStore(P) {
     });
   }
   return { feedApply, feedDrop, feedNew, feedRefresh, feedAddFromUrl, feedAddFromText, feedAuto };
+}
+
+// src/data/exams.ts
+var EXAM_DUR = 72e5;
+function xSplit(sum) {
+  var t = String(sum == null ? "" : sum).replace(/\s+/g, " ").trim();
+  var n = t, c = "";
+  var i = t.lastIndexOf(" - ");
+  if (i > 0) {
+    n = t.slice(0, i).trim();
+    c = t.slice(i + 3).trim();
+  }
+  n = n.replace(/^امتحان\s+/, "").trim();
+  if (!n) n = t;
+  return { n, c };
+}
+function xId(uid, sum, s) {
+  var k = String(uid == null ? "" : uid).trim() || String(sum == null ? "" : sum).trim() + "@" + s;
+  return "x" + h32(k);
+}
+function xNorm(list) {
+  var out = [];
+  (Array.isArray(list) ? list : []).forEach(function(x) {
+    if (!x) return;
+    var s = +x.s || 0;
+    if (!s) return;
+    var e = +x.e || 0;
+    if (e <= s) e = s + EXAM_DUR;
+    var n = String(x.n == null ? "" : x.n).replace(/\s+/g, " ").trim();
+    out.push({
+      id: String(x.id || xId(x.uid, n, s)),
+      n: n || "امتحان",
+      c: String(x.c == null ? "" : x.c).trim(),
+      s,
+      e,
+      loc: String(x.loc == null ? "" : x.loc).trim(),
+      uid: String(x.uid == null ? "" : x.uid),
+      url: String(x.url == null ? "" : x.url),
+      at: +x.at || 0
+    });
+  });
+  return out;
+}
+function xSort(list) {
+  return xNorm(list).sort(function(a, b) {
+    return a.s - b.s || a.n.localeCompare(b.n);
+  });
+}
+function xFromIcs(items, url) {
+  var out = [], seen = {};
+  (Array.isArray(items) ? items : []).forEach(function(it) {
+    if (!it || !it.s) return;
+    var sp = xSplit(it.sum);
+    var n = sp.n || "امتحان";
+    var id = xId(it.uid, String(it.sum == null ? "" : it.sum), it.s);
+    if (seen[id]) return;
+    seen[id] = 1;
+    var s = +it.s, e = +it.e > s ? +it.e : s + EXAM_DUR;
+    out.push({
+      id,
+      n,
+      c: sp.c,
+      s,
+      e,
+      loc: String(it.loc == null ? "" : it.loc).trim(),
+      uid: String(it.uid == null ? "" : it.uid),
+      url: String(url || ""),
+      at: Date.now()
+    });
+  });
+  return out;
+}
+function xMerge(cur, fresh, url, gone) {
+  var g = {};
+  (Array.isArray(gone) ? gone : []).forEach(function(id) {
+    if (id) g[String(id)] = 1;
+  });
+  var keep = xNorm(cur).filter(function(x) {
+    return !(url && x.url === url);
+  });
+  var add = xNorm(fresh).filter(function(x) {
+    return !g[x.id];
+  });
+  return xSort(keep.concat(add));
+}
+function xNext(list, now) {
+  var up = xSort(list).filter(function(x) {
+    return x.e > now;
+  });
+  return up.length ? up[0] : null;
+}
+function xDays(from, to) {
+  var a = String(from || "").split("-"), b = String(to || "").split("-");
+  if (a.length < 3 || b.length < 3) return 0;
+  return Math.round((Date.UTC(+b[0], +b[1] - 1, +b[2]) - Date.UTC(+a[0], +a[1] - 1, +a[2])) / 864e5);
+}
+function examsStore(P) {
+  function list() {
+    if (!Array.isArray(P.goals.exams)) P.goals.exams = [];
+    return P.goals.exams;
+  }
+  function gone() {
+    if (!Array.isArray(P.goals.examsGone)) P.goals.examsGone = [];
+    return P.goals.examsGone;
+  }
+  function link() {
+    return String(P.goals.examsUrl || "");
+  }
+  function at() {
+    return +P.goals.examsAt || 0;
+  }
+  function err() {
+    return String(P.goals.examsErr || "");
+  }
+  function sync2() {
+    var want = {}, touched = {};
+    list().forEach(function(x) {
+      var k = P.key(/* @__PURE__ */ new Date(+x.s)), id = "ex-" + x.id;
+      want[k + "|" + id] = { k, rec: { id, t: x.n + (x.c ? " · " + x.c : ""), s: +x.s, e: +x.e, loc: x.loc || "", cal: "", w: "exam", x: 1 } };
+    });
+    Object.keys(P.days || {}).forEach(function(k) {
+      var evs = P.days[k] && P.days[k].evs || [], keep = [], cut = false;
+      evs.forEach(function(y) {
+        if (y && y.w === "exam" && !want[k + "|" + y.id]) {
+          cut = true;
+          return;
+        }
+        keep.push(y);
+      });
+      if (cut) {
+        P.days[k].evs = keep;
+        touched[k] = 1;
+      }
+    });
+    Object.keys(want).forEach(function(sig) {
+      var w = want[sig], d = P.editDay(w.k);
+      d.evs = d.evs || [];
+      var hit = false;
+      d.evs.forEach(function(y, i) {
+        if (!y || y.id !== w.rec.id) return;
+        hit = true;
+        if (y.t !== w.rec.t || +y.s !== w.rec.s || +y.e !== w.rec.e || (y.loc || "") !== w.rec.loc || y.w !== "exam" || y.del) {
+          d.evs[i] = w.rec;
+          touched[w.k] = 1;
+        }
+      });
+      if (!hit) {
+        d.evs.push(w.rec);
+        touched[w.k] = 1;
+      }
+    });
+    var keys = Object.keys(touched);
+    keys.forEach(function(k) {
+      P.commit(k);
+    });
+    return keys.length;
+  }
+  function saveOne(rec) {
+    var r = xNorm([rec])[0];
+    if (!r) return null;
+    var arr = list().slice(), hit = false;
+    arr.forEach(function(x, i) {
+      if (x.id === r.id) {
+        arr[i] = r;
+        hit = true;
+      }
+    });
+    if (!hit) arr.push(r);
+    P.goals.exams = xSort(arr);
+    sync2();
+    P.commit("goals");
+    return r;
+  }
+  function del(id) {
+    var sid = String(id || "");
+    var was = list().filter(function(x) {
+      return x.id === sid;
+    })[0];
+    P.goals.exams = list().filter(function(x) {
+      return x.id !== sid;
+    });
+    if (was && was.url) {
+      var g = gone();
+      if (g.indexOf(sid) < 0) g.push(sid);
+      P.goals.examsGone = g;
+    }
+    sync2();
+    P.commit("goals");
+  }
+  function applyText(txt, url) {
+    var fresh = xFromIcs(P.icsParse(txt), url);
+    P.goals.examsAt = Date.now();
+    if (!fresh.length) {
+      P.goals.examsErr = "الرابط رجع من غير ولا امتحان";
+      P.commit("goals");
+      return 0;
+    }
+    P.goals.exams = xMerge(list(), fresh, url, gone());
+    P.goals.examsUrl = url;
+    P.goals.examsName = P.feedHost(url);
+    P.goals.examsErr = "";
+    sync2();
+    P.commit("goals");
+    return fresh.length;
+  }
+  function pull(url, manual) {
+    return P.feedFetch(url).then(function(txt) {
+      var n = applyText(txt, url);
+      if (n) P.toast(n === 1 ? "امتحان واحد اتستورد" : n + " امتحانات اتستوردوا");
+      if (manual || P.ui.tab === "exams") P.render();
+      return n;
+    }).catch(function(e) {
+      P.goals.examsErr = P.feedErr(e);
+      P.goals.examsAt = Date.now();
+      P.commit("goals");
+      if (manual || P.ui.tab === "exams") {
+        P.render();
+        P.toast("مقدرتش أجيب الجدول: " + P.goals.examsErr);
+      }
+      return 0;
+    });
+  }
+  function importUrl(u) {
+    var url = String(u == null ? "" : u).trim();
+    if (!/^https?:\/\//i.test(url)) {
+      P.toast("الصق رابط بيبدأ بـ http");
+      return Promise.resolve(0);
+    }
+    var dup = (P.feeds ? P.feeds() : []).filter(function(f) {
+      return f && f.url === url;
+    })[0];
+    if (dup) {
+      P.feedDrop(dup.id);
+      P.toast("شلت استيراد الرابط القديم من التقويم عشان ميبقاش مكرر");
+    }
+    return pull(url, true);
+  }
+  function refresh(manual) {
+    var url = link();
+    if (!url) {
+      if (manual) P.toast("مفيش جدول مربوط برابط");
+      return Promise.resolve(0);
+    }
+    if (!manual && Date.now() - at() < 6e5) return Promise.resolve(0);
+    return pull(url, manual);
+  }
+  function auto() {
+    if (link()) refresh(false);
+  }
+  function drop() {
+    var url = link();
+    P.goals.exams = list().filter(function(x) {
+      return !(url && x.url === url);
+    });
+    P.goals.examsUrl = "";
+    P.goals.examsAt = 0;
+    P.goals.examsErr = "";
+    P.goals.examsGone = [];
+    sync2();
+    P.commit("goals");
+  }
+  return { list, gone, link, at, err, sync: sync2, saveOne, del, importUrl, refresh, auto, drop };
 }
 
 // src/data/calgrid.ts
@@ -5559,6 +5904,7 @@ function calendarPage(P) {
     h += '<div class="own-h">مواعيد يومي · توقيت مطاي</div><ul class="list calev">' + P.calOwnTimes(sel).map(function(o) {
       return '<li><span class="tx"><span class="l1"><span class="cdot" style="background:var(--accent)"></span><b>' + P.esc(o.n) + '</b><small class="num">' + P.pf(o.t) + "</small></span></span></li>";
     }).join("") + "</ul></div>";
+    h += '<button class="card mcard" data-act="tab" data-arg="exams"><span class="mc-h"><span class="fold-t"><b>الامتحانات</b><small class="num">' + P.esc(P.examsLabel() || "") + '</small></span><i class="chev" aria-hidden="true">‹</i></span><span class="fold-pv">جدول الامتحانات كله في مكان واحد</span></button>';
     h += '<button class="card mcard" data-act="feedopen"><span class="mc-h"><span class="fold-t"><b>استيراد تقويم</b><small class="num">' + (P.feeds().length || "") + '</small></span><i class="chev" aria-hidden="true">‹</i></span><span class="fold-pv">مواعيد Moodle أو أي ملف ics</span></button>';
     if (!P.calNative()) {
       h += '<div class="card"><div class="muted" style="font-size:13px">إضافة موعد للتقويم متاحة في تطبيق أندرويد.</div></div>';
@@ -6636,6 +6982,101 @@ function feedsActions(D) {
   };
 }
 
+// src/screens/actions-exams.ts
+function xScroll(D) {
+  setTimeout(function() {
+    try {
+      var f = D.gid("xN");
+      if (f && f.scrollIntoView) f.scrollIntoView({ block: "center", behavior: "smooth" });
+    } catch (e) {
+    }
+  }, 80);
+}
+function examsActions(D) {
+  return {
+    xaddopen: function() {
+      D.ui.xEdit = null;
+      D.ui.xAdd = true;
+      D.render();
+      xScroll(D);
+    },
+    xaddclose: function() {
+      D.ui.xAdd = false;
+      D.ui.xEdit = null;
+      D.render();
+    },
+    xeditopen: function(a) {
+      D.ui.xEdit = String(a || "");
+      D.ui.xAdd = true;
+      D.render();
+      xScroll(D);
+    },
+    xsave: function() {
+      var n = String(D.val("xN") || "").trim();
+      if (!n) {
+        var f = D.gid("xN");
+        if (f) f.focus();
+        D.toast("اكتب اسم المادة");
+        return;
+      }
+      var dk = D.val("xD") || D.todayKey();
+      var t1 = String(D.val("xS") || "09:00"), t2 = String(D.val("xE") || "11:00");
+      if (!/^\d{1,2}:\d{2}$/.test(t1) || !/^\d{1,2}:\d{2}$/.test(t2)) {
+        D.toast("اختار وقت صحيح");
+        return;
+      }
+      var a1 = t1.split(":"), a2 = t2.split(":"), d = D.parse(dk);
+      d.setHours(+a1[0], +a1[1], 0, 0);
+      var s = d.getTime();
+      var de = new Date(d);
+      de.setHours(+a2[0], +a2[1], 0, 0);
+      var e = de.getTime();
+      if (e <= s) e = s + 72e5;
+      var id = D.ui.xEdit || D.uid();
+      var was = D.exams.list().filter(function(x) {
+        return x.id === id;
+      })[0];
+      var loc = String(D.val("xL") || "").trim();
+      var keepUid = was ? was.uid : "", keepUrl = was ? was.url : "";
+      if (keepUrl) {
+        var g = D.exams.gone();
+        if (g.indexOf(id) < 0) g.push(id);
+      }
+      D.ui.xAdd = false;
+      D.ui.xEdit = null;
+      D.exams.saveOne({ id, n, s, e, loc, uid: keepUrl ? "" : keepUid, url: "" });
+      D.render();
+      D.toast("اتحفظ الامتحان");
+    },
+    xdel: function(a) {
+      var id = String(a || D.ui.xEdit || "");
+      var x = D.exams.list().filter(function(y) {
+        return y.id === id;
+      })[0];
+      if (!x) return;
+      if (!confirm("تحذف «" + x.n + "» من الجدول؟")) return;
+      D.exams.del(id);
+      D.ui.xAdd = false;
+      D.ui.xEdit = null;
+      D.render();
+      D.toast("اتشال من الجدول");
+    },
+    ximport: function() {
+      D.exams.importUrl(D.val("xUrl"));
+    },
+    xrefresh: function() {
+      D.exams.refresh(true);
+    },
+    xdrop: function() {
+      if (!D.exams.link()) return;
+      if (!confirm("تشيل الجدول المستورد من الرابط؟ اللي ضفته بإيدك بيفضل.")) return;
+      D.exams.drop();
+      D.render();
+      D.toast("اتشال الجدول المستورد");
+    }
+  };
+}
+
 // src/screens/actions-wird.ts
 function wirdActions(D) {
   return {
@@ -7209,7 +7650,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.114" };
+  var APP_VER = { name: "0.1.115" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -7265,7 +7706,9 @@ function campActions(P) {
     eAnchor: todayKey2(),
     gMode: "week",
     gAnchor: todayKey2(),
-    dsub: "pray"
+    dsub: "pray",
+    xAdd: false,
+    xEdit: null
   };
   var col = null, synced = false, dirty = {}, ver = {}, timers = {}, chain = {}, loadTimer = null;
   function uid() {
@@ -9139,7 +9582,10 @@ function campActions(P) {
     return calEvUI;
   }, set calEvUI(v) {
     calEvUI = v;
-  }, calLabel, calMeta, calNative, calOwnTimes, calTarget, calTime, dayNum: dayNum2, daysIn: daysIn2, esc, evKey, evRec, feedLabel, feeds, gid, key: key2, longDate: longDate2, monthOf: monthOf2, p2: p22, pf, todayKey: todayKey2, get ui() {
+  }, calLabel, calMeta, calNative, calOwnTimes, calTarget, calTime, dayNum: dayNum2, daysIn: daysIn2, esc, evKey, evRec, feedLabel, feeds, examsLabel: function() {
+    var n = exams().length;
+    return n ? n + " امتحانات" : "";
+  }, gid, key: key2, longDate: longDate2, monthOf: monthOf2, p2: p22, pf, todayKey: todayKey2, get ui() {
     return ui;
   } });
   function calView() {
@@ -9184,6 +9630,85 @@ function campActions(P) {
       if (r) r.innerHTML = searchBody(t.value);
     }
   });
+  var EXAM_LEVEL1_URL = "https://ahmedeliwa0.github.io/yawmi/feeds/level1-exams.ics";
+  var EXAM_STORE = examsStore({
+    get days() {
+      return days;
+    },
+    get goals() {
+      return goals;
+    },
+    key: key2,
+    editDay: editDay2,
+    commit,
+    render,
+    toast,
+    get ui() {
+      return ui;
+    },
+    icsParse: icsParse2,
+    feedFetch: feedFetch2,
+    feedErr: feedErr2,
+    feedHost: feedHost2,
+    feedDrop,
+    feeds
+  });
+  function exams() {
+    return EXAM_STORE.list();
+  }
+  function examsSync() {
+    return EXAM_STORE.sync();
+  }
+  function examsImport(u) {
+    return EXAM_STORE.importUrl(u);
+  }
+  function examsRefresh(m) {
+    return EXAM_STORE.refresh(m);
+  }
+  function examsDrop() {
+    return EXAM_STORE.drop();
+  }
+  function examsAuto() {
+    return EXAM_STORE.auto();
+  }
+  var EXAMPAGE = examsPage({
+    exams: function() {
+      return exams();
+    },
+    link: function() {
+      return EXAM_STORE.link();
+    },
+    at: function() {
+      return EXAM_STORE.at();
+    },
+    err: function() {
+      return EXAM_STORE.err();
+    },
+    defaultUrl: EXAM_LEVEL1_URL,
+    nextExam: function(now) {
+      return xNext(exams(), now);
+    },
+    daysTo: function(a, b) {
+      return xDays(a, b);
+    },
+    esc,
+    longDate: longDate2,
+    wd: function(k) {
+      return WDS2[wIdx2(k)];
+    },
+    todayKey: todayKey2,
+    key: key2,
+    p2: p22,
+    agoTxt: function(ms) {
+      return agoTxt(ms);
+    },
+    get ui() {
+      return ui;
+    }
+  });
+  function examsView() {
+    return EXAMPAGE.examsView();
+  }
   var USAGEV = usageView({ esc, gid, toast, window });
   function usageView2() {
     return USAGEV.usageView();
@@ -9199,6 +9724,7 @@ function campActions(P) {
     connView,
     dayView: dayView2,
     document,
+    examsView,
     feedsView,
     gid,
     goalsView,
@@ -9647,6 +10173,20 @@ function campActions(P) {
     val
   });
   Object.assign(A_, FEEDS_ACTIONS);
+  var EXAMS_ACTIONS = examsActions({
+    exams: EXAM_STORE,
+    get ui() {
+      return ui;
+    },
+    val,
+    gid,
+    toast,
+    render,
+    todayKey: todayKey2,
+    parse: parse2,
+    uid
+  });
+  Object.assign(A_, EXAMS_ACTIONS);
   var WIRD_ACTIONS = wirdActions({
     commit,
     get goals() {
@@ -10915,6 +11455,11 @@ function campActions(P) {
     }
     setTimeout(calUpStart, 900);
     setTimeout(feedAuto, 6e3);
+    try {
+      examsSync();
+      examsAuto();
+    } catch (e) {
+    }
     document.addEventListener("visibilitychange", function() {
       if (!document.hidden && Date.now() - (CAL.wAt || 0) > 3e5) calUpStart();
     });

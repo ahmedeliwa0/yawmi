@@ -6,7 +6,7 @@ function tgt(e){ return (e && (e.target as any)) as any }
 var LS='yawmi.v1';
 /* The web build's own version, one place to change. The Android app ignores this and reads
    the installed package instead, so the number always matches the APK. */
-var APP_VER={name:'0.1.114'};
+var APP_VER={name:'0.1.115'};
 
 /* the date core lives in src/core/dates.ts */
 var MONTHS = CORE.MONTHS, WD = CORE.WD, WDS = CORE.WDS;
@@ -35,7 +35,8 @@ var ui:any={
   tab:'day', dayKey:todayKey(),
   mY:new Date().getFullYear(), mM:new Date().getMonth(), sel:{},
   cY:new Date().getFullYear(), cM:new Date().getMonth(), cSel:todayKey(),
-  cs:{}, eMode:'week', eAnchor:todayKey(), gMode:'week', gAnchor:todayKey(), dsub:'pray'
+  cs:{}, eMode:'week', eAnchor:todayKey(), gMode:'week', gAnchor:todayKey(), dsub:'pray',
+  xAdd:false, xEdit:null
 };
 var col:any=null, synced=false, dirty:any={}, ver:any={}, timers:any={}, chain:any={}, loadTimer:any=null;
 

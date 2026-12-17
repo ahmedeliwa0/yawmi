@@ -117,7 +117,7 @@ function calOwnTimes(k){ return PHONECAL.calOwnTimes(k) }
    could be empty: no permission, still reading, or a read that failed. */
 /* one push once the answer is in, so the card stops saying "reading" as soon as it can */
 /* the calendar page and appointment sheet live in src/screens/calendar.ts */
-var CALPAGE = CALPAGE_X.calendarPage({ get CAL(){ return CAL }, MONTHS:MONTHS, WDS:WDS, calAll:calAll, calCells:calCells, calEnsure:calEnsure, get calEvUI(){ return calEvUI }, set calEvUI(v){ calEvUI=v }, calLabel:calLabel, calMeta:calMeta, calNative:calNative, calOwnTimes:calOwnTimes, calTarget:calTarget, calTime:calTime, dayNum:dayNum, daysIn:daysIn, esc:esc, evKey:evKey, evRec:evRec, feedLabel:feedLabel, feeds:feeds, gid:gid, key:key, longDate:longDate, monthOf:monthOf, p2:p2, pf:pf, todayKey:todayKey, get ui(){ return ui } });
+var CALPAGE = CALPAGE_X.calendarPage({ get CAL(){ return CAL }, MONTHS:MONTHS, WDS:WDS, calAll:calAll, calCells:calCells, calEnsure:calEnsure, get calEvUI(){ return calEvUI }, set calEvUI(v){ calEvUI=v }, calLabel:calLabel, calMeta:calMeta, calNative:calNative, calOwnTimes:calOwnTimes, calTarget:calTarget, calTime:calTime, dayNum:dayNum, daysIn:daysIn, esc:esc, evKey:evKey, evRec:evRec, feedLabel:feedLabel, feeds:feeds, examsLabel:function(){ var n=exams().length; return n? (n+' امتحانات'):'' }, gid:gid, key:key, longDate:longDate, monthOf:monthOf, p2:p2, pf:pf, todayKey:todayKey, get ui(){ return ui } });
 function calView(){ return CALPAGE.calView() }
 function calEvClose(){ return CALPAGE.calEvClose() }
 function calEvFind(a){ return CALPAGE.calEvFind(a) }

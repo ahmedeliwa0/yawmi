@@ -158,6 +158,18 @@ feedAddFromUrl:feedAddFromUrl, feedAddFromText:feedAddFromText,   feedById:feedB
   val:val
 });
 Object.assign(A_, FEEDS_ACTIONS);
+var EXAMS_ACTIONS = EXAMACT.examsActions({
+  exams:EXAM_STORE,
+  get ui(){ return ui },
+  val:val,
+  gid:gid,
+  toast:toast,
+  render:render,
+  todayKey:todayKey,
+  parse:parse,
+  uid:uid
+});
+Object.assign(A_, EXAMS_ACTIONS);
 var WIRD_ACTIONS = WIRDACT.wirdActions({
   commit:commit,
   get goals(){ return goals },

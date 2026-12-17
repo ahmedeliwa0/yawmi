@@ -9,6 +9,8 @@
      for him to open the calendar tab */
   setTimeout(calUpStart,900);
   setTimeout(feedAuto,6000);
+  /* الامتحانات: الموعد في التقويم بيتظبط من القايمة، والرابط بيتحدّث لوحده */
+  try{ examsSync(); examsAuto() }catch(e){}
   document.addEventListener('visibilitychange',function(){ if(!document.hidden&&Date.now()-(CAL.wAt||0)>300000) calUpStart() });
   setInterval(tripLive,1000);
   setInterval(function(){ if(st.rideStart&&!st.rideEnd&&tripNative()) tripPull() },2000);

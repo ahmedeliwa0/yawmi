@@ -21,6 +21,7 @@ export interface CalendarPageDeps {
   evRec: any;
   feedLabel: any;
   feeds: any;
+  examsLabel: any;
   gid: any;
   key: any;
   longDate: any;
@@ -67,6 +68,9 @@ function calView(){
   h+='<div class="own-h">مواعيد يومي · توقيت مطاي</div><ul class="list calev">'+P.calOwnTimes(sel).map(function(o){
     return '<li><span class="tx"><span class="l1"><span class="cdot" style="background:var(--accent)"></span><b>'+P.esc(o.n)+'</b><small class="num">'+P.pf(o.t)+'</small></span></span></li>';
   }).join('')+'</ul></div>';
+
+  /* جدول الامتحانات: التاب اللي فيه كل الامتحانات مع بعض */
+  h+='<button class="card mcard" data-act="tab" data-arg="exams"><span class="mc-h"><span class="fold-t"><b>الامتحانات</b><small class="num">'+P.esc(P.examsLabel()||'')+'</small></span><i class="chev" aria-hidden="true">‹</i></span><span class="fold-pv">جدول الامتحانات كله في مكان واحد</span></button>';
 
   /* imported P.feeds */
   h+='<button class="card mcard" data-act="feedopen"><span class="mc-h"><span class="fold-t"><b>استيراد تقويم</b><small class="num">'+(P.feeds().length||'')+'</small></span><i class="chev" aria-hidden="true">‹</i></span><span class="fold-pv">مواعيد Moodle أو أي ملف ics</span></button>';
