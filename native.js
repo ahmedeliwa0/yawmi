@@ -88,6 +88,20 @@
     };
   }
 
+  /* ---- منع الاسكرين شوت على تاب العادات ------------------------------------ */
+
+  /* أندرويد بيمنع اللقط على مستوى النافذة (FLAG_SECURE). الصفحة بتقول وقت ما تاب
+     العادات بيبان، وبنشيله أول ما يخرج منه — فباقي التطبيق بيتصوّر عادي. */
+  if (SHELL && SHELL.setSecure) {
+    var shotOn = false;
+    window.YawmiShot = function (on) {
+      on = !!on;
+      if (on === shotOn) return;
+      shotOn = on;
+      SHELL.setSecure({ on: on }).catch(function () { shotOn = !on; });
+    };
+  }
+
   function log() { try { console.log.apply(console, ['[yawmi-native]'].concat([].slice.call(arguments))); } catch (e) {} }
 
   /* 'YYYY-MM-DD' + 'HH:MM' in device-local time */

@@ -16,7 +16,12 @@ var RENDERX = RENDERX_M.renderer({
   feedsView:feedsView,
   gid:gid,
   goalsView:goalsView,
-  habLeft:function(vis){ if(!vis) HABLOCK.lockNow() },
+  habLeft:function(vis){
+    if(!vis) HABLOCK.lockNow();
+    /* تاب العادات بس: منع الاسكرين شوت وهو واقف عليه. في الأبك بيتحط على النافذة
+       وقت التشغيل ويشال أول ما يخرج؛ على الويب مفيش YawmiShot فالسطر بيسيب. */
+    try{ var SHOT=(window as any).YawmiShot; if(typeof SHOT==='function') SHOT(!!vis) }catch(e){}
+  },
   habsxView:habsxView,
   initScrollers:initScrollers,
   monthView:monthView,

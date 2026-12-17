@@ -7209,7 +7209,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.113" };
+  var APP_VER = { name: "0.1.114" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9204,6 +9204,11 @@ function campActions(P) {
     goalsView,
     habLeft: function(vis) {
       if (!vis) HABLOCK.lockNow();
+      try {
+        var SHOT = window.YawmiShot;
+        if (typeof SHOT === "function") SHOT(!!vis);
+      } catch (e) {
+      }
     },
     habsxView,
     initScrollers,
