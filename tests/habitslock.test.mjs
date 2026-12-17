@@ -53,6 +53,15 @@ test('too many wrong tries cool it down, and the right password waits with them'
   assert.equal(await L.check('1234'), false, 'even the right one is refused during the wait');
 });
 
+test('closing it on purpose closes it at once, without a password', async () => {
+  const L = Y.habitsLock();
+  assert.equal(await L.check('1234'), true);
+  assert.equal(L.locked(), false);
+  L.lockNow();
+  assert.equal(L.locked(), true, 'leaving the tab closes it straight away');
+  assert.ok(L.gate(plain).includes('hlPw'), 'and the next visit asks again');
+});
+
 test('forgetting it removes the record and gives the tab back', () => {
   const L = Y.habitsLock();
   assert.equal(L.locked(), true);

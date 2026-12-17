@@ -7,6 +7,7 @@ export interface RenderDeps {
   feedsView: any;
   gid: any;
   goalsView: any;
+  habLeft: any;
   habsxView: any;
   initScrollers: any;
   monthView: any;
@@ -68,6 +69,8 @@ function render(){
   try{if(window.YawmiMap) YawmiMap.autoMount()}catch(e){}
   if(D.ui.tab==='settings') setTimeout(function(){ try{D.alarmPaint()}catch(e){} },60);
   if(D.ui.tab==='usage') setTimeout(function(){ try{D.usagePaint()}catch(e){} },60);
+  /* the habits tab closes the moment he leaves it: no waiting for the background timer */
+  try{ if(D.habLeft) D.habLeft(D.ui.tab==='habsx'||(D.ui.tab==='day'&&(D.ui.dsub||'pray')==='habits'&&!D.ui.page)) }catch(e){}
 }
 function fadeIn(ms,dir){
   if(!D.view.animate||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)) return;

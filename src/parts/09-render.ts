@@ -16,6 +16,7 @@ var RENDERX = RENDERX_M.renderer({
   feedsView:feedsView,
   gid:gid,
   goalsView:goalsView,
+  habLeft:function(vis){ if(!vis) HABLOCK.lockNow() },
   habsxView:habsxView,
   initScrollers:initScrollers,
   monthView:monthView,

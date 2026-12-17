@@ -4075,6 +4075,10 @@ function renderer(D) {
       } catch (e) {
       }
     }, 60);
+    try {
+      if (D.habLeft) D.habLeft(D.ui.tab === "habsx" || D.ui.tab === "day" && (D.ui.dsub || "pray") === "habits" && !D.ui.page);
+    } catch (e) {
+    }
   }
   function fadeIn(ms, dir) {
     if (!D.view.animate || window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches) return;
@@ -7206,7 +7210,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.111" };
+  var APP_VER = { name: "0.1.112" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9199,6 +9203,9 @@ function campActions(P) {
     feedsView,
     gid,
     goalsView,
+    habLeft: function(vis) {
+      if (!vis) HABLOCK.lockNow();
+    },
     habsxView,
     initScrollers,
     monthView: monthView2,
