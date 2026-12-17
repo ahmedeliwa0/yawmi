@@ -6488,7 +6488,9 @@ function navActions(D) {
     /* مذاكرة: تطبيق الدراسة المنفصل. جوه الغلاف بيفتح في نفس الشاشة (والرجوع بيرجع ليومي)،
        وبره الغلاف بيفتح في تاب جديد عشان يومي يفضل مفتوح. */
     gostudy: function() {
-      var u = "https://ahmedeliwa0.github.io/Study-preview/";
+      var C0 = window.Capacitor;
+      var nat = !!(C0 && C0.isNativePlatform && C0.isNativePlatform());
+      var u = nat ? window.YawmiStudyLocal || "https://appassets.androidplatform.net/assets/study/index.html" : location.origin + "/Study-preview/";
       var S = window.YawmiShell;
       if (S && S.openStudy) {
         try {
@@ -7607,7 +7609,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.124" };
+  var APP_VER = { name: "0.1.125" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9587,7 +9589,12 @@ function campActions(P) {
       if (r) r.innerHTML = searchBody(t.value);
     }
   });
-  var EXAM_LEVEL1_URL = "https://ahmedeliwa0.github.io/yawmi/feeds/level1-exams.ics";
+  var EXAM_LEVEL1_URL = "";
+  function examDefaultUrl() {
+    var C0 = window.Capacitor;
+    if (C0 && C0.isNativePlatform && C0.isNativePlatform()) return location.origin + "/feeds/level1-exams.ics";
+    return location.origin + "/yawmi/feeds/level1-exams.ics";
+  }
   var EXAM_STORE = examsStore({
     get days() {
       return days;
@@ -9641,7 +9648,9 @@ function campActions(P) {
     err: function() {
       return EXAM_STORE.err();
     },
-    defaultUrl: EXAM_LEVEL1_URL,
+    get defaultUrl() {
+      return examDefaultUrl();
+    },
     nextExam: function(now) {
       return xNext(exams(), now);
     },

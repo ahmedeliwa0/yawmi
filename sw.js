@@ -1,5 +1,5 @@
 importScripts('config.js?v=5');
-var V='yawmi-v138', SHELL=['./','index.html','app.js','map.js','shim.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png',
+var V='yawmi-v139', SHELL=['./','index.html','app.js','map.js','shim.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png',
   'cinematic.css?v=2','cinematic-controls.css?v=2','app.js?v=79','shim.js?v=13','map.js?v=2','native.js?v=7','config.js?v=5',
   'fonts/tajawal-arabic-400-normal.woff2','fonts/tajawal-arabic-500-normal.woff2','fonts/tajawal-arabic-700-normal.woff2',
   'fonts/tajawal-latin-400-normal.woff2','fonts/tajawal-latin-500-normal.woff2','fonts/tajawal-latin-700-normal.woff2'];
