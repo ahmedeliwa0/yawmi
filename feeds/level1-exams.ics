@@ -1,0 +1,113 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Instinct//Exams//AR
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VTIMEZONE
+TZID:Africa/Cairo
+BEGIN:STANDARD
+DTSTART:19701030T000000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0200
+TZNAME:EET
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:mth100-2026-12-23@yawmi
+DTSTAMP:20261223T000000Z
+DTSTART;TZID=Africa/Cairo:20261223T090000
+DTEND;TZID=Africa/Cairo:20261223T110000
+SUMMARY:امتحان الرياضيات (0) - MTH 100
+DESCRIPTION:المستوى الأول - كلية الحاسبات والمعلومات والذكاء الاصطناعي - جامعة اللوتس بالمنيا
+LOCATION:جامعة اللوتس بالمنيا
+BEGIN:VALARM
+TRIGGER:-PT12H
+ACTION:DISPLAY
+DESCRIPTION:امتحان بكرة
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:csc111-2026-12-26@yawmi
+DTSTAMP:20261226T000000Z
+DTSTART;TZID=Africa/Cairo:20261226T143000
+DTEND;TZID=Africa/Cairo:20261226T163000
+SUMMARY:امتحان Introduction to Computer Science - CSC 111
+DESCRIPTION:المستوى الأول - كلية الحاسبات والمعلومات والذكاء الاصطناعي - جامعة اللوتس بالمنيا
+LOCATION:جامعة اللوتس بالمنيا
+BEGIN:VALARM
+TRIGGER:-PT12H
+ACTION:DISPLAY
+DESCRIPTION:امتحان بكرة
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:eng101-2026-12-28@yawmi
+DTSTAMP:20261228T000000Z
+DTSTART;TZID=Africa/Cairo:20261228T090000
+DTEND;TZID=Africa/Cairo:20261228T110000
+SUMMARY:امتحان English Communication Skills - ENG 101
+DESCRIPTION:المستوى الأول - كلية الحاسبات والمعلومات والذكاء الاصطناعي - جامعة اللوتس بالمنيا
+LOCATION:جامعة اللوتس بالمنيا
+BEGIN:VALARM
+TRIGGER:-PT12H
+ACTION:DISPLAY
+DESCRIPTION:امتحان بكرة
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:phy111-2027-01-02@yawmi
+DTSTAMP:20270102T000000Z
+DTSTART;TZID=Africa/Cairo:20270102T143000
+DTEND;TZID=Africa/Cairo:20270102T163000
+SUMMARY:امتحان Physics - PHY 111
+DESCRIPTION:المستوى الأول - كلية الحاسبات والمعلومات والذكاء الاصطناعي - جامعة اللوتس بالمنيا
+LOCATION:جامعة اللوتس بالمنيا
+BEGIN:VALARM
+TRIGGER:-PT12H
+ACTION:DISPLAY
+DESCRIPTION:امتحان بكرة
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:mat111-2027-01-09@yawmi
+DTSTAMP:20270109T000000Z
+DTSTART;TZID=Africa/Cairo:20270109T090000
+DTEND;TZID=Africa/Cairo:20270109T110000
+SUMMARY:امتحان Mathematics (1) - MAT 111
+DESCRIPTION:المستوى الأول - كلية الحاسبات والمعلومات والذكاء الاصطناعي - جامعة اللوتس بالمنيا
+LOCATION:جامعة اللوتس بالمنيا
+BEGIN:VALARM
+TRIGGER:-PT12H
+ACTION:DISPLAY
+DESCRIPTION:امتحان بكرة
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:eth101-2027-01-12@yawmi
+DTSTAMP:20270112T000000Z
+DTSTART;TZID=Africa/Cairo:20270112T090000
+DTEND;TZID=Africa/Cairo:20270112T110000
+SUMMARY:امتحان Professional Ethics - ETH 101
+DESCRIPTION:المستوى الأول - كلية الحاسبات والمعلومات والذكاء الاصطناعي - جامعة اللوتس بالمنيا
+LOCATION:جامعة اللوتس بالمنيا
+BEGIN:VALARM
+TRIGGER:-PT12H
+ACTION:DISPLAY
+DESCRIPTION:امتحان بكرة
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:mrk101-2027-01-14@yawmi
+DTSTAMP:20270114T000000Z
+DTSTART;TZID=Africa/Cairo:20270114T143000
+DTEND;TZID=Africa/Cairo:20270114T163000
+SUMMARY:امتحان Ecommerce - MRK 101
+DESCRIPTION:المستوى الأول - كلية الحاسبات والمعلومات والذكاء الاصطناعي - جامعة اللوتس بالمنيا
+LOCATION:جامعة اللوتس بالمنيا
+BEGIN:VALARM
+TRIGGER:-PT12H
+ACTION:DISPLAY
+DESCRIPTION:امتحان بكرة
+END:VALARM
+END:VEVENT
+END:VCALENDAR
