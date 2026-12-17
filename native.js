@@ -476,6 +476,21 @@
     }
   } catch (e) {}
 
+  /* ---- مذاكرة: opens Study as its own Android task ---------------------- */
+  /* The web layer looks for window.YawmiShell.openStudy and, when it is missing, falls back to
+     loading the Study page inside Yawmi's own WebView (so Recents only ever showed Yawmi).
+     The shell now opens it in a separate task; if that call fails, fall back to the old path. */
+  if (SHELL && SHELL.openStudy) {
+    var STUDY_URL = 'https://ahmedeliwa0.github.io/Study-preview/';
+    window.YawmiShell = window.YawmiShell || {};
+    window.YawmiShell.openStudy = function (o) {
+      var u = (o && o.url) || STUDY_URL;
+      return SHELL.openStudy({ url: u })
+        .then(function () { return true; })
+        .catch(function () { location.href = u; return false; });
+    };
+  }
+
   /* first launch: ask once so reminders work without hunting the menu */
   setTimeout(function () {
     var asked = '0';
