@@ -69,7 +69,8 @@ echo "$BADGING" | head -6
 # gates compare the version numbers and the minSdk instead of the package string
 echo "$BADGING" | grep -q "versionCode='56'" || { echo "wrong versionCode" >&2; exit 1; }
 echo "$BADGING" | grep -q "versionName='0.1.125'" || { echo "wrong versionName" >&2; exit 1; }
-echo "$BADGING" | grep -q "sdkVersion:'23'" || { echo "unexpected minSdk" >&2; exit 1; }
+# aapt2 prints minSdkVersion:'23', aapt prints sdkVersion:'23'
+echo "$BADGING" | grep -Eq "(minSdkVersion|sdkVersion):'23'" || { echo "unexpected minSdk" >&2; exit 1; }
 
 echo "== signature schemes"
 grep -q "Verified using v1 scheme" "$OUT/verify.txt" || { echo "v1 signature missing" >&2; exit 1; }
