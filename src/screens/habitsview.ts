@@ -15,6 +15,7 @@ export interface HabitsViewDeps {
   habEnd: any;
   habStage: any;
   habStreak: any;
+  lock: any;
   parse: any;
   shortD: any;
   todayKey: any;
@@ -37,10 +38,17 @@ function habsPage(k,d){
     return '<div class="card ic"><ul class="list tk"><li><button class="check" role="checkbox" aria-checked="'+on+'" data-act="togglehab" data-arg="'+x.id+'" aria-label="'+(x.q?'امتنعت النهارده':'تمت')+'">'+(on?'✓':'')+'</button><span class="tx">'+(x.q?'🚫 ':'')+P.esc(x.t)+'<small class="num">'+sub+'</small>'+lv+'</span><span class="notetime hds">'+dots+'</span></li></ul></div>'}).join('');
 }
 function habitsPage0(k,d){return habsPage(k,d)}
-function habitsPage(k,d){return (P.cgIn(k)?P.cgPage(k,d):'')+habitsPage0(k,d)}
+function habitsPage(k,d){
+  var g=P.lock.gateBody(P.esc); if(g) return g;
+  return (P.cgIn(k)?P.cgPage(k,d):'')+habitsPage0(k,d);
+}
 function habsxView(){
+  var g=P.lock.gate(P.esc); if(g) return g;
+  return habsxView0();
+}
+function habsxView0(){
   var f=P.ui.hf=P.ui.hf||{perm:true,n:30,lv:false,t:'',lvs:[],q:false}, ed=P.ui.hedit, tk=P.todayKey();
-  var h='<div class="pgh"><b style="color:var(--camp)">العادات</b></div>';
+  var h='<div class="pgh"><b style="color:var(--camp)">العادات</b></div>'+P.lock.strip(P.esc);
   var seg=function(act,pairs,cur){return '<div class="seg" role="group" style="display:flex;width:100%">'+pairs.map(function(p){return '<button style="flex:1" data-act="hfset" data-arg="'+act+':'+p[0]+'" aria-pressed="'+(cur===p[0])+'">'+p[1]+'</button>'}).join('')+'</div>'};
   h+='<div class="card"><h2>'+(ed?'تعديل العادة':(f.q?'عادة جديدة للإبطال':'عادة جديدة'))+'</h2>'+
     '<div><span class="field-label">نوع العادة</span>'+seg('q',[['0','🔁 عادة أعملها'],['1','🚫 عادة أبطلها']],f.q?'1':'0')+'</div>'+'<label class="field-label" for="hbTx" style="margin-top:14px;display:block">'+(f.q?'اسم العادة اللي هتبطلها':'اسم العادة')+'</label><input type="text" id="hbTx" value="'+P.esc(f.t||'')+'" placeholder="'+(f.q?'مثلًا: التدخين / السكر / السوشيال ميديا':'مثلًا: قراءة ورد')+'" autocomplete="off">'+

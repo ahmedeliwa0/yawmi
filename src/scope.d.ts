@@ -78,6 +78,8 @@ declare var SLEEPX: any;
 declare var CAMPVIEWX: any;
 declare var HABITSX: any;
 declare var HABVIEWX: any;
+declare var HABLOCK: any;
+declare var HABLOCKACT: any;
 declare var USAGEVIEWX: any;
 declare var GOALSX2M: any;
 declare var IMGX_M: any;

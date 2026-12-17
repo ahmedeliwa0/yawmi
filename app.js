@@ -2683,11 +2683,18 @@ function habitsView(P) {
     return habsPage(k, d);
   }
   function habitsPage(k, d) {
+    var g = P.lock.gateBody(P.esc);
+    if (g) return g;
     return (P.cgIn(k) ? P.cgPage(k, d) : "") + habitsPage0(k, d);
   }
   function habsxView() {
+    var g = P.lock.gate(P.esc);
+    if (g) return g;
+    return habsxView0();
+  }
+  function habsxView0() {
     var f = P.ui.hf = P.ui.hf || { perm: true, n: 30, lv: false, t: "", lvs: [], q: false }, ed = P.ui.hedit, tk = P.todayKey();
-    var h = '<div class="pgh"><b style="color:var(--camp)">العادات</b></div>';
+    var h = '<div class="pgh"><b style="color:var(--camp)">العادات</b></div>' + P.lock.strip(P.esc);
     var seg = function(act, pairs, cur) {
       return '<div class="seg" role="group" style="display:flex;width:100%">' + pairs.map(function(p) {
         return '<button style="flex:1" data-act="hfset" data-arg="' + act + ":" + p[0] + '" aria-pressed="' + (cur === p[0]) + '">' + p[1] + "</button>";
@@ -2730,6 +2737,291 @@ function habitsView(P) {
     return h;
   }
   return { habsActive, habsPage, habitsPage0, habitsPage, habsxView };
+}
+
+// src/screens/habitslock.ts
+var HL_KEY = "yawmi.hlock";
+var HL_ITER = 2e5;
+var HL_MIN = 4;
+var HL_RELOCK_MS = 12e4;
+var HL_TRIES = 5;
+var HL_COOL_MS = 3e4;
+function hlB64(u) {
+  var s = "", i;
+  for (i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+  return btoa(s);
+}
+function hlUnb64(s) {
+  var r = atob(s), u = new Uint8Array(r.length), i;
+  for (i = 0; i < r.length; i++) u[i] = r.charCodeAt(i);
+  return u;
+}
+function habitsLock() {
+  var open = false, md = "", msg = "", tries = 0, cool = 0, hiddenAt = 0, back = null;
+  function rec() {
+    try {
+      var r = JSON.parse(localStorage.getItem(HL_KEY) || "null");
+      if (r && r.v === 1 && typeof r.s === "string" && typeof r.h === "string" && typeof r.it === "number") return r;
+    } catch (e) {
+    }
+    return null;
+  }
+  function has() {
+    return !!rec();
+  }
+  function can() {
+    return !!(window.crypto && window.crypto.subtle);
+  }
+  function hash(pw, salt, it) {
+    var sub = window.crypto.subtle;
+    return sub.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]).then(function(km) {
+      return sub.deriveBits({ name: "PBKDF2", salt, iterations: it, hash: "SHA-256" }, km, 256);
+    }).then(function(bits) {
+      return hlB64(new Uint8Array(bits));
+    });
+  }
+  function set(pw) {
+    if (!can()) return Promise.resolve(false);
+    var salt = window.crypto.getRandomValues(new Uint8Array(16));
+    return hash(pw, salt, HL_ITER).then(function(h) {
+      try {
+        localStorage.setItem(HL_KEY, JSON.stringify({ v: 1, s: hlB64(salt), h, it: HL_ITER }));
+      } catch (e) {
+        return false;
+      }
+      open = true;
+      msg = "";
+      tries = 0;
+      cool = 0;
+      md = "";
+      return true;
+    });
+  }
+  function check(pw) {
+    var r = rec();
+    if (!r) {
+      open = true;
+      return Promise.resolve(true);
+    }
+    if (!can()) {
+      msg = "المتصفح ده مش بيدعم القفل";
+      return Promise.resolve(false);
+    }
+    if (Date.now() < cool) {
+      msg = "استنى شوية قبل ما تجرب تاني";
+      return Promise.resolve(false);
+    }
+    return hash(pw, hlUnb64(r.s), r.it).then(function(h) {
+      if (h === r.h) {
+        open = true;
+        tries = 0;
+        cool = 0;
+        msg = "";
+        return true;
+      }
+      tries++;
+      if (tries >= HL_TRIES) {
+        tries = 0;
+        cool = Date.now() + HL_COOL_MS;
+        msg = "باسورد غلط كتير. استنى ٣٠ ثانية.";
+      } else msg = "الباسورد غلط.";
+      return false;
+    }).catch(function() {
+      msg = "مقدرتش أتحقق، جرب تاني";
+      return false;
+    });
+  }
+  function lockNow() {
+    open = false;
+    msg = "";
+    md = "";
+  }
+  function forget() {
+    try {
+      localStorage.removeItem(HL_KEY);
+    } catch (e) {
+    }
+    open = false;
+    msg = "";
+    md = "";
+    tries = 0;
+    cool = 0;
+  }
+  function onReturn(fn) {
+    back = fn;
+    document.addEventListener("visibilitychange", function() {
+      if (document.hidden) {
+        if (open) hiddenAt = Date.now();
+        return;
+      }
+      var away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      if (open && away > HL_RELOCK_MS) {
+        lockNow();
+        if (back) try {
+          back();
+        } catch (e) {
+        }
+      }
+    });
+  }
+  function head() {
+    return '<div class="pgh"><b style="color:var(--camp)">العادات</b></div>';
+  }
+  function noteHtml(esc) {
+    return msg ? '<div class="muted" style="font-size:13px;margin-top:10px;color:var(--danger)">' + esc(msg) + "</div>" : "";
+  }
+  function unlockForm(esc) {
+    return '<div class="card"><h2>العادات مقفولة 🔒</h2><div class="muted" style="font-size:13px;margin-top:6px">اكتب الباسورد عشان تفتح التاب.</div><label class="field-label" for="hlPw" style="margin-top:14px;display:block">الباسورد</label><input type="password" id="hlPw" autocomplete="current-password" data-enter="hlunlock" aria-label="الباسورد">' + noteHtml(esc) + '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="hlunlock">افتح</button></div></div>';
+  }
+  function setupForm(esc) {
+    return '<div class="card"><h2>قفل العادات بباسورد</h2><div class="muted" style="font-size:13px;margin-top:6px">هيتطلب كل ما تفتح تاب العادات على الجهاز ده. ' + HL_MIN + ' حروف أو أرقام على الأقل.</div><label class="field-label" for="hlPw" style="margin-top:14px;display:block">الباسورد</label><input type="password" id="hlPw" autocomplete="new-password" aria-label="الباسورد"><label class="field-label" for="hlPw2" style="margin-top:12px;display:block">تأكيد الباسورد</label><input type="password" id="hlPw2" autocomplete="new-password" data-enter="hlset" aria-label="تأكيد الباسورد">' + noteHtml(esc) + '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="hlset">احفظ الباسورد</button><button class="btn" data-act="hlcancel">إلغاء</button></div><p class="muted" style="font-size:12px;margin:12px 0 0">القفل على الجهاز ده بس، ومفيش استرجاع للباسورد. لو نسيته: الإعدادات ← مسح بيانات الجهاز.</p></div>';
+  }
+  function changeForm(esc) {
+    return '<div class="card"><h2>تغيير باسورد العادات</h2><label class="field-label" for="hlPw" style="margin-top:14px;display:block">الباسورد الحالي</label><input type="password" id="hlPw" autocomplete="current-password" aria-label="الباسورد الحالي"><label class="field-label" for="hlPw2" style="margin-top:12px;display:block">الباسورد الجديد</label><input type="password" id="hlPw2" autocomplete="new-password" aria-label="الباسورد الجديد"><label class="field-label" for="hlPw3" style="margin-top:12px;display:block">تأكيد الجديد</label><input type="password" id="hlPw3" autocomplete="new-password" data-enter="hlsetnew" aria-label="تأكيد الباسورد الجديد">' + noteHtml(esc) + '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="hlsetnew">احفظ</button><button class="btn" data-act="hlcancel">إلغاء</button></div></div>';
+  }
+  function gateBody(esc) {
+    if (has() && !open) return md === "change" ? changeForm(esc) : unlockForm(esc);
+    if (md === "setup") return setupForm(esc);
+    if (md === "change") return changeForm(esc);
+    return "";
+  }
+  function gate(esc) {
+    var b = gateBody(esc);
+    return b ? head() + b : "";
+  }
+  function strip(esc) {
+    if (!has()) return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 قفل العادات</b><button class="btn sm" data-act="hlstart">حط باسورد</button></div><div class="muted" style="font-size:12.5px;margin-top:6px">يقفل تاب العادات على الجهاز ده بباسورد.</div></div>';
+    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 العادات مقفولة بباسورد</b><span style="display:flex;gap:8px"><button class="btn sm" data-act="hlchange">غيّر</button><button class="btn sm" data-act="hllock">اقفل دلوقتي</button></span></div></div>';
+  }
+  return {
+    has,
+    locked: function() {
+      return has() && !open;
+    },
+    gate,
+    gateBody,
+    strip,
+    mode: function() {
+      return md;
+    },
+    setMode: function(m) {
+      md = m;
+    },
+    note: function() {
+      return msg;
+    },
+    setNote: function(m) {
+      msg = m;
+    },
+    set,
+    check,
+    lockNow,
+    forget,
+    onReturn
+  };
+}
+var HABLOCK = habitsLock();
+
+// src/screens/actions-habitslock.ts
+function habLockActions(D) {
+  function wipe(id) {
+    var el = D.gid(id);
+    if (el) {
+      el.value = "";
+      try {
+        el.focus();
+      } catch (e) {
+      }
+    }
+  }
+  return {
+    hlstart: function() {
+      D.lock.setMode("setup");
+      D.lock.setNote("");
+      D.render();
+    },
+    hlcancel: function() {
+      D.lock.setMode("");
+      D.lock.setNote("");
+      D.render();
+    },
+    hllock: function() {
+      D.lock.lockNow();
+      D.render();
+    },
+    hlchange: function() {
+      D.lock.setMode("change");
+      D.lock.setNote("");
+      D.render();
+    },
+    hlunlock: function() {
+      var pw = D.val("hlPw");
+      if (!pw) {
+        D.lock.setNote("اكتب الباسورد");
+        D.render();
+        wipe("hlPw");
+        return;
+      }
+      D.lock.check(pw).then(function(ok) {
+        D.render();
+        wipe("hlPw");
+        if (ok) D.toast("اتفتح");
+      }).catch(function() {
+        D.lock.setNote("حصلت مشكلة، جرب تاني");
+        D.render();
+      });
+    },
+    hlset: function() {
+      var a = D.val("hlPw"), b = D.val("hlPw2");
+      if (a.length < 4) {
+        D.lock.setNote("الباسورد لازم ٤ حروف على الأقل");
+        D.render();
+        return;
+      }
+      if (a !== b) {
+        D.lock.setNote("التأكيد مش زي الباسورد");
+        D.render();
+        wipe("hlPw2");
+        return;
+      }
+      D.lock.set(a).then(function(saved) {
+        if (!saved) {
+          D.lock.setNote("مش قادر أحفظ الباسورد هنا");
+          D.render();
+          return;
+        }
+        D.toast("العادات اتقفلت بباسورد");
+        D.render();
+      });
+    },
+    hlsetnew: function() {
+      var cur = D.val("hlPw"), a = D.val("hlPw2"), b = D.val("hlPw3");
+      if (a.length < 4) {
+        D.lock.setNote("الباسورد الجديد لازم ٤ حروف على الأقل");
+        D.render();
+        return;
+      }
+      if (a !== b) {
+        D.lock.setNote("تأكيد الباسورد الجديد مش زي بعضه");
+        D.render();
+        wipe("hlPw3");
+        return;
+      }
+      D.lock.check(cur).then(function(ok) {
+        if (!ok) {
+          D.render();
+          wipe("hlPw");
+          return;
+        }
+        D.lock.set(a).then(function(saved) {
+          if (saved) D.toast("الباسورد اتغيّر");
+          else D.lock.setNote("مش قادر أحفظ الباسورد هنا");
+          D.render();
+        });
+      });
+    }
+  };
 }
 
 // src/screens/usageview.ts
@@ -6265,6 +6557,10 @@ function settingsActions(D) {
         });
       } catch (e) {
       }
+      try {
+        D.forgetLock();
+      } catch (e) {
+      }
       D.location.reload();
     },
     notif: function() {
@@ -6910,7 +7206,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.110" };
+  var APP_VER = { name: "0.1.111" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -8550,7 +8846,7 @@ function campActions(P) {
     return cgIn2(k);
   }, cgPage: function(k, d) {
     return cgPage(k, d);
-  }, esc, get goals() {
+  }, esc, lock: HABLOCK, get goals() {
     return goals;
   }, hab30: function(x) {
     return hab30(x);
@@ -8981,6 +9277,12 @@ function campActions(P) {
   function setTab(...a) {
     return RENDERX.setTab(...a);
   }
+  HABLOCK.onReturn(function() {
+    try {
+      if (ui.tab === "habsx") render();
+    } catch (e) {
+    }
+  });
   function navSnap(...a) {
     return RENDERX.navSnap(...a);
   }
@@ -9296,6 +9598,9 @@ function campActions(P) {
     commit,
     firebase,
     flushAll,
+    forgetLock: function() {
+      HABLOCK.forget();
+    },
     gid,
     get goals() {
       return goals;
@@ -9318,6 +9623,8 @@ function campActions(P) {
     }
   });
   Object.assign(A_, SETTINGS_ACTIONS);
+  var HABLOCK_ACTIONS = habLockActions({ gid, lock: HABLOCK, render, toast, val });
+  Object.assign(A_, HABLOCK_ACTIONS);
   var FEEDS_ACTIONS = feedsActions({
     feedAddFromUrl,
     feedAddFromText,

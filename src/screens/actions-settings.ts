@@ -4,6 +4,7 @@ export interface SettingsActionDeps {
   commit: any;
   firebase: any;
   flushAll: any;
+  forgetLock: any;
   gid: any;
   goals: any;
   location: any;
@@ -44,6 +45,8 @@ export function settingsActions(D: SettingsActionDeps) {
     if(!confirm('مسح بيانات يومي من الجهاز؟\n\nهيتشال كل حاجة محفوظة على الموبايل: الأيام والأهداف والمصروفات والصور. اللي متزامن مع حسابك هيرجع لما تدخل تاني.')) return;
     if(!confirm('متأكد؟ الحذف من الجهاز مش بيترجع.')) return;
     try{ Object.keys(localStorage).forEach(function(k){ if(k===LS||k.indexOf(LS+'.')===0) localStorage.removeItem(k) }) }catch(e){}
+    /* the habits password goes with the rest: wiping the device is the one way out of it */
+    try{ D.forgetLock() }catch(e){}
     D.location.reload();
   },
   notif:function(){ if(typeof window.yawmiPush==='function') window.yawmiPush(); else D.toast('الإشعارات بتتفعّل في تطبيق الأندرويد بس'); },

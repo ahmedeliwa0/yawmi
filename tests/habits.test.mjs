@@ -74,6 +74,7 @@ function hv(goals, days, today) {
     habEnd: H.habEnd,
     habStage: H.habStage,
     habStreak: H.habStreak,
+    lock: { gate: () => '', strip: () => '' },
     parse: Y.parse,
     shortD: (k) => k,
     todayKey: () => today,

@@ -132,6 +132,7 @@ var SETTINGS_ACTIONS = SETACT.settingsActions({
   commit:commit,
   firebase:firebase,
   flushAll:flushAll,
+  forgetLock:function(){ HABLOCK.forget() },
   gid:gid,
   get goals(){ return goals },
   location:location,
@@ -146,6 +147,8 @@ var SETTINGS_ACTIONS = SETACT.settingsActions({
   get days(){ return days }
 });
 Object.assign(A_, SETTINGS_ACTIONS);
+var HABLOCK_ACTIONS = HABLOCKACT.habLockActions({ gid:gid, lock:HABLOCK, render:render, toast:toast, val:val });
+Object.assign(A_, HABLOCK_ACTIONS);
 var FEEDS_ACTIONS = FEEDACT.feedsActions({
 feedAddFromUrl:feedAddFromUrl, feedAddFromText:feedAddFromText,   feedById:feedById,
   feedDrop:feedDrop,
