@@ -2032,7 +2032,7 @@ function dayView(P) {
     h += '<div class="card"><div class="datenav">' + '<button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">›</button>'.replace("dnext", "dprev") + '<div class="t"><b>' + P.longDate(k) + "</b><span>" + (isToday ? "النهارده" : "") + '&nbsp;</span></div><button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">‹</button></div>' + (isToday ? "" : '<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div>') + "</div>";
     var hNav = h;
     h = "";
-    hNav += '<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر يومي"><span class="cb-i" aria-hidden="true">💬</span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
+    hNav += '<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر يومي"><span class="cb-i" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.3-3.3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h.1m3.4 0h.1m3.4 0h.1"/></svg></span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
     var sc = m.tracked ? Math.round(m.score) : 0;
     h += '<div class="card"><div class="score-head"><div class="big num">' + sc + '<small>%</small></div><div><div class="lvl">' + (m.tracked ? P.lvl(m.score) : "لسه ما بدأتش") + '</div><div class="muted" style="font-size:13px;margin-top:4px">درجة اليوم (مهام + صلاة)</div></div></div>' + P.dayMeters(m, d) + "</div>";
     var pSum = h;
@@ -3313,7 +3313,10 @@ function goalsViewFactory(D) {
     h += '<div class="card"><h2>الحفظ والمزامنة</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="exportdata">تصدير نسخة احتياطية</button><button class="btn" data-act="importdata">استيراد نسخة</button></div><input type="file" id="impF" accept=".json,application/json" hidden><div class="muted" style="font-size:13px;margin-top:10px">' + (n ? "مستني يرفع: " + n + " تعديل. سيب التطبيق مفتوح على النت لحد ما يخلص." : "كل حاجة متزامنة مع حسابك.") + "</div></div>";
     h += '<div class="card"><h2>مشاركة البيانات</h2><div class="muted" style="font-size:13px;margin-top:8px">اختار كل البيانات أو أقسام معينة، وابعتها لأي مكان بنفسك.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="shareopen">مشاركة البيانات</button></div></div>';
     h += '<div class="card"><h2>استخدام التطبيقات</h2><div class="muted" style="font-size:13px;margin-top:8px">قد إيه قعدت على كل تطبيق في آخر ٢٤ ساعة، من سجل أندرويد نفسه. محتاج صلاحية «الوصول للاستخدام».</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="tab" data-arg="usage">افتح سجل الاستخدام</button></div></div>';
-    h += '<div class="card"><h2>المظهر</h2><button class="btn" data-act="theme" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>المظهر</span><b id="themeL" style="font-weight:500;color:var(--accent)"></b></button></div>';
+    var appearance = window.__yawmiTheme();
+    h += '<div class="card appearance"><h2>المظهر</h2><label class="field-label" for="themeL">الثيم</label><select id="themeL">' + [["night", "ليل سينمائي"], ["dawn", "فجر دافي"], ["forest", "غابة هادية"], ["dusk", "بنفسج الغروب"]].map(function(option) {
+      return '<option value="' + option[0] + '"' + (appearance === option[0] ? " selected" : "") + ">" + option[1] + "</option>";
+    }).join("") + "</select></div>";
     h += '<div class="card"><h2>الحساب</h2><div class="muted" style="font-size:13px;margin-top:8px">الخروج بيرجّعك لشاشة الدخول. بياناتك بتفضل على الجهاز زي ما هي، ومفيش حاجة بتتمسح.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="logout">تسجيل الخروج</button></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><button class="btn" data-act="wipelocal" style="color:var(--danger)">مسح بيانات الجهاز</button><div class="muted" style="font-size:12px;margin-top:6px">ده بيمسح اللي محفوظ على الموبايل بس، واللي متزامن بيرجع لما تدخل تاني.</div></div></div>';
     return h;
   }
@@ -3969,12 +3972,13 @@ function cmdBar(D) {
   }
   function cmdOpen() {
     cmdClose();
-    var mic = D.cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : "";
+    var lineIcon = (shape) => '<svg class="chat-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shape + "</svg>";
+    var mic = D.cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">' + lineIcon('<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/>') + "</button>" : "";
     var box = document.createElement("div");
     box.id = "cmdPage";
     box.className = "chatpg";
     box.setAttribute("dir", "rtl");
-    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button></div><div class="thread" id="cmdThread"></div><div class="chatbar"><div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
+    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">' + lineIcon('<path d="m6 6 12 12M18 6 6 18"/>') + '</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">' + lineIcon('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>') + '</button></div><div class="thread" id="cmdThread"></div><div class="chatbar"><div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
     document.body.appendChild(box);
     const field = box.querySelector("#cmdIn");
     const thread = box.querySelector("#cmdThread");
@@ -4120,10 +4124,6 @@ function renderer(D) {
       b.setAttribute("aria-selected", b.getAttribute("data-arg") === D.ui.tab);
     });
     movePill();
-    try {
-      D.themeLbl();
-    } catch (e) {
-    }
     try {
       D.initScrollers();
     } catch (e) {
@@ -6416,11 +6416,6 @@ function navActions(D) {
     tab: function(a) {
       D.setTab(a);
     },
-    theme: function() {
-      var o = ["auto", "light", "dark"], c = window.__yawmiTheme ? window.__yawmiTheme() : "auto", n = o[(o.indexOf(c) + 1) % 3];
-      window.__yawmiTheme(n);
-      D.themeLbl();
-    },
     tkmenu: function(a) {
       D.ui.tkMenu = D.ui.tkMenu === a ? null : a;
       D.render();
@@ -7612,7 +7607,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.120" };
+  var APP_VER = { name: "0.1.121" };
   var MONTHS2 = MONTHS, WD3 = WD2, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9734,7 +9729,6 @@ function campActions(P) {
     set softT(v) {
       softT = v;
     },
-    themeLbl,
     get ui() {
       return ui;
     },
@@ -10082,7 +10076,6 @@ function campActions(P) {
     shareDraw: shareDraw2,
     shareGo: shareGo2,
     shareOpen: shareOpen2,
-    themeLbl,
     todayKey: todayKey2,
     get ui() {
       return ui;
@@ -10368,6 +10361,10 @@ function campActions(P) {
   }
   document.addEventListener("change", function(e) {
     var f = e.target;
+    if (f && f.id === "themeL") {
+      window.__yawmiTheme(f.value);
+      return;
+    }
     if (f && f.id === "impF" && f.files && f.files[0]) {
       var fr = new FileReader();
       fr.onerror = function() {
@@ -10737,12 +10734,6 @@ function campActions(P) {
     if (window.ResizeObserver) new ResizeObserver(f).observe(t);
     window.addEventListener("resize", f);
   })();
-  function themeLbl() {
-    var e = gid("themeL");
-    if (!e || !window.__yawmiTheme) return;
-    var m = window.__yawmiTheme();
-    e.textContent = m === "light" ? "فاتح" : m === "dark" ? "غامق" : "تلقائي";
-  }
   function addVerLine() {
     var menu = gid("menuP");
     if (!menu) return;
@@ -11445,7 +11436,6 @@ function campActions(P) {
     gid("todayLabel").textContent = WD3[wIdx2(key2(n))] + " " + n.getDate() + " " + MONTHS2[n.getMonth()];
     var h = location.hash.slice(1);
     if (["day", "month", "review", "goals"].indexOf(h) >= 0) ui.tab = h;
-    themeLbl();
     loadLocal2();
     loadOutbox();
     render();

@@ -91,11 +91,12 @@ function watchChatViewport(box: HTMLElement, field: HTMLElement){
 }
 function cmdOpen(){
   cmdClose();
-  var mic = D.cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">🎤</button>' : '';
+  var lineIcon = (shape: string) => '<svg class="chat-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shape+'</svg>';
+  var mic = D.cmdVoiceReady() ? '<button class="btn" id="cmdMic" data-act="cmdvoice" aria-label="اتكلم بدل ما تكتب" style="min-width:48px;font-size:18px">'+lineIcon('<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/>')+'</button>' : '';
   var box = document.createElement('div');
   box.id = 'cmdPage'; box.className = 'chatpg'; box.setAttribute('dir', 'rtl');
   box.innerHTML =
-    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">✕</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">🗑</button></div>' +
+    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">'+lineIcon('<path d="m6 6 12 12M18 6 6 18"/>')+'</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">'+lineIcon('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>')+'</button></div>' +
     '<div class="thread" id="cmdThread"></div>' +
     '<div class="chatbar">' +
     '<div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea>' +

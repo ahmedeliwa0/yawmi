@@ -22,7 +22,6 @@ export interface RenderDeps {
   usagePaint: any;
   settingsView: any;
   softT: any;
-  themeLbl: any;
   ui: any;
   view: any;
   viewAnim: any;
@@ -65,7 +64,6 @@ function render(){
     b.setAttribute('aria-selected',b.getAttribute('data-arg')===D.ui.tab);
   });
   movePill();
-  try{D.themeLbl()}catch(e){}
   try{D.initScrollers()}catch(e){}
   try{if(window.YawmiMap) YawmiMap.autoMount()}catch(e){}
   if(D.ui.tab==='settings') setTimeout(function(){ try{D.alarmPaint()}catch(e){} },60);

@@ -73,7 +73,6 @@ var NAV_ACTIONS = NAVACT.navActions({
   shareDraw:shareDraw,
   shareGo:shareGo,
   shareOpen:shareOpen,
-  themeLbl:themeLbl,
   todayKey:todayKey,
   get ui(){ return ui },
   weekStart:weekStart
@@ -254,6 +253,7 @@ function importBackup(txt){
 }
 document.addEventListener('change',function(e){
   var f=(e.target as any);
+  if(f&&f.id==='themeL'){ window.__yawmiTheme(f.value); return }
   if(f&&f.id==='impF'&&f.files&&f.files[0]){
     var fr=new FileReader();
     fr.onerror=function(){toast('\u062a\u0639\u0630\u0651\u0631\u062a \u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0645\u0644\u0641')};
@@ -411,7 +411,6 @@ function rideCheck(km,mins){
   return '';
 }
 (function(){var t=document.querySelector('.top') as any; if(!t) return; function f(){document.documentElement.style.setProperty('--topH',t.offsetHeight+'px')} f(); if(window.ResizeObserver) new ResizeObserver(f).observe(t); window.addEventListener('resize',f)})();
-function themeLbl(){var e=gid('themeL'); if(!e||!window.__yawmiTheme) return; var m=window.__yawmiTheme(); e.textContent=m==='light'?'فاتح':m==='dark'?'غامق':'تلقائي'}
 /* the drawer's version line on the web; inside the app native.js fills it from the installed APK */
 function addVerLine(){
   var menu=gid('menuP'); if(!menu) return;

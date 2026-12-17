@@ -3,7 +3,7 @@
   var n=new Date();
   gid('todayLabel').textContent=WD[wIdx(key(n))]+' '+n.getDate()+' '+MONTHS[n.getMonth()];
   var h=location.hash.slice(1); if(['day','month','review','goals'].indexOf(h)>=0) ui.tab=h;
-  themeLbl(); loadLocal(); loadOutbox(); render(); addVerLine(); setStatus('wait','جاري الاتصال'); initStore(); migrateImgs(); setTimeout(backfill,4000);
+  loadLocal(); loadOutbox(); render(); addVerLine(); setStatus('wait','جاري الاتصال'); initStore(); migrateImgs(); setTimeout(backfill,4000);
   try{ if(st.rideStart&&!st.rideEnd){ tripLoad(); tripWatch(false) } }catch(e){}
   /* the calendar card needs what the calendar page needs, so read it now instead of waiting
      for him to open the calendar tab */

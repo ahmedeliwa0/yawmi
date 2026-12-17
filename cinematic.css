@@ -1,0 +1,100 @@
+/* Yawmi palettes. Secondary tones are mixes of the active theme’s four colors. */
+:root {
+  color-scheme: dark;
+  --bg: #0F1720;
+  --surface: #1A2533;
+  --accent: #D9A566;
+  --ink: #ECE6DC;
+  --ink2: color-mix(in srgb, var(--ink) 84%, var(--surface));
+  --muted: color-mix(in srgb, var(--ink) 68%, var(--surface));
+  --sunk: color-mix(in srgb, var(--bg) 62%, var(--surface));
+  --line: color-mix(in srgb, var(--ink) 17%, var(--surface));
+  --control-line: color-mix(in srgb, var(--ink) 40%, var(--surface));
+  --grid: color-mix(in srgb, var(--ink) 11%, var(--surface));
+  --accent-ink: var(--bg);
+  --accent-text: var(--accent);
+  --primary-fill: var(--accent);
+  --primary-text: var(--accent-ink);
+  --primary-border: transparent;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --score: var(--ink2);
+  --task: var(--ink);
+  --pc-pray: color-mix(in srgb, var(--ink) 72%, var(--surface));
+  --spend: color-mix(in srgb, var(--ink) 68%, var(--accent));
+  --glow: var(--ink2);
+  --camp: var(--ink2);
+  --fun: var(--ink);
+  --fun-ink: var(--bg);
+  --fun-soft: var(--surface);
+  --log: var(--ink2);
+  --log-soft: var(--sunk);
+  --good: var(--ink2);
+  --danger: var(--ink);
+  --tkg: var(--ink2);
+  --on-pc: var(--bg);
+  --night-gradient: linear-gradient(150deg, color-mix(in srgb, var(--surface) 64%, var(--bg)), transparent min(90vh, 56rem));
+  --shadow-ink: var(--bg);
+  --scrim: color-mix(in srgb, var(--shadow-ink) 76%, transparent);
+  --card-shadow: 0 5px 16px color-mix(in srgb, var(--shadow-ink) 55%, transparent), inset 0 1px color-mix(in srgb, var(--ink) 7%, transparent);
+  --curve: 16px;
+  --motion: 240ms;
+  --font-body: Tajawal, 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+  --font-display: var(--font-body);
+}
+
+:root[data-appearance="dawn"] {
+  color-scheme: light;
+  --bg: #F5EFE6;
+  --surface: #FFFBF5;
+  --accent: #B9775A;
+  --ink: #3D342E;
+  /* Terracotta stays visible on controls; its lighter tint keeps button text readable. */
+  --accent-text: color-mix(in srgb, var(--accent) 48%, var(--ink));
+  --primary-fill: var(--accent-soft);
+  --primary-text: var(--ink);
+  --primary-border: var(--accent);
+  --shadow-ink: var(--ink);
+  --card-shadow: 0 5px 16px color-mix(in srgb, var(--ink) 11%, transparent), inset 0 1px color-mix(in srgb, var(--ink) 5%, transparent);
+  --night-gradient: linear-gradient(150deg, color-mix(in srgb, var(--accent) 9%, var(--bg)), transparent min(90vh, 56rem));
+}
+:root[data-appearance="forest"] {
+  --bg: #111A17;
+  --surface: #1B2823;
+  --accent: #8FB39A;
+  --ink: #E6EDE8;
+}
+:root[data-appearance="dusk"] {
+  --bg: #17141F;
+  --surface: #231F30;
+  --accent: #A79AD0;
+  --ink: #EDEAF4;
+}
+
+/* Self-hosted Tajawal (SIL OFL), available in the offline app shell. */
+@font-face {
+  font-family: Tajawal; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/tajawal-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Tajawal; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/tajawal-arabic-400-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: Tajawal; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('fonts/tajawal-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Tajawal; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('fonts/tajawal-arabic-500-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: Tajawal; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('fonts/tajawal-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Tajawal; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('fonts/tajawal-arabic-700-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}

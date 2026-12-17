@@ -1,0 +1,136 @@
+/* Shared control treatment. Layout, order and data-act routing remain in the app. */
+.card, .week, .card.slp, .menuP, .tabs, .subtabs, .ridebox, .rides, .rides-l li,
+.glw li, .odo div, .rd, .gl .rd, .yc-one .rd, .card .funstrip,
+.menuP button, .sqbox, .btn, .icon-btn, .homeb, .rd-nb,
+.addmini input, .addmini textarea, .chathead .ic, .chatbar textarea,
+input:not([type=checkbox]):not([type=range]), textarea, select {
+  border-radius: var(--curve);
+}
+.card, .card.slp, .week, .menuP, .tabs, .subtabs {
+  box-shadow: var(--card-shadow);
+}
+.edb .sh, #shareSheet .shp, .rmapb .rmaps {
+  border-radius: var(--curve) var(--curve) 0 0;
+  box-shadow: 0 -8px 30px var(--scrim);
+  animation: night-sheet-in var(--motion) cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes night-sheet-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.chatpg { animation: yFade var(--motion) ease-out both; }
+.chathead, .chatbar { background: var(--surface); }
+.chatbar .row { flex-wrap: nowrap; }
+.chatbar .row textarea { min-height: 44px; }
+.bub, .cmdb { border-radius: var(--curve); }
+.cbw.u .bub, .cmdb.u { border-end-end-radius: 5px; }
+.cbw.a .bub, .cmdb.a { border-end-start-radius: 5px; }
+.cb-i { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 12px; background: var(--sunk); }
+.cmdbar { margin-top: 0; }
+.cmdbar .cb-t { opacity: 1; color: var(--ink2); font-size: 15px; }
+.chat-icon { vertical-align: middle; }
+.chathead .ic:hover { background: var(--sunk); }
+
+.btn, .icon-btn, .homeb, .edb .acts .btn, .rmapb .rmap-btn, .rd-nb,
+#shareSheet .shi, #shareSheet .shh button, .menuP button, .seg button,
+.yc-seg button, .subtabs button, .addmini .btn, .addmini input, .addmini textarea,
+.chathead .ic, .hlv button, .chip, .srhit, .exr, .ridebox input[type=time] {
+  min-height: 44px;
+}
+.icon-btn, .homeb, .chathead .ic,
+.rmapb .rmap-x, #shareSheet .shh button, .top .mbtn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.tkb, .tkc, .check, .rides-l .x { position: relative; }
+/* Keep dense lists compact while giving their isolated small buttons a larger hit area. */
+.tkc::before, .check::before, .rides-l .x::before {
+  content: ''; position: absolute; inset: 50% auto auto 50%;
+  width: 44px; height: 44px; transform: translate(-50%, -50%);
+}
+.tkb { min-height: 44px; }
+.btn, .icon-btn, .homeb, .rd-nb, .chip, .sqbox,
+input:not([type=checkbox]):not([type=range]), textarea, select {
+  border-color: var(--control-line);
+}
+input[type=checkbox], input[type=range] { accent-color: var(--accent); }
+.btn.ghost { border-color: transparent; }
+input, textarea, select, .addmini input[type=time] { line-height: 1.35; }
+.addmini textarea, .chatbar .row textarea { font-size: 16px; }
+.btn.primary, .fun .btn.primary, .pg .card:not(.fun) .btn.primary {
+  background: var(--primary-fill); color: var(--primary-text); border-color: var(--primary-border); font-weight: 700;
+}
+.subtabs button { border: 1px solid var(--line) !important; background: var(--sunk); }
+.subtabs button::before { background: var(--muted); }
+.subtabs button[aria-selected="true"], .seg button[aria-pressed="true"],
+.yc-seg button[aria-pressed="true"], .chip[aria-pressed="true"], .hlv button[aria-pressed="true"] {
+  background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent) !important;
+}
+.subtabs button[aria-selected="true"]::before { background: var(--accent); }
+.check[aria-checked="true"], .pg .card:not(.fun) .check[aria-checked="true"] {
+  background: var(--tkg); border-color: var(--tkg); color: var(--accent-ink);
+}
+.lvl, .wk .nudge, .gtag { background: var(--sunk); color: var(--ink2); }
+.ridebox .btn.stop { background: var(--primary-fill); }
+.rides { border-color: var(--line); }
+.rides-l li, .glw li { border-color: var(--line); }
+.x.arm, .ic .x.arm, .rides-l .x.arm, .tk .x.arm {
+  background: var(--ink); color: var(--bg); border-color: transparent;
+}
+#toast { background: var(--surface); color: var(--ink); box-shadow: var(--card-shadow); border: 1px solid var(--control-line); }
+
+.login-screen {
+  position: fixed; inset: 0; z-index: 99;
+  display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--night-gradient), var(--bg); overflow-y: auto;
+}
+.login-card { width: min(100%, 350px); padding: 24px; }
+.login-title { font-size: 28px; font-weight: 700; margin-bottom: 14px; }
+#lgF { display: grid; gap: 12px; margin: 0; }
+#lgE, #lgP { width: 100%; min-height: 48px; padding: 11px 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--control-line); font-size: 16px; direction: ltr; text-align: left; }
+#lgE:placeholder-shown, #lgP:placeholder-shown { direction: rtl; text-align: right; }
+#lgM { min-height: 18px; color: var(--ink2); font-size: 14px; }
+
+button, .rmap-btn {
+  transition: background-color var(--motion) ease, color var(--motion) ease,
+    border-color var(--motion) ease, transform var(--motion) ease;
+}
+.cmdbar:active, .mcard:active, .homeb:active, .chathead .ic:active,
+.rmap-btn:active, #shareSheet .shi:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) {
+  .chatpg, .edb .sh, #shareSheet .shp, .rmapb .rmaps, .menuP { animation: none; }
+  button, .rmap-btn, .mbtn i, .pcw .selband, .pcw .bar, .pcw .ax.xl { transition: none !important; }
+  .cmdbar:active, .mcard:active, .homeb:active, .chathead .ic:active,
+  .rmap-btn:active, #shareSheet .shi:active { transform: none; }
+}
+
+/* Same treatment for web-only import fields, including the browser's file button. */
+#view input[type=url] {
+  box-sizing: border-box; width: 100%; min-height: 44px; padding: 9px 12px;
+  border: 1px solid var(--control-line); background: var(--bg); color: var(--ink);
+}
+#view input[type=file] { max-width: 100%; min-height: 44px; color: var(--ink2); }
+#view input[type=file]::file-selector-button {
+  min-height: 44px; margin-inline-end: 8px; padding-inline: 12px;
+  border: 1px solid var(--control-line); border-radius: var(--curve);
+  background: var(--sunk); color: var(--ink); font: inherit;
+}
+
+/* Long editors scroll independently when their content exceeds the phone viewport. */
+.edb .sh:not(:has(> .bd)) { overflow-y: auto; overscroll-behavior: contain; }
+.edb .sh:not(:has(> .bd)) > * { flex-shrink: 0; }
+.edb .sh:not(:has(> .bd)) > .acts { position: sticky; bottom: 0; background: var(--surface); }
+
+@media (max-width: 360px) {
+  .brand { gap: 6px; }
+  .logo-row { gap: 6px; }
+  .brand h1 { font-size: 26px; }
+  .brand .today { direction: rtl; font-size: 12px; }
+  .mwrap { gap: 5px; }
+  #view[data-tab="review"] .seg button { padding-inline: 7px; min-inline-size: 0; }
+}
+
+/* The current appearance stays visible in Settings and can be changed directly. */
+.appearance select { min-height: 44px; font-size: 16px; }
+.appearance .field-label { font-size: 14px; }

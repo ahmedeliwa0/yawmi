@@ -39,7 +39,7 @@ function dayView(){
     (isToday?'':'<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div>')+'</div>';
 
   var hNav=h; h='';
-  hNav+='<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر يومي"><span class="cb-i" aria-hidden="true">💬</span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
+  hNav+='<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر يومي"><span class="cb-i" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.3-3.3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h.1m3.4 0h.1m3.4 0h.1"/></svg></span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
   // summary
   var sc=m.tracked?Math.round(m.score):0;
   h+='<div class="card"><div class="score-head"><div class="big num">'+sc+'<small>%</small></div><div><div class="lvl">'+(m.tracked?P.lvl(m.score):'لسه ما بدأتش')+'</div><div class="muted" style="font-size:13px;margin-top:4px">درجة اليوم (مهام + صلاة)</div></div></div>'+P.dayMeters(m,d)+'</div>';

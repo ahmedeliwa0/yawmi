@@ -35,18 +35,16 @@ var fb, auth, fs, ready=new Promise(function(ok){
       }
       sd('auth: none'); if(l) return;
       l=document.createElement('div'); l.id='lg';
-      l.style.cssText='position:fixed;inset:0;z-index:99;background:#0b1020;display:grid;place-items:center;direction:rtl;font-family:inherit';
-      var I='width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #26304d;background:#0f1730;color:#fff;font:inherit;font-size:16px;direction:ltr;text-align:left',
-          B='padding:14px;border-radius:12px;border:0;font:inherit;font-size:16px;';
+      l.className='login-screen';
       var lastE=''; try{ lastE=localStorage.getItem('yawmi.lastEmail')||'' }catch(e){}
       function ea(v){return String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
-      l.innerHTML='<div style="width:min(86vw,340px)"><div style="font-size:26px;color:#fff;margin-bottom:10px">يومي</div>'
-        +'<form id="lgF" action="#" method="post" autocomplete="on" novalidate style="display:grid;gap:10px;margin:0">'
-        +'<input id="lgE" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="البريد الإلكتروني" value="'+ea(lastE)+'" style="'+I+'">'
-        +'<input id="lgP" name="password" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="كلمة السر" style="'+I+'">'
-        +'<div id="lgM" style="min-height:18px;color:#ff7b8a;font-size:13px"></div>'
-        +'<button id="lgI" type="submit" style="'+B+'background:#4fcdb5;color:#06201b">دخول</button>'
-        +'<button id="lgN" type="button" style="'+B+'background:#16213d;color:#cfd6e6">إنشاء حساب جديد</button>'
+      l.innerHTML='<div class="card login-card"><div class="login-title">يومي</div>'
+        +'<form id="lgF" action="#" method="post" autocomplete="on" novalidate>'
+        +'<input id="lgE" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="البريد الإلكتروني" value="'+ea(lastE)+'">'
+        +'<input id="lgP" name="password" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="كلمة السر">'
+        +'<div id="lgM" role="status"></div>'
+        +'<button id="lgI" type="submit" class="btn primary">دخول</button>'
+        +'<button id="lgN" type="button" class="btn">إنشاء حساب جديد</button>'
         +'</form></div>';
       document.body.appendChild(l);
       /* the phone remembers the password encrypted with a key that never leaves the device */
