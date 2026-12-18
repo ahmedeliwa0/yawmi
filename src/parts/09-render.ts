@@ -5,6 +5,16 @@
 var USAGEV = USAGEVIEWX.usageView({ esc:esc, gid:gid, toast:toast, window:window });
 function usageView(){ return USAGEV.usageView() }
 function usagePaint(){ return USAGEV.paint() }
+/* ---------- الإدارة العليا ----------
+   العادات وGlow up والمعسكر بقوا شاشة واحدة تحت بعض، بدل تلات تابات في الشريط.
+   كل قسم بيفضل بنفس شغله بالظبط؛ اللي اتغيّر إنهم اتجمّعوا في تاب واحد. */
+function adminView(){
+  return '<div class="asec">'+habsxView()+'</div>'+
+         '<hr class="asep">'+
+         '<div class="asec">'+goalsView()+'</div>'+
+         '<hr class="asep">'+
+         '<div class="asec">'+campView()+'</div>';
+}
 var view=gid('view');
 var pillInit=false;
 var RENDERX = RENDERX_M.renderer({
@@ -23,6 +33,7 @@ var RENDERX = RENDERX_M.renderer({
        وقت التشغيل ويشال أول ما يخرج؛ على الويب مفيش YawmiShot فالسطر بيسيب. */
     try{ var SHOT=(window as any).YawmiShot; if(typeof SHOT==='function') SHOT(!!vis) }catch(e){}
   },
+  adminView:adminView,
   habsxView:habsxView,
   initScrollers:initScrollers,
   monthView:monthView,
@@ -53,7 +64,7 @@ function swapLite(...a:any[]){ return (RENDERX.swapLite as any)(...a) }
 function soft(...a:any[]){ return (RENDERX.soft as any)(...a) }
 function setTab(...a:any[]){ return (RENDERX.setTab as any)(...a) }
 /* the habits lock closes itself again after the app has been in the background a while */
-HABLOCK.onReturn(function(){ try{ if(ui.tab==='habsx'||(ui.tab==='day'&&(ui.dsub||'pray')==='habits'&&!ui.page)) render() }catch(e){} });
+HABLOCK.onReturn(function(){ try{ if(ui.tab==='habsx'||ui.tab==='admin'||(ui.tab==='day'&&(ui.dsub||'pray')==='habits'&&!ui.page)) render() }catch(e){} });
 function navSnap(...a:any[]){ return (RENDERX.navSnap as any)(...a) }
 function navSig(...a:any[]){ return (RENDERX.navSig as any)(...a) }
 function navTrack(...a:any[]){ return (RENDERX.navTrack as any)(...a) }

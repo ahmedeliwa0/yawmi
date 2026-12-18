@@ -1,5 +1,6 @@
 /* The page render: building the current screen into the view, keeping the focused field, the fade transitions, the tab switch, the back stack, and the alarm card line. */
 export interface RenderDeps {
+  adminView: any;
   alarmPaint: any;
   campView: any;
   connView: any;
@@ -32,7 +33,7 @@ export interface RenderDeps {
 
 export function renderer(D: RenderDeps) {
 function movePill(){
-  var ap=D.gid('app'); if(ap) ap.classList.toggle('sub',!!D.ui.page); if(ap) ap.classList.toggle('sec',D.ui.tab==='review'||D.ui.tab==='goals'||D.ui.tab==='where'||D.ui.tab==='camp'||D.ui.tab==='conn'||D.ui.tab==='sync'||D.ui.tab==='habsx'||D.ui.tab==='spend'||D.ui.tab==='moments'||D.ui.tab==='fun'||D.ui.tab==='cal'||D.ui.tab==='settings'||D.ui.tab==='usage'||D.ui.tab==='search'||D.ui.tab==='exams');
+  var ap=D.gid('app'); if(ap) ap.classList.toggle('sub',!!D.ui.page); if(ap) ap.classList.toggle('sec',D.ui.tab==='review'||D.ui.tab==='goals'||D.ui.tab==='admin'||D.ui.tab==='where'||D.ui.tab==='camp'||D.ui.tab==='conn'||D.ui.tab==='sync'||D.ui.tab==='habsx'||D.ui.tab==='spend'||D.ui.tab==='moments'||D.ui.tab==='fun'||D.ui.tab==='cal'||D.ui.tab==='settings'||D.ui.tab==='usage'||D.ui.tab==='search'||D.ui.tab==='exams');
   var b=document.querySelector('.tabs button[aria-selected="true"]'), p=D.gid('pill');
   if(p) p.style.opacity=b?1:0;
   Array.prototype.forEach.call(document.querySelectorAll('#menuP button'),function(x){x.setAttribute('aria-current',String(x.getAttribute('data-arg')===D.ui.tab||x.getAttribute('data-act')==='go'+D.ui.tab))});
@@ -51,6 +52,8 @@ function render(){
   });
   var scrollY=window.scrollY;
   var html=D.ui.page==='feeds'?D.feedsView():D.ui.tab==='day'?D.dayView():D.ui.tab==='month'?D.monthView():D.ui.tab==='review'?D.reviewView():D.ui.tab==='where'?D.whereView():D.ui.tab==='camp'?D.campView():D.ui.tab==='conn'?D.connView():D.ui.tab==='sync'?D.syncView():D.ui.tab==='habsx'?D.habsxView():(D.ui.tab==='spend'||D.ui.tab==='moments'||D.ui.tab==='fun')?D.dayView():D.ui.tab==='cal'?D.calView():D.ui.tab==='search'?D.searchView():D.ui.tab==='usage'?D.usageView():D.ui.tab==='settings'?D.settingsView():D.ui.tab==='exams'?D.examsView():D.goalsView();
+  /* الإدارة العليا: العادات وGlow up والمعسكر تحت بعض في نفس الشاشة */
+  if(D.ui.tab==='admin') html=D.adminView();
   D.view.innerHTML=html;
   try{ D.view.setAttribute('data-tab',D.ui.tab) }catch(e){}
   keep.forEach(function(o){
@@ -69,7 +72,7 @@ function render(){
   if(D.ui.tab==='settings') setTimeout(function(){ try{D.alarmPaint()}catch(e){} },60);
   if(D.ui.tab==='usage') setTimeout(function(){ try{D.usagePaint()}catch(e){} },60);
   /* the habits tab closes the moment he leaves it: no waiting for the background timer */
-  try{ if(D.habLeft) D.habLeft(D.ui.tab==='habsx'||(D.ui.tab==='day'&&(D.ui.dsub||'pray')==='habits'&&!D.ui.page)) }catch(e){}
+  try{ if(D.habLeft) D.habLeft(D.ui.tab==='habsx'||D.ui.tab==='admin'||(D.ui.tab==='day'&&(D.ui.dsub||'pray')==='habits'&&!D.ui.page)) }catch(e){}
 }
 function fadeIn(ms,dir){
   if(!D.view.animate||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)) return;

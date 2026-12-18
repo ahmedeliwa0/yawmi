@@ -4068,7 +4068,7 @@ function renderer(D) {
   function movePill() {
     var ap = D.gid("app");
     if (ap) ap.classList.toggle("sub", !!D.ui.page);
-    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "usage" || D.ui.tab === "search" || D.ui.tab === "exams");
+    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "admin" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "usage" || D.ui.tab === "search" || D.ui.tab === "exams");
     var b = document.querySelector('.tabs button[aria-selected="true"]'), p = D.gid("pill");
     if (p) p.style.opacity = b ? 1 : 0;
     Array.prototype.forEach.call(document.querySelectorAll("#menuP button"), function(x) {
@@ -4101,6 +4101,7 @@ function renderer(D) {
     });
     var scrollY = window.scrollY;
     var html = D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "usage" ? D.usageView() : D.ui.tab === "settings" ? D.settingsView() : D.ui.tab === "exams" ? D.examsView() : D.goalsView();
+    if (D.ui.tab === "admin") html = D.adminView();
     D.view.innerHTML = html;
     try {
       D.view.setAttribute("data-tab", D.ui.tab);
@@ -4145,7 +4146,7 @@ function renderer(D) {
       }
     }, 60);
     try {
-      if (D.habLeft) D.habLeft(D.ui.tab === "habsx" || D.ui.tab === "day" && (D.ui.dsub || "pray") === "habits" && !D.ui.page);
+      if (D.habLeft) D.habLeft(D.ui.tab === "habsx" || D.ui.tab === "admin" || D.ui.tab === "day" && (D.ui.dsub || "pray") === "habits" && !D.ui.page);
     } catch (e) {
     }
   }
@@ -7609,7 +7610,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.126" };
+  var APP_VER = { name: "0.1.127" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -9682,6 +9683,9 @@ function campActions(P) {
   function usagePaint() {
     return USAGEV.paint();
   }
+  function adminView() {
+    return '<div class="asec">' + habsxView() + '</div><hr class="asep"><div class="asec">' + goalsView() + '</div><hr class="asep"><div class="asec">' + campView2() + "</div>";
+  }
   var view = gid("view");
   var pillInit = false;
   var RENDERX = renderer({
@@ -9702,6 +9706,7 @@ function campActions(P) {
       } catch (e) {
       }
     },
+    adminView,
     habsxView,
     initScrollers,
     monthView: monthView2,
@@ -9781,7 +9786,7 @@ function campActions(P) {
   }
   HABLOCK.onReturn(function() {
     try {
-      if (ui.tab === "habsx" || ui.tab === "day" && (ui.dsub || "pray") === "habits" && !ui.page) render();
+      if (ui.tab === "habsx" || ui.tab === "admin" || ui.tab === "day" && (ui.dsub || "pray") === "habits" && !ui.page) render();
     } catch (e) {
     }
   });

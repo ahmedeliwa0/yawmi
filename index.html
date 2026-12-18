@@ -120,6 +120,9 @@ button{cursor:pointer}
 .cnerr div{font-size:12px;line-height:1.6;word-break:break-word;direction:ltr;text-align:left;font-family:monospace}
 .cnfoot{margin-top:10px;font-size:12px;color:var(--muted)}
 .tabs{position:relative; display:grid; grid-template-columns:repeat(4,1fr); gap:4px; background:var(--sunk); padding:4px; border-radius:12px; --i:0}
+/* الإدارة العليا: العادات وGlow up والمعسكر أقسام ورا بعض في شاشة واحدة */
+.asep{height:1px;margin:26px 0 22px;background:var(--line);border:0}
+.asec{margin:0 0 4px}
 .tabs .pill{position:absolute; top:4px; bottom:4px; left:0; width:0; border-radius:9px; background:var(--surface); box-shadow:0 1px 2px color-mix(in srgb, var(--shadow-ink) 50%, transparent); transition:left .24s cubic-bezier(.2,.8,.2,1), width .24s cubic-bezier(.2,.8,.2,1); z-index:0; pointer-events:none}
 .tabs button{position:relative; z-index:1; border:0; background:transparent; padding:9px 4px; border-radius:9px; font-weight:500; color:var(--ink2); font-size:14px}
 .tabs button[aria-selected="true"]{color:var(--ink)}
@@ -631,9 +634,7 @@ label.btn{display:inline-block; cursor:pointer}
         <div class="menuP" id="menuP" hidden>
           <button data-act="tab" data-arg="where">أنا فين</button>
           <button data-act="tab" data-arg="review">إحصاء</button>
-          <button data-act="tab" data-arg="goals">Glow up</button>
-          <button data-act="tab" data-arg="habsx">العادات</button>
-          <button data-act="tab" data-arg="camp">المعسكر</button>
+          <button data-act="tab" data-arg="admin">الإدارة العليا</button>
           <button data-act="gospend">المصروفات</button>
           <button data-act="gomoments">لحظات مثيرة</button>
           <button data-act="gofun">الرحلات</button>
@@ -711,5 +712,5 @@ label.btn{display:inline-block; cursor:pointer}
 .yc-pc .daysrow .dc{padding:4px 0 3px}
 .yc-pc .daysrow .d{font-size:15px}
 .yc-pc .wrt{height:28px;width:92px;font-size:12px}
-</style><link rel="stylesheet" href="cinematic-controls.css?v=2"><script src="app.js?v=82"></script>
+</style><link rel="stylesheet" href="cinematic-controls.css?v=2"><script src="app.js?v=83"></script>
 </body></html>
