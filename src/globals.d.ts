@@ -7,3 +7,4 @@ declare var L: any;
 declare var YawmiApp: any;
 declare var YawmiMap: any;
 interface Window { [k: string]: any }
+declare var HLOCK_M: any;

@@ -6,6 +6,16 @@ function hhmm(h){ return TIME.hhmm(h,fxm) }
 function remPad(t){ return TIME.remPad(t) }
 function remMins(t){ return TIME.remMins(t) }
 function remPassed(t){ return TIME.remPassed(t) }
+/* the habits lock's copy in the account: this device writes its own first, and the
+   account's copy is what the other devices read */
+var HLSYNC = HLOCK_M.hlockSync({
+  localStorage: localStorage,
+  rec: function(){ return HABLOCK.rec() },
+  adopt: function(r){ HABLOCK.adopt(r) },
+  render: function(){ try{ render() }catch(e){} }
+});
+HABLOCK.onChange(function(){ HLSYNC.push() });
+window.addEventListener('online', function(){ HLSYNC.push() });
 var SYNCX = SYNCX_M.sync({
   get WRD(){ return WRD },
   addDays:addDays,
@@ -22,6 +32,7 @@ var SYNCX = SYNCX_M.sync({
   get goals(){ return goals }, set goals(v){ goals = v },
   get gone(){ return gone }, set gone(v){ gone = v },
   habEnd:habEnd,
+  hlock:HLSYNC,
   key:key,
   get lastOk(){ return lastOk }, set lastOk(v){ lastOk = v },
   get loadTimer(){ return loadTimer }, set loadTimer(v){ loadTimer = v },

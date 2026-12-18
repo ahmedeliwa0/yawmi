@@ -1,4 +1,4 @@
-/* The habits lock: the habits tab on this device can be closed with a password.
+/* The habits lock: the habits tab can be closed with a password.
 
    What is kept is only a PBKDF2-SHA256 hash of the password with a random salt
    (200k rounds), in localStorage under 'yawmi.hlock'. Nothing else is stored, and the
@@ -6,9 +6,14 @@
    habits stay where they always were (this device's store and the copy synced to the
    account), so anyone who can read the device's storage can still read them.
 
+   The same record is copied into the account (data/users/{uid}/hlock, see
+   src/data/hlock.ts): every device signed in with the account asks for the same
+   password, and a change on one device reaches the others. This device's copy is
+   written first and is what the lock uses, so the lock still works with no network.
+
    Forgetting the password has one way out: Settings ← مسح بيانات الجهاز, which clears
-   the lock along with everything else on the device and brings the synced data back on
-   the next sign-in. */
+   the lock on the device and, with it, the account's copy; the rest of the synced data
+   comes back on the next sign-in. */
 
 const HL_KEY = 'yawmi.hlock';
 const HL_ITER = 200000;
@@ -16,7 +21,7 @@ const HL_MIN = 4;
 const HL_TRIES = 5;
 const HL_COOL_MS = 30000;
 
-interface HLRec { v: number; s: string; h: string; it: number }
+interface HLRec { v: number; s: string; h: string; it: number; u: number }
 
 export interface HabLockApi {
   has(): boolean;
@@ -33,6 +38,10 @@ export interface HabLockApi {
   lockNow(): void;
   forget(): void;
   onReturn(fn: () => void): void;
+  /* the record itself, for the copy that lives in the account */
+  rec(): HLRec | null;
+  adopt(r: HLRec | null): void;
+  onChange(fn: () => void): void;
 }
 
 function hlB64(u: Uint8Array): string {
@@ -48,13 +57,29 @@ function hlUnb64(s: string): Uint8Array {
 
 export function habitsLock(): HabLockApi {
   var open = false, md = '', msg = '', tries = 0, cool = 0, back: any = null;
+  var change: any[] = [];
+
+  function notify() { change.forEach(function (f) { try { f() } catch (e) {} }) }
 
   function rec(): HLRec | null {
     try {
       var r = JSON.parse(localStorage.getItem(HL_KEY) || 'null');
-      if (r && r.v === 1 && typeof r.s === 'string' && typeof r.h === 'string' && typeof r.it === 'number') return r as HLRec;
+      if (r && r.v === 1 && typeof r.s === 'string' && typeof r.h === 'string' && typeof r.it === 'number') {
+        r.u = (typeof r.u === 'number' && isFinite(r.u)) ? r.u : 0;
+        return r as HLRec;
+      }
     } catch (e) {}
     return null;
+  }
+
+  /* the account's copy replacing this device's; it is written as it came, and the
+     screen is left as it is (the next visit asks for the password) */
+  function adopt(r: HLRec | null) {
+    try {
+      if (r) localStorage.setItem(HL_KEY, JSON.stringify({ v: 1, s: r.s, h: r.h, it: r.it, u: (typeof r.u === 'number') ? r.u : 0 }));
+      else localStorage.removeItem(HL_KEY);
+    } catch (e) {}
+    if (!r) { open = true; msg = ''; md = ''; tries = 0; cool = 0 }
   }
   function has() { return !!rec() }
   function can() { return !!(window.crypto && window.crypto.subtle) }
@@ -72,8 +97,9 @@ export function habitsLock(): HabLockApi {
     if (!can()) return Promise.resolve(false);
     var salt = window.crypto.getRandomValues(new Uint8Array(16));
     return hash(pw, salt, HL_ITER).then(function (h) {
-      try { localStorage.setItem(HL_KEY, JSON.stringify({ v: 1, s: hlB64(salt), h: h, it: HL_ITER })) } catch (e) { return false }
+      try { localStorage.setItem(HL_KEY, JSON.stringify({ v: 1, s: hlB64(salt), h: h, it: HL_ITER, u: Date.now() })) } catch (e) { return false }
       open = true; msg = ''; tries = 0; cool = 0; md = '';
+      notify();
       return true;
     });
   }
@@ -96,6 +122,7 @@ export function habitsLock(): HabLockApi {
   function forget() {
     try { localStorage.removeItem(HL_KEY) } catch (e) {}
     open = false; msg = ''; md = ''; tries = 0; cool = 0;
+    notify();
   }
 
   /* called from the page once, with a way to redraw: coming back to the app after a
@@ -128,14 +155,14 @@ export function habitsLock(): HabLockApi {
   }
   function setupForm(esc: (s: any) => string) {
     return '<div class="card"><h2>قفل العادات بباسورد</h2>' +
-      '<div class="muted" style="font-size:13px;margin-top:6px">هيتطلب كل ما تفتح تاب العادات على الجهاز ده. ' + HL_MIN + ' حروف أو أرقام على الأقل.</div>' +
+      '<div class="muted" style="font-size:13px;margin-top:6px">هيتطلب كل ما تفتح تاب العادات. الباسورد بيتزامن مع حسابك، فأي جهاز تدخل بيه بيطلب نفس الباسورد. ' + HL_MIN + ' حروف أو أرقام على الأقل.</div>' +
       '<label class="field-label" for="hlPw" style="margin-top:14px;display:block">الباسورد</label>' +
       '<input type="password" id="hlPw" autocomplete="new-password" aria-label="الباسورد">' +
       '<label class="field-label" for="hlPw2" style="margin-top:12px;display:block">تأكيد الباسورد</label>' +
       '<input type="password" id="hlPw2" autocomplete="new-password" data-enter="hlset" aria-label="تأكيد الباسورد">' +
       noteHtml(esc) +
       '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="hlset">احفظ الباسورد</button><button class="btn" data-act="hlcancel">إلغاء</button></div>' +
-      '<p class="muted" style="font-size:12px;margin:12px 0 0">القفل على الجهاز ده بس، ومفيش استرجاع للباسورد. لو نسيته: الإعدادات ← مسح بيانات الجهاز.</p></div>';
+      '<p class="muted" style="font-size:12px;margin:12px 0 0">القفل بيتزامن مع حسابك، ومفيش استرجاع للباسورد. لو نسيته: الإعدادات ← مسح بيانات الجهاز (بيمسح القفل من حسابك كمان).</p></div>';
   }
   function changeForm(esc: (s: any) => string) {
     return '<div class="card"><h2>تغيير باسورد العادات</h2>' +
@@ -164,8 +191,8 @@ export function habitsLock(): HabLockApi {
   }
   /* the small line on top of the habits page: the way in to the lock, and the way out */
   function strip(esc: (s: any) => string) {
-    if (!has()) return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 قفل العادات</b><button class="btn sm" data-act="hlstart">حط باسورد</button></div><div class="muted" style="font-size:12.5px;margin-top:6px">يقفل تاب العادات على الجهاز ده بباسورد.</div></div>';
-    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 العادات مقفولة بباسورد</b><span style="display:flex;gap:8px"><button class="btn sm" data-act="hlchange">غيّر</button><button class="btn sm" data-act="hllock">اقفل دلوقتي</button></span></div></div>';
+    if (!has()) return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 قفل العادات</b><button class="btn sm" data-act="hlstart">حط باسورد</button></div><div class="muted" style="font-size:12.5px;margin-top:6px">يقفل تاب العادات بباسورد، وبيتزامن مع حسابك.</div></div>';
+    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 العادات مقفولة بباسورد</b><span style="display:flex;gap:8px"><button class="btn sm" data-act="hlchange">غيّر</button><button class="btn sm" data-act="hllock">اقفل دلوقتي</button></span></div><div class="muted" style="font-size:12.5px;margin-top:6px">نفس الباسورد على كل جهاز داخل بحسابك.</div></div>';
   }
 
   return {
@@ -182,7 +209,10 @@ export function habitsLock(): HabLockApi {
     check: check,
     lockNow: lockNow,
     forget: forget,
-    onReturn: onReturn
+    onReturn: onReturn,
+    rec: rec,
+    adopt: adopt,
+    onChange: function (fn: () => void) { change.push(fn) }
   };
 }
 

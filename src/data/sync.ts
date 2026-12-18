@@ -15,6 +15,8 @@ export interface SyncDeps {
   goals: any;
   gone: any;
   habEnd: any;
+  /* the habits lock's copy in the account (src/data/hlock.ts) */
+  hlock: any;
   key: any;
   lastOk: any;
   loadTimer: any;
@@ -138,6 +140,7 @@ function initStore(){
     return user.id().then(function(id){
       if(!id){D.setStatus('err','سجّل دخول عشان المزامنة'); clearTimeout(D.loadTimer); return}
       D.col=db.collection('data/users/'+id);
+      try{ if(D.hlock) D.hlock.init(D.col) }catch(e){}
       D.col.onSnapshot(applySnapshot,function(){D.setStatus('err','فشل الاتصال، بيانات الجهاز بس')});
     });
   }).catch(function(){D.setStatus('err','على الجهاز بس'); clearTimeout(D.loadTimer)});

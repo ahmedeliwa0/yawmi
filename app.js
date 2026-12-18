@@ -2794,13 +2794,39 @@ function hlUnb64(s) {
 }
 function habitsLock() {
   var open = false, md = "", msg = "", tries = 0, cool = 0, back = null;
+  var change = [];
+  function notify() {
+    change.forEach(function(f) {
+      try {
+        f();
+      } catch (e) {
+      }
+    });
+  }
   function rec() {
     try {
       var r = JSON.parse(localStorage.getItem(HL_KEY) || "null");
-      if (r && r.v === 1 && typeof r.s === "string" && typeof r.h === "string" && typeof r.it === "number") return r;
+      if (r && r.v === 1 && typeof r.s === "string" && typeof r.h === "string" && typeof r.it === "number") {
+        r.u = typeof r.u === "number" && isFinite(r.u) ? r.u : 0;
+        return r;
+      }
     } catch (e) {
     }
     return null;
+  }
+  function adopt(r) {
+    try {
+      if (r) localStorage.setItem(HL_KEY, JSON.stringify({ v: 1, s: r.s, h: r.h, it: r.it, u: typeof r.u === "number" ? r.u : 0 }));
+      else localStorage.removeItem(HL_KEY);
+    } catch (e) {
+    }
+    if (!r) {
+      open = true;
+      msg = "";
+      md = "";
+      tries = 0;
+      cool = 0;
+    }
   }
   function has() {
     return !!rec();
@@ -2821,7 +2847,7 @@ function habitsLock() {
     var salt = window.crypto.getRandomValues(new Uint8Array(16));
     return hash(pw, salt, HL_ITER).then(function(h) {
       try {
-        localStorage.setItem(HL_KEY, JSON.stringify({ v: 1, s: hlB64(salt), h, it: HL_ITER }));
+        localStorage.setItem(HL_KEY, JSON.stringify({ v: 1, s: hlB64(salt), h, it: HL_ITER, u: Date.now() }));
       } catch (e) {
         return false;
       }
@@ -2830,6 +2856,7 @@ function habitsLock() {
       tries = 0;
       cool = 0;
       md = "";
+      notify();
       return true;
     });
   }
@@ -2882,6 +2909,7 @@ function habitsLock() {
     md = "";
     tries = 0;
     cool = 0;
+    notify();
   }
   function onReturn(fn) {
     back = fn;
@@ -2911,7 +2939,7 @@ function habitsLock() {
     return '<div class="card"><h2>العادات مقفولة 🔒</h2><div class="muted" style="font-size:13px;margin-top:6px">اكتب الباسورد عشان تفتح التاب.</div><label class="field-label" for="hlPw" style="margin-top:14px;display:block">الباسورد</label><input type="password" id="hlPw" autocomplete="current-password" data-enter="hlunlock" aria-label="الباسورد">' + noteHtml(esc) + '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="hlunlock">افتح</button></div></div>';
   }
   function setupForm(esc) {
-    return '<div class="card"><h2>قفل العادات بباسورد</h2><div class="muted" style="font-size:13px;margin-top:6px">هيتطلب كل ما تفتح تاب العادات على الجهاز ده. ' + HL_MIN + ' حروف أو أرقام على الأقل.</div><label class="field-label" for="hlPw" style="margin-top:14px;display:block">الباسورد</label><input type="password" id="hlPw" autocomplete="new-password" aria-label="الباسورد"><label class="field-label" for="hlPw2" style="margin-top:12px;display:block">تأكيد الباسورد</label><input type="password" id="hlPw2" autocomplete="new-password" data-enter="hlset" aria-label="تأكيد الباسورد">' + noteHtml(esc) + '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="hlset">احفظ الباسورد</button><button class="btn" data-act="hlcancel">إلغاء</button></div><p class="muted" style="font-size:12px;margin:12px 0 0">القفل على الجهاز ده بس، ومفيش استرجاع للباسورد. لو نسيته: الإعدادات ← مسح بيانات الجهاز.</p></div>';
+    return '<div class="card"><h2>قفل العادات بباسورد</h2><div class="muted" style="font-size:13px;margin-top:6px">هيتطلب كل ما تفتح تاب العادات. الباسورد بيتزامن مع حسابك، فأي جهاز تدخل بيه بيطلب نفس الباسورد. ' + HL_MIN + ' حروف أو أرقام على الأقل.</div><label class="field-label" for="hlPw" style="margin-top:14px;display:block">الباسورد</label><input type="password" id="hlPw" autocomplete="new-password" aria-label="الباسورد"><label class="field-label" for="hlPw2" style="margin-top:12px;display:block">تأكيد الباسورد</label><input type="password" id="hlPw2" autocomplete="new-password" data-enter="hlset" aria-label="تأكيد الباسورد">' + noteHtml(esc) + '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="hlset">احفظ الباسورد</button><button class="btn" data-act="hlcancel">إلغاء</button></div><p class="muted" style="font-size:12px;margin:12px 0 0">القفل بيتزامن مع حسابك، ومفيش استرجاع للباسورد. لو نسيته: الإعدادات ← مسح بيانات الجهاز (بيمسح القفل من حسابك كمان).</p></div>';
   }
   function changeForm(esc) {
     return '<div class="card"><h2>تغيير باسورد العادات</h2><label class="field-label" for="hlPw" style="margin-top:14px;display:block">الباسورد الحالي</label><input type="password" id="hlPw" autocomplete="current-password" aria-label="الباسورد الحالي"><label class="field-label" for="hlPw2" style="margin-top:12px;display:block">الباسورد الجديد</label><input type="password" id="hlPw2" autocomplete="new-password" aria-label="الباسورد الجديد"><label class="field-label" for="hlPw3" style="margin-top:12px;display:block">تأكيد الجديد</label><input type="password" id="hlPw3" autocomplete="new-password" data-enter="hlsetnew" aria-label="تأكيد الباسورد الجديد">' + noteHtml(esc) + '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="hlsetnew">احفظ</button><button class="btn" data-act="hlcancel">إلغاء</button></div></div>';
@@ -2927,8 +2955,8 @@ function habitsLock() {
     return b ? head() + b : "";
   }
   function strip(esc) {
-    if (!has()) return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 قفل العادات</b><button class="btn sm" data-act="hlstart">حط باسورد</button></div><div class="muted" style="font-size:12.5px;margin-top:6px">يقفل تاب العادات على الجهاز ده بباسورد.</div></div>';
-    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 العادات مقفولة بباسورد</b><span style="display:flex;gap:8px"><button class="btn sm" data-act="hlchange">غيّر</button><button class="btn sm" data-act="hllock">اقفل دلوقتي</button></span></div></div>';
+    if (!has()) return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 قفل العادات</b><button class="btn sm" data-act="hlstart">حط باسورد</button></div><div class="muted" style="font-size:12.5px;margin-top:6px">يقفل تاب العادات بباسورد، وبيتزامن مع حسابك.</div></div>';
+    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><b>🔒 العادات مقفولة بباسورد</b><span style="display:flex;gap:8px"><button class="btn sm" data-act="hlchange">غيّر</button><button class="btn sm" data-act="hllock">اقفل دلوقتي</button></span></div><div class="muted" style="font-size:12.5px;margin-top:6px">نفس الباسورد على كل جهاز داخل بحسابك.</div></div>';
   }
   return {
     has,
@@ -2954,10 +2982,127 @@ function habitsLock() {
     check,
     lockNow,
     forget,
-    onReturn
+    onReturn,
+    rec,
+    adopt,
+    onChange: function(fn) {
+      change.push(fn);
+    }
   };
 }
 var HABLOCK = habitsLock();
+
+// src/data/hlock.ts
+function hlOk(r) {
+  if (r && r.v === 1 && typeof r.s === "string" && typeof r.h === "string" && typeof r.it === "number") return r;
+  return null;
+}
+function hlU(r) {
+  return r && typeof r.u === "number" && isFinite(r.u) ? r.u : 0;
+}
+function hlWinner(local, remote) {
+  var L = hlOk(local), R = hlOk(remote);
+  if (!L && !R) return "none";
+  if (!L) return "remote";
+  if (!R) return "local";
+  if (hlU(R) > hlU(L)) return "remote";
+  if (hlU(L) > hlU(R)) return "local";
+  return L.h === R.h && L.s === R.s && L.it === R.it ? "none" : "remote";
+}
+var HL_DOC = "hlock";
+var HL_PEND = "yawmi.hlock.push";
+function hlockSync(D) {
+  var doc = null, timer = null, tries = 0, busy = false, again = false;
+  function pend(v) {
+    try {
+      if (v) D.localStorage.setItem(HL_PEND, v);
+      else D.localStorage.removeItem(HL_PEND);
+    } catch (e) {
+    }
+  }
+  function pending() {
+    try {
+      return D.localStorage.getItem(HL_PEND) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  function body(r) {
+    return { v: 1, s: r.s, h: r.h, it: r.it, u: hlU(r) };
+  }
+  function later() {
+    clearTimeout(timer);
+    if (tries > 6) return;
+    var ms = Math.min(12e4, 4e3 * Math.pow(2, Math.min(tries, 5)));
+    timer = setTimeout(function() {
+      push();
+    }, ms);
+  }
+  function push() {
+    var r = D.rec();
+    if (!doc) {
+      pend(r ? "set" : "del");
+      return Promise.resolve(false);
+    }
+    if (busy) {
+      again = true;
+      return Promise.resolve(false);
+    }
+    if (r && !hlU(r)) {
+      r = { v: 1, s: r.s, h: r.h, it: r.it, u: Date.now() };
+      D.adopt(r);
+    }
+    pend("");
+    var p = r ? doc.set(body(r)) : doc.delete();
+    busy = true;
+    return Promise.resolve(p).then(function() {
+      busy = false;
+      tries = 0;
+      pend("");
+      if (again) {
+        again = false;
+        push();
+      }
+      return true;
+    }, function() {
+      busy = false;
+      tries++;
+      pend(r ? "set" : "del");
+      later();
+      if (again) {
+        again = false;
+        push();
+      }
+      return false;
+    });
+  }
+  function merge(snap) {
+    var remote = snap && snap.exists ? snap.data() : null;
+    var win = hlWinner(D.rec(), remote);
+    if (win === "remote") {
+      D.adopt(remote);
+      D.render();
+      return;
+    }
+    if (win === "local") {
+      push();
+      return;
+    }
+    if (pending()) push();
+  }
+  function init(col) {
+    if (!col) return;
+    if (!doc) doc = col.doc(HL_DOC);
+    try {
+      doc.onSnapshot(merge, function() {
+      });
+    } catch (e) {
+    }
+  }
+  return { init, push, ready: function() {
+    return !!doc;
+  } };
+}
 
 // src/screens/actions-habitslock.ts
 function habLockActions(D) {
@@ -3869,6 +4014,10 @@ function sync(D) {
           return;
         }
         D.col = db.collection("data/users/" + id);
+        try {
+          if (D.hlock) D.hlock.init(D.col);
+        } catch (e) {
+        }
         D.col.onSnapshot(applySnapshot, function() {
           D.setStatus("err", "فشل الاتصال، بيانات الجهاز بس");
         });
@@ -7610,7 +7759,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.127" };
+  var APP_VER = { name: "0.1.128" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -7869,6 +8018,27 @@ function campActions(P) {
   function remPassed2(t) {
     return remPassed(t);
   }
+  var HLSYNC = hlockSync({
+    localStorage,
+    rec: function() {
+      return HABLOCK.rec();
+    },
+    adopt: function(r) {
+      HABLOCK.adopt(r);
+    },
+    render: function() {
+      try {
+        render();
+      } catch (e) {
+      }
+    }
+  });
+  HABLOCK.onChange(function() {
+    HLSYNC.push();
+  });
+  window.addEventListener("online", function() {
+    HLSYNC.push();
+  });
   var SYNCX = sync({
     get WRD() {
       return WRD2;
@@ -7917,6 +8087,7 @@ function campActions(P) {
       gone = v;
     },
     habEnd,
+    hlock: HLSYNC,
     key: key2,
     get lastOk() {
       return lastOk;
