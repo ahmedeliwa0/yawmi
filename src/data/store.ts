@@ -1,4 +1,4 @@
-/* The store: everything يومي keeps, and the two places it comes from (this device's
+/* The store: everything الإدارة keeps, and the two places it comes from (this device's
    localStorage, and the cloud through sync). Behaviour is unchanged from the inline
    version; what is new is that the shape is written down and the functions are typed. */
 import type { Day, Goals, AppState, Store } from './types';

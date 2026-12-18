@@ -74,7 +74,7 @@ function feedApply(fid,list){
     if(!hit) d.evs.push(rec);
     touched[k]=1; n++;
   });
-  /* اللي اتشال من المصدر بيتشال من يومي */
+  /* اللي اتشال من المصدر بيتشال من الإدارة */
   Object.keys(P.days).forEach(function(k){
     var evs=(P.days[k]&&P.days[k].evs)||[], keep=[], cut=false;
     evs.forEach(function(y){ if(y&&y.feed===fid&&!seen[y.id]){ cut=true; return } keep.push(y) });

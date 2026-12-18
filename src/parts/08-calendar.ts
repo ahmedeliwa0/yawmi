@@ -1,4 +1,4 @@
-/* ---------- التقويم: the phone's own calendar (inside the APK) + يومي's own times ---------- */
+/* ---------- التقويم: the phone's own calendar (inside the APK) + الإدارة's own times ---------- */
 var CAL_KEY='yawmi.cal';
 var CAL={granted:null, canWrite:false, cals:[], primary:'', ev:[], err:'', busy:false, loadedFor:'', asked:false, add:false, saving:false, dur:60, pick:'', wEv:null, wState:'', wAt:0};
 try{CAL.pick=localStorage.getItem(CAL_KEY)||''}catch(e){}
@@ -20,7 +20,7 @@ function calLabel(c){ return CAL_GRID.calLabel(c) }
    A calendar that has never been renamed is displayed by its account address, which is not a
    name and must never show up here, so anything address-shaped is dropped. */
 /* the second line of an appointment row: which calendar, and where */
-/* Events added in the app are also kept in يومي's own day record, next to the tasks, so they
+/* Events added in the app are also kept in الإدارة's own day record, next to the tasks, so they
    sync the same way and show on the web. Each record keeps the id of the phone-calendar event
    it created (pid); that id is how one appointment is shown once instead of twice. */
 /* the appointment records live in src/data/appts.ts */
@@ -34,17 +34,17 @@ function evSave(k,rec){ return APPTS.evSave(k,rec) }
 function evDrop(k,id){ return APPTS.evDrop(k,id) }
 function apptNotify(){ return APPTS.apptNotify() }
 function evOpenById(id){ return APPTS.evOpenById(id) }
-/* A change made on the web touches only يومي's record. The next time the app opens it brings the
+/* A change made on the web touches only الإدارة's record. The next time the app opens it brings the
    phone calendar in line with that record (or removes the phone event the web deleted), so both
    surfaces show the same appointment. */
-/* كل موعد في يومي بينبّه في ميعاده بالظبط. الجدولة نفسها بتحصل مع كل حفظ، لأن commit بينده
+/* كل موعد في الإدارة بينبّه في ميعاده بالظبط. الجدولة نفسها بتحصل مع كل حفظ، لأن commit بينده
    syncRem، فالتعديل والحذف بيتبعوا الموعد من غير أي خطوة زيادة. اللي هنا هو السؤال: أول موعد
    بيسأل عن إذن الإشعارات والمنبّه الدقيق بدل ما التنبيه يفشل في السكوت. */
 /* من التنبيه للموعد: يفتح يوم الموعد في التقويم، وبعده ورقة الموعد نفسه */
 
 /* ================= استيراد تقويم =================
    Moodle (وأي حد تاني) بيصدّر تقويمه كملف ics. الصفحة بتاخد رابط أو ملف أو نص ملزوق،
-   بتقرا الـVEVENT وتخليهم مواعيد في يومي نفسها — بنفس الشكل اللي التقويم بيعرضه، وبنفس
+   بتقرا الـVEVENT وتخليهم مواعيد في الإدارة نفسها — بنفس الشكل اللي التقويم بيعرضه، وبنفس
    تنبيه الموعد اللي اتعمل في 0.1.16. */
 /* >>> ics-core */
 /* the ICS reader lives in src/data/ics.ts */
@@ -62,7 +62,7 @@ function feeds(){ if(!Array.isArray(goals.feeds)) goals.feeds=[]; return goals.f
 function feedById(id){ return feeds().filter(function(f){return f&&f.id===id})[0]||null }
 function feedLabel(id){ var f=feedById(id); return f?(f.name||'تقويم'):'' }
 /* رابط Moodle بتصدير «user/monthnow» بيرجع فاضي؛ «all/recentupcoming» بيرجع التقويم كله */
-/* مواعيد المصدر بتتحفظ كسجلات يومي نفسها، فبتظهر في التقويم وبتنبّه زي أي موعد */
+/* مواعيد المصدر بتتحفظ كسجلات الإدارة نفسها، فبتظهر في التقويم وبتنبّه زي أي موعد */
 /* the feed store lives in src/data/feeds.ts */
 var FEED_STORE = FEED.feedStore({ get days(){ return days }, get goals(){ return goals }, key:key, editDay:editDay, commit:commit, render:render, toast:toast, get ui(){ return ui }, icsParse:icsParse, feedFetch:feedFetch, feedMoodleFix:feedMoodleFix, feedErr:feedErr, feedEvId:feedEvId, feedHost:feedHost, feeds:feeds, feedById:feedById });
 function feedApply(fid,list){ return FEED_STORE.feedApply(fid,list) }
@@ -78,7 +78,7 @@ function feedAuto(){ return FEED_STORE.feedAuto() }
 /* the import page lives in src/screens/feedsview.ts */
 var FEEDSVIEW = FEEDSVIEWX.feedsPage({ feeds:function(){ return feeds() }, esc:esc, agoTxt:function(ms){ return agoTxt(ms) } });
 function feedsView(){ return FEEDSVIEW.feedsView() }
-/* the day's list: the phone's own events plus the ones يومي recorded, minus any that are
+/* the day's list: the phone's own events plus the ones الإدارة recorded, minus any that are
    both (same phone event id), sorted by start time */
 function calAll(k){
   var out=[], byPid={}, gone={};
@@ -123,7 +123,7 @@ function calEvClose(){ return CALPAGE.calEvClose() }
 function calEvFind(a){ return CALPAGE.calEvFind(a) }
 function calEvOpen(a,dur?){ return CALPAGE.calEvOpen(a,dur) }
 /* tapping an event opens it prefilled: saving changes that appointment, deleting removes it.
-   It may be a phone-calendar event, a record يومي keeps (web too), or both. */
+   It may be a phone-calendar event, a record الإدارة keeps (web too), or both. */
 var calEvUI=null;
 
 

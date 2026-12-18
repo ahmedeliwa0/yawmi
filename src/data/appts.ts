@@ -1,4 +1,4 @@
-/* An appointment as يومي's own day record: reading it back, marking it deleted on the web,
+/* An appointment as الإدارة's own day record: reading it back, marking it deleted on the web,
    bringing the phone's copy in line, saving, dropping, the notification permission ask, and
    opening the calendar on one appointment. */
 
@@ -64,11 +64,11 @@ function apptNotify(){
     s=s||{};
     if(first){ try{ localStorage.setItem('yawmi.appt.asked','1') }catch(e){} }
     if(s.notif===false){
-      P.toast('الإشعارات مقفولة ليومي — الموعد مش هينبّهك. الإعدادات › التطبيقات › يومي › الإشعارات');
+      P.toast('الإشعارات مقفولة للإدارة — الموعد مش هينبّهك. الإعدادات › التطبيقات › الإدارة › الإشعارات');
       return;
     }
     if(s.exact===false){
-      if(first&&confirm('عشان التنبيه يجي في ميعاد الموعد بالظبط، لازم تسمح لـ يومي بـ«المنبهات والتذكيرات». أفتحلك الإعدادات؟'))
+      if(first&&confirm('عشان التنبيه يجي في ميعاد الموعد بالظبط، لازم تسمح للإدارة بـ«المنبهات والتذكيرات». أفتحلك الإعدادات؟'))
         window.YawmiNotify.openSettings();
       else if(!first) P.toast('المنبّه الدقيق مقفول — التنبيه ممكن يتأخر شوية');
     }

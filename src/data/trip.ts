@@ -52,13 +52,13 @@ export function tStatus(D: TripDeps, cb?){
 }
 export function tReadDiag(D: TripDeps){
   var s=tDiag(D), w='', hint='';
-  if(s.fine===false&&s.coarse===true) w='يومي مسموح له بالموقع التقريبي بس — خليه «دقيق» من إعدادات الموقع.';
-  else if(s.fine===false&&s.coarse===false) w='يومي مش مسموح له بالموقع — من إعدادات التطبيقات › يومي › الأذونات › الموقع.';
+  if(s.fine===false&&s.coarse===true) w='الإدارة مسموح له بالموقع التقريبي بس — خليه «دقيق» من إعدادات الموقع.';
+  else if(s.fine===false&&s.coarse===false) w='الإدارة مش مسموح له بالموقع — من إعدادات التطبيقات › الإدارة › الأذونات › الموقع.';
   else if(s.gpsOn===false&&s.netOn===false) w='الموقع مقفول من إعدادات الفون — مفيش قياس خالص.';
   else if(s.running&&s.subs===0&&!(s.startedAt&&Date.now()-s.startedAt<6000)) w='الفون مقالش للقياس يبدأ ('+(s.provErr||'مفيش اشتراك')+').';
   if(!w){
-    if(s.bg===false) hint='لو الشاشة قفلت القياس ممكن يقف — من إعدادات الموقع اختار «السماح دائماً» ليومي.';
-    else if(s.batteryOk===false) hint='لو الفون بيوفّر بطارية جامد ممكن يوقف القياس — خلي يومي «بدون قيود».';
+    if(s.bg===false) hint='لو الشاشة قفلت القياس ممكن يقف — من إعدادات الموقع اختار «السماح دائماً» للإدارة.';
+    else if(s.batteryOk===false) hint='لو الفون بيوفّر بطارية جامد ممكن يوقف القياس — خلي الإدارة «بدون قيود».';
   }
   D.TRIP.warn=w; D.TRIP.hint=hint;
 }
@@ -68,7 +68,7 @@ export function tZeroWhy(D: TripDeps){
   var fixes=+s.fixes||0, rej=+s.rej||0, best=+s.best||0;
   if(!fixes&&!s.running&&!s.subs) return 'القياس مقامش أصلاً.';
   if(!fixes&&!s.subs) return 'الفون مقالش للقياس يبدأ'+(s.provErr?(' ('+s.provErr+')'):'')+'.';
-  if(!fixes) return 'مفيش ولا إشارة GPS وصلت — اتأكد إن الموقع مفتوح وإن يومي مسموح له بيه.';
+  if(!fixes) return 'مفيش ولا إشارة GPS وصلت — اتأكد إن الموقع مفتوح وإن الإدارة مسموح له بيه.';
   if(rej>=fixes) return 'الإشارة كانت ضعيفة: '+fixes+' إشارة وكلها مرفوضة'+(best?(' (أحسن دقة '+Math.round(best)+' م)'):'')+'.';
   return 'وصلت '+fixes+' إشارة بس المسافة فضلت صفر.';
 }

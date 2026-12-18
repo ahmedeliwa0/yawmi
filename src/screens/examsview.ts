@@ -77,7 +77,7 @@ function xForm(): string {
     '<button class="btn" style="flex:1" data-act="xaddclose">إلغاء</button>' +
     (cur ? '<button class="btn" style="color:var(--danger)" data-act="xdel" data-arg="' + P.esc(cur.id) + '">احذف</button>' : '') +
     '</div>' +
-    '<div class="muted" style="font-size:12px;margin-top:8px">الامتحان بيتحفظ في يومي وبيظهر في التقويم في يومه.</div></div>';
+    '<div class="muted" style="font-size:12px;margin-top:8px">الامتحان بيتحفظ في الإدارة وبيظهر في التقويم في يومه.</div></div>';
   return h;
 }
 function examsView(): string {

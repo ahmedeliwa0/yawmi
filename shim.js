@@ -38,7 +38,7 @@ var fb, auth, fs, ready=new Promise(function(ok){
       l.className='login-screen';
       var lastE=''; try{ lastE=localStorage.getItem('yawmi.lastEmail')||'' }catch(e){}
       function ea(v){return String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
-      l.innerHTML='<div class="card login-card"><div class="login-title">يومي</div>'
+      l.innerHTML='<div class="card login-card"><div class="login-title">الإدارة</div>'
         +'<form id="lgF" action="#" method="post" autocomplete="on" novalidate>'
         +'<input id="lgE" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="البريد الإلكتروني" value="'+ea(lastE)+'">'
         +'<input id="lgP" name="password" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="كلمة السر">'

@@ -1735,7 +1735,7 @@ function shareLine(D, f, it) {
 function shareBuild(D) {
   var chosen = SHARE_SEC.filter(function(x) {
     return D.on[x[0]];
-  }), tk = D.todayKey(), out = { app: "يومي", exportedAt: (/* @__PURE__ */ new Date()).toISOString(), upTo: tk, sections: chosen.map(function(x) {
+  }), tk = D.todayKey(), out = { app: "الإدارة", exportedAt: (/* @__PURE__ */ new Date()).toISOString(), upTo: tk, sections: chosen.map(function(x) {
     return x[0];
   }), days: {} };
   var fields = {}, lines = [], keys = Object.keys(D.days).filter(function(k) {
@@ -1746,7 +1746,7 @@ function shareBuild(D) {
       fields[f] = x[0];
     });
   });
-  lines.push("بيانات يومي لحد " + tk, "اتصدّرت: " + (/* @__PURE__ */ new Date()).toLocaleString("ar-EG"), "الأقسام: " + chosen.map(function(x) {
+  lines.push("بيانات الإدارة لحد " + tk, "اتصدّرت: " + (/* @__PURE__ */ new Date()).toLocaleString("ar-EG"), "الأقسام: " + chosen.map(function(x) {
     return x[1];
   }).join("، "), "");
   keys.forEach(function(k) {
@@ -1858,7 +1858,7 @@ function shareGo(D) {
   };
   try {
     if (navigator.canShare && navigator.canShare({ files })) {
-      navigator.share({ files, title: "بيانات يومي لحد " + tk }).then(done).catch(function(er) {
+      navigator.share({ files, title: "بيانات الإدارة لحد " + tk }).then(done).catch(function(er) {
         if (er && er.name === "AbortError") return;
         dl();
       });
@@ -2032,7 +2032,7 @@ function dayView(P) {
     h += '<div class="card"><div class="datenav">' + '<button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">›</button>'.replace("dnext", "dprev") + '<div class="t"><b>' + P.longDate(k) + "</b><span>" + (isToday ? "النهارده" : "") + '&nbsp;</span></div><button class="icon-btn" data-act="dnext" aria-label="اليوم اللي بعده">‹</button></div>' + (isToday ? "" : '<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="dtoday">ارجع للنهارده</button></div>') + "</div>";
     var hNav = h;
     h = "";
-    hNav += '<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر يومي"><span class="cb-i" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.3-3.3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h.1m3.4 0h.1m3.4 0h.1"/></svg></span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
+    hNav += '<button class="card cmdbar" data-act="cmdopen" aria-label="أوامر الإدارة"><span class="cb-i" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.3-3.3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h.1m3.4 0h.1m3.4 0h.1"/></svg></span><span class="cb-t">اكتبلي أمرك… «بكره ٥ العصر دكتور»</span></button>';
     var sc = m.tracked ? Math.round(m.score) : 0;
     h += '<div class="card"><div class="score-head"><div class="big num">' + sc + '<small>%</small></div><div><div class="lvl">' + (m.tracked ? P.lvl(m.score) : "لسه ما بدأتش") + '</div><div class="muted" style="font-size:13px;margin-top:4px">درجة اليوم (مهام + صلاة)</div></div></div>' + P.dayMeters(m, d) + "</div>";
     var pSum = h;
@@ -2598,7 +2598,7 @@ function feedsPage(P) {
     } else {
       h += '<div class="card"><div class="empty">مفيش تقويم مستورد لسه.</div></div>';
     }
-    h += '<div class="card"><div class="muted" style="font-size:12px">مواعيد المستورد بتتحدّث من المصدر كل ما تفتح التطبيق، وأي تعديل عليها في يومي بيرجع زي ما هو في المصدر. حذف التقويم بيشيل مواعيده كلها مرة واحدة.</div></div>';
+    h += '<div class="card"><div class="muted" style="font-size:12px">مواعيد المستورد بتتحدّث من المصدر كل ما تفتح التطبيق، وأي تعديل عليها في الإدارة بيرجع زي ما هو في المصدر. حذف التقويم بيشيل مواعيده كلها مرة واحدة.</div></div>';
     h += "</div>";
     return h;
   }
@@ -2649,7 +2649,7 @@ function examsPage(P) {
     var dk = cur ? P.key(/* @__PURE__ */ new Date(+cur.s)) : tk;
     var s1 = cur ? P.p2((/* @__PURE__ */ new Date(+cur.s)).getHours()) + ":" + P.p2((/* @__PURE__ */ new Date(+cur.s)).getMinutes()) : "09:00";
     var e1 = cur ? P.p2((/* @__PURE__ */ new Date(+cur.e)).getHours()) + ":" + P.p2((/* @__PURE__ */ new Date(+cur.e)).getMinutes()) : "11:00";
-    var h = '<div class="card"><h2>' + (cur ? "عدّل الامتحان" : "امتحان جديد") + "<small>" + P.esc(P.longDate(dk)) + '</small></h2><label class="field-label" for="xN">المادة</label><input type="text" id="xN" value="' + P.esc(cur ? cur.n : "") + '" placeholder="مثال: الرياضيات (0)" data-enter="xsave" autocomplete="off"><div class="row" style="gap:8px;margin-top:10px"><div style="flex:1 1 130px"><label class="field-label" for="xD">اليوم</label><input type="date" id="xD" value="' + P.esc(dk) + '"></div><div style="flex:1 1 80px"><label class="field-label" for="xS">من</label><input type="time" id="xS" value="' + P.esc(s1) + '"></div><div style="flex:1 1 80px"><label class="field-label" for="xE">لـ</label><input type="time" id="xE" value="' + P.esc(e1) + '"></div></div><label class="field-label" for="xL" style="margin-top:10px">المكان (اختياري)</label><input type="text" id="xL" value="' + P.esc(cur ? cur.loc || "" : "") + '" placeholder="مثال: قاعة 3" autocomplete="off"><div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="xsave">حفظ</button><button class="btn" style="flex:1" data-act="xaddclose">إلغاء</button>' + (cur ? '<button class="btn" style="color:var(--danger)" data-act="xdel" data-arg="' + P.esc(cur.id) + '">احذف</button>' : "") + '</div><div class="muted" style="font-size:12px;margin-top:8px">الامتحان بيتحفظ في يومي وبيظهر في التقويم في يومه.</div></div>';
+    var h = '<div class="card"><h2>' + (cur ? "عدّل الامتحان" : "امتحان جديد") + "<small>" + P.esc(P.longDate(dk)) + '</small></h2><label class="field-label" for="xN">المادة</label><input type="text" id="xN" value="' + P.esc(cur ? cur.n : "") + '" placeholder="مثال: الرياضيات (0)" data-enter="xsave" autocomplete="off"><div class="row" style="gap:8px;margin-top:10px"><div style="flex:1 1 130px"><label class="field-label" for="xD">اليوم</label><input type="date" id="xD" value="' + P.esc(dk) + '"></div><div style="flex:1 1 80px"><label class="field-label" for="xS">من</label><input type="time" id="xS" value="' + P.esc(s1) + '"></div><div style="flex:1 1 80px"><label class="field-label" for="xE">لـ</label><input type="time" id="xE" value="' + P.esc(e1) + '"></div></div><label class="field-label" for="xL" style="margin-top:10px">المكان (اختياري)</label><input type="text" id="xL" value="' + P.esc(cur ? cur.loc || "" : "") + '" placeholder="مثال: قاعة 3" autocomplete="off"><div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" style="flex:1" data-act="xsave">حفظ</button><button class="btn" style="flex:1" data-act="xaddclose">إلغاء</button>' + (cur ? '<button class="btn" style="color:var(--danger)" data-act="xdel" data-arg="' + P.esc(cur.id) + '">احذف</button>' : "") + '</div><div class="muted" style="font-size:12px;margin-top:8px">الامتحان بيتحفظ في الإدارة وبيظهر في التقويم في يومه.</div></div>';
     return h;
   }
   function examsView() {
@@ -3083,10 +3083,10 @@ function usageView(P) {
     var h = "";
     if (st.mode === "loading") return '<div class="muted" style="font-size:13px">بجيب البيانات…</div>';
     if (st.mode === "web") {
-      return '<div style="font-size:14px;line-height:1.8">سجل استخدام التطبيقات بيجي من أندرويد نفسه، فالشاشة دي بتشتغل في تطبيق يومي على الموبايل بس. على الموقع مفيش وصول للسجل ده.</div>';
+      return '<div style="font-size:14px;line-height:1.8">سجل استخدام التطبيقات بيجي من أندرويد نفسه، فالشاشة دي بتشتغل في تطبيق الإدارة على الموبايل بس. على الموقع مفيش وصول للسجل ده.</div>';
     }
     if (st.mode === "need") {
-      return '<div style="font-size:14px;line-height:1.8">عشان تشوف قعدت قد إيه على كل تطبيق، أندرويد لازم يسمح لـ يومي بـ«الوصول للاستخدام». الإذن ده مش بيتاخد من جوه التطبيق ومفيش رسالة بتوافق عليها — بتفتح إعدادات أندرويد وتفعّله بنفسك.</div><div class="muted" style="font-size:12.5px;line-height:1.7;margin-top:10px">الإعدادات › التطبيقات › الوصول الخاص › الوصول للاستخدام › يومي › فعّلها.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn primary" data-act="usageopen">افتح إعدادات الصلاحية</button><button class="btn" data-act="usagerefresh">فعّلتها، حدّث</button></div>';
+      return '<div style="font-size:14px;line-height:1.8">عشان تشوف قعدت قد إيه على كل تطبيق، أندرويد لازم يسمح للإدارة بـ«الوصول للاستخدام». الإذن ده مش بيتاخد من جوه التطبيق ومفيش رسالة بتوافق عليها — بتفتح إعدادات أندرويد وتفعّله بنفسك.</div><div class="muted" style="font-size:12.5px;line-height:1.7;margin-top:10px">الإعدادات › التطبيقات › الوصول الخاص › الوصول للاستخدام › الإدارة › فعّلها.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn primary" data-act="usageopen">افتح إعدادات الصلاحية</button><button class="btn" data-act="usagerefresh">فعّلتها، حدّث</button></div>';
     }
     if (st.mode === "err") {
       return '<div style="font-size:14px;line-height:1.8">مش قادر أقرا سجل الاستخدام دلوقتي' + (st.err ? ": " + P.esc(st.err) : ".") + '</div><div style="margin-top:14px"><button class="btn" data-act="usagerefresh">جرّب تاني</button></div>';
@@ -3978,7 +3978,7 @@ function cmdBar(D) {
     box.id = "cmdPage";
     box.className = "chatpg";
     box.setAttribute("dir", "rtl");
-    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">' + lineIcon('<path d="m6 6 12 12M18 6 6 18"/>') + '</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">' + lineIcon('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>') + '</button></div><div class="thread" id="cmdThread"></div><div class="chatbar"><div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
+    box.innerHTML = '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">' + lineIcon('<path d="m6 6 12 12M18 6 6 18"/>') + '</button><div class="tt">الإدارة</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">' + lineIcon('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>') + '</button></div><div class="thread" id="cmdThread"></div><div class="chatbar"><div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea><button class="btn primary" data-act="cmdsend">نفّذ</button>' + mic + "</div></div>";
     document.body.appendChild(box);
     const field = box.querySelector("#cmdIn");
     const thread = box.querySelector("#cmdThread");
@@ -5198,11 +5198,11 @@ function appointments(P) {
         }
       }
       if (s.notif === false) {
-        P.toast("الإشعارات مقفولة ليومي — الموعد مش هينبّهك. الإعدادات › التطبيقات › يومي › الإشعارات");
+        P.toast("الإشعارات مقفولة للإدارة — الموعد مش هينبّهك. الإعدادات › التطبيقات › الإدارة › الإشعارات");
         return;
       }
       if (s.exact === false) {
-        if (first && confirm("عشان التنبيه يجي في ميعاد الموعد بالظبط، لازم تسمح لـ يومي بـ«المنبهات والتذكيرات». أفتحلك الإعدادات؟"))
+        if (first && confirm("عشان التنبيه يجي في ميعاد الموعد بالظبط، لازم تسمح للإدارة بـ«المنبهات والتذكيرات». أفتحلك الإعدادات؟"))
           window.YawmiNotify.openSettings();
         else if (!first) P.toast("المنبّه الدقيق مقفول — التنبيه ممكن يتأخر شوية");
       }
@@ -5518,13 +5518,13 @@ function tStatus(D, cb) {
 }
 function tReadDiag(D) {
   var s = tDiag(D), w = "", hint = "";
-  if (s.fine === false && s.coarse === true) w = "يومي مسموح له بالموقع التقريبي بس — خليه «دقيق» من إعدادات الموقع.";
-  else if (s.fine === false && s.coarse === false) w = "يومي مش مسموح له بالموقع — من إعدادات التطبيقات › يومي › الأذونات › الموقع.";
+  if (s.fine === false && s.coarse === true) w = "الإدارة مسموح له بالموقع التقريبي بس — خليه «دقيق» من إعدادات الموقع.";
+  else if (s.fine === false && s.coarse === false) w = "الإدارة مش مسموح له بالموقع — من إعدادات التطبيقات › الإدارة › الأذونات › الموقع.";
   else if (s.gpsOn === false && s.netOn === false) w = "الموقع مقفول من إعدادات الفون — مفيش قياس خالص.";
   else if (s.running && s.subs === 0 && !(s.startedAt && Date.now() - s.startedAt < 6e3)) w = "الفون مقالش للقياس يبدأ (" + (s.provErr || "مفيش اشتراك") + ").";
   if (!w) {
-    if (s.bg === false) hint = "لو الشاشة قفلت القياس ممكن يقف — من إعدادات الموقع اختار «السماح دائماً» ليومي.";
-    else if (s.batteryOk === false) hint = "لو الفون بيوفّر بطارية جامد ممكن يوقف القياس — خلي يومي «بدون قيود».";
+    if (s.bg === false) hint = "لو الشاشة قفلت القياس ممكن يقف — من إعدادات الموقع اختار «السماح دائماً» للإدارة.";
+    else if (s.batteryOk === false) hint = "لو الفون بيوفّر بطارية جامد ممكن يوقف القياس — خلي الإدارة «بدون قيود».";
   }
   D.TRIP.warn = w;
   D.TRIP.hint = hint;
@@ -5534,7 +5534,7 @@ function tZeroWhy(D) {
   var fixes = +s.fixes || 0, rej = +s.rej || 0, best = +s.best || 0;
   if (!fixes && !s.running && !s.subs) return "القياس مقامش أصلاً.";
   if (!fixes && !s.subs) return "الفون مقالش للقياس يبدأ" + (s.provErr ? " (" + s.provErr + ")" : "") + ".";
-  if (!fixes) return "مفيش ولا إشارة GPS وصلت — اتأكد إن الموقع مفتوح وإن يومي مسموح له بيه.";
+  if (!fixes) return "مفيش ولا إشارة GPS وصلت — اتأكد إن الموقع مفتوح وإن الإدارة مسموح له بيه.";
   if (rej >= fixes) return "الإشارة كانت ضعيفة: " + fixes + " إشارة وكلها مرفوضة" + (best ? " (أحسن دقة " + Math.round(best) + " م)" : "") + ".";
   return "وصلت " + fixes + " إشارة بس المسافة فضلت صفر.";
 }
@@ -5874,7 +5874,7 @@ function calendarPage(P) {
       }).join("") + "</span></button>";
     });
     h += "</div>";
-    if (!P.calNative()) h += '<div class="calnote">تقويم الموبايل بيظهر جوه تطبيق أندرويد بس. اللي هنا مواعيد يومي.</div>';
+    if (!P.calNative()) h += '<div class="calnote">تقويم الموبايل بيظهر جوه تطبيق أندرويد بس. اللي هنا مواعيد الإدارة.</div>';
     else if (P.CAL.err) h += '<div class="calnote">' + P.esc(P.CAL.err) + "</div>";
     h += "</div>";
     h += '<div class="card calday"><h2>' + P.longDate(sel) + "</h2>";
@@ -5884,7 +5884,7 @@ function calendarPage(P) {
       return '<li data-act="calev" data-arg="' + P.esc(String(e.eventId || "")) + "|" + (+e.begin || 0) + "|" + P.esc(e.recId || "") + "|" + P.esc(e.recDay || "") + '"><span class="tx"><span class="l1"><span class="cdot" style="background:' + P.esc(e.color || "var(--accent)") + '"></span><b>' + P.esc(e.title) + '</b><small class="num">' + P.calTime(e) + "</small></span>" + (mt ? '<em class="l2">' + mt + "</em>" : "") + "</span></li>";
     }).join("") + "</ul>";
     else if (P.calNative() && P.CAL.granted) h += '<div class="empty">' + (P.CAL.busy ? "بنجيب مواعيد اليوم…" : "مفيش مواعيد في اليوم ده.") + "</div>";
-    h += '<div class="own-h">مواعيد يومي · توقيت مطاي</div><ul class="list calev">' + P.calOwnTimes(sel).map(function(o) {
+    h += '<div class="own-h">مواعيد الإدارة · توقيت مطاي</div><ul class="list calev">' + P.calOwnTimes(sel).map(function(o) {
       return '<li><span class="tx"><span class="l1"><span class="cdot" style="background:var(--accent)"></span><b>' + P.esc(o.n) + '</b><small class="num">' + P.pf(o.t) + "</small></span></span></li>";
     }).join("") + "</ul></div>";
     h += '<button class="card mcard" data-act="tab" data-arg="exams"><span class="mc-h"><span class="fold-t"><b>الامتحانات</b><small class="num">' + P.esc(P.examsLabel() || "") + '</small></span><i class="chev" aria-hidden="true">‹</i></span><span class="fold-pv">جدول الامتحانات كله في مكان واحد</span></button>';
@@ -5892,7 +5892,7 @@ function calendarPage(P) {
     if (!P.calNative()) {
       h += '<div class="card"><div class="muted" style="font-size:13px">إضافة موعد للتقويم متاحة في تطبيق أندرويد.</div></div>';
     } else if (!P.CAL.granted) {
-      h += '<div class="card"><b style="font-size:16px">محتاجين إذن التقويم</b><div class="muted" style="font-size:13px;margin-top:6px">يومي بيقرا مواعيد فونك ويعرضها هنا، ويقدر يضيف موعد جديد. مفيش حاجة بتطلع من الفون.</div><button class="btn primary" data-act="calask" style="margin-top:12px;width:100%">' + (P.CAL.asked ? "جرّب تسمح تاني" : "اسمح بالتقويم") + '</button><div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › يومي › الأذونات › التقويم.</div></div>';
+      h += '<div class="card"><b style="font-size:16px">محتاجين إذن التقويم</b><div class="muted" style="font-size:13px;margin-top:6px">الإدارة بيقرا مواعيد فونك ويعرضها هنا، ويقدر يضيف موعد جديد. مفيش حاجة بتطلع من الفون.</div><button class="btn primary" data-act="calask" style="margin-top:12px;width:100%">' + (P.CAL.asked ? "جرّب تسمح تاني" : "اسمح بالتقويم") + '</button><div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › الإدارة › الأذونات › التقويم.</div></div>';
     } else if (P.CAL.add) {
       var nn = /* @__PURE__ */ new Date(), hh = nn.getHours(), mm2 = nn.getMinutes() >= 30 ? 30 : 0;
       var defT = P.p2(Math.min(23, hh + 1)) + ":" + P.p2(mm2), tg = P.calTarget();
@@ -5955,7 +5955,7 @@ function calendarPage(P) {
     } else {
       h += '<div class="muted" style="font-size:13px">موعد طوال اليوم: تقدر تغيّر اسمه أو تحذفه.</div>';
     }
-    h += '<div class="muted" style="font-size:13px">التقويم: ' + P.esc(c ? P.calLabel(c) : "يومي") + "</div>" + (rec && rec.feed ? '<div class="muted" style="font-size:12px">مستورد من: ' + P.esc(P.feedLabel(rec.feed) || "تقويم") + "</div>" : "") + (P.calNative() ? "" : '<div class="muted" style="font-size:12px">التعديل هنا في يومي، وبيتزامن مع تقويم الفون أول ما تفتح التطبيق.</div>') + '<div class="acts"><button class="btn primary" data-act="calevsave">حفظ</button><button class="btn" data-act="calevcancel">إلغاء</button><button class="btn" data-act="calevdel" style="color:var(--danger)">احذف</button></div>';
+    h += '<div class="muted" style="font-size:13px">التقويم: ' + P.esc(c ? P.calLabel(c) : "الإدارة") + "</div>" + (rec && rec.feed ? '<div class="muted" style="font-size:12px">مستورد من: ' + P.esc(P.feedLabel(rec.feed) || "تقويم") + "</div>" : "") + (P.calNative() ? "" : '<div class="muted" style="font-size:12px">التعديل هنا في الإدارة، وبيتزامن مع تقويم الفون أول ما تفتح التطبيق.</div>') + '<div class="acts"><button class="btn primary" data-act="calevsave">حفظ</button><button class="btn" data-act="calevcancel">إلغاء</button><button class="btn" data-act="calevdel" style="color:var(--danger)">احذف</button></div>';
     var box = document.createElement("div");
     box.id = "calBox";
     box.className = "edb";
@@ -6485,8 +6485,8 @@ function navActions(D) {
     gomoments: function() {
       D.setTab("moments");
     },
-    /* مذاكرة: تطبيق الدراسة المنفصل. جوه الغلاف بيفتح في نفس الشاشة (والرجوع بيرجع ليومي)،
-       وبره الغلاف بيفتح في تاب جديد عشان يومي يفضل مفتوح. */
+    /* مذاكرة: تطبيق الدراسة المنفصل. جوه الغلاف بيفتح في نفس الشاشة (والرجوع بيرجع للإدارة)،
+       وبره الغلاف بيفتح في تاب جديد عشان الإدارة يفضل مفتوح. */
     gostudy: function() {
       var C0 = window.Capacitor;
       var nat = !!(C0 && C0.isNativePlatform && C0.isNativePlatform());
@@ -6656,7 +6656,7 @@ function calEvActions(D) {
         window.YawmiCal.update({ eventId, title: t, begin: cur.allDay ? null : beg, end: cur.allDay ? null : end }).then(function() {
           done("اتعدل الموعد");
         }).catch(function() {
-          if (recId) done("اتحفظ في يومي، وتقويم الفون رفض التعديل");
+          if (recId) done("اتحفظ في الإدارة، وتقويم الفون رفض التعديل");
           else D.toast("التقويم رفض التعديل");
         });
       } else done("اتعدل الموعد");
@@ -6678,7 +6678,7 @@ function calEvActions(D) {
         }).catch(function() {
           if (recId) {
             D.evMarkDel(dk, recId);
-            done("اتشال من يومي، وتقويم الفون رفض الحذف");
+            done("اتشال من الإدارة، وتقويم الفون رفض الحذف");
           } else D.toast("التقويم رفض الحذف");
         });
       } else {
@@ -6883,7 +6883,7 @@ function settingsActions(D) {
         alert("فيه " + n + " تعديل لسه مترفعوش. استنى لحد ما المزامنة تخلص قبل ما تمسح بيانات الجهاز.");
         return;
       }
-      if (!confirm("مسح بيانات يومي من الجهاز؟\n\nهيتشال كل حاجة محفوظة على الموبايل: الأيام والأهداف والمصروفات والصور. اللي متزامن مع حسابك هيرجع لما تدخل تاني.")) return;
+      if (!confirm("مسح بيانات الإدارة من الجهاز؟\n\nهيتشال كل حاجة محفوظة على الموبايل: الأيام والأهداف والمصروفات والصور. اللي متزامن مع حسابك هيرجع لما تدخل تاني.")) return;
       if (!confirm("متأكد؟ الحذف من الجهاز مش بيترجع.")) return;
       try {
         Object.keys(localStorage).forEach(function(k) {
@@ -7609,7 +7609,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.125" };
+  var APP_VER = { name: "0.1.126" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -10321,7 +10321,7 @@ function campActions(P) {
       return;
     }
     if (!o || typeof o !== "object" || o.app !== "yawmi" || !o.days || typeof o.days !== "object") {
-      toast("الملف مش نسخة من يومي");
+      toast("الملف مش نسخة من الإدارة");
       return;
     }
     var nd = 0, nm = 0, ng = 0;

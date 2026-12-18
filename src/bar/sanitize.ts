@@ -30,7 +30,7 @@ export function cmdSanTime(x: any): { h: number; mi: number } | null {
   if (h > 23 || mi > 59) return null;
   return { h: h, mi: mi };
 }
-/* أي أمر راجع من برّه بيتفلتر هنا قبل ما يلمس بيانات يومي */
+/* أي أمر راجع من برّه بيتفلتر هنا قبل ما يلمس بيانات الإدارة */
 export function cmdSanOld(j: any, D: SanDeps): any {
   if (!j || typeof j !== 'object') return null;
   var it = String(j.intent || '');

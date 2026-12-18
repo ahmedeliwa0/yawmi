@@ -44,10 +44,10 @@ export function shareLine(D: ShareDeps, f, it) {
   return JSON.stringify(it);
 }
 export function shareBuild(D: ShareDeps) {
-  var chosen = SHARE_SEC.filter(function (x) { return D.on[x[0]] }), tk = D.todayKey(), out: any = { app: 'يومي', exportedAt: new Date().toISOString(), upTo: tk, sections: chosen.map(function (x) { return x[0] }), days: {} };
+  var chosen = SHARE_SEC.filter(function (x) { return D.on[x[0]] }), tk = D.todayKey(), out: any = { app: 'الإدارة', exportedAt: new Date().toISOString(), upTo: tk, sections: chosen.map(function (x) { return x[0] }), days: {} };
   var fields = {}, lines = [], keys = Object.keys(D.days).filter(function (k) { return k <= tk }).sort(), i, j, c;
   chosen.forEach(function (x) { x[2].forEach(function (f) { fields[f] = x[0] }) });
-  lines.push('بيانات يومي لحد ' + tk, 'اتصدّرت: ' + new Date().toLocaleString('ar-EG'), 'الأقسام: ' + chosen.map(function (x) { return x[1] }).join('، '), '');
+  lines.push('بيانات الإدارة لحد ' + tk, 'اتصدّرت: ' + new Date().toLocaleString('ar-EG'), 'الأقسام: ' + chosen.map(function (x) { return x[1] }).join('، '), '');
   keys.forEach(function (k) {
     var d = D.days[k] || {}, rec = {}, ls = [];
     Object.keys(fields).forEach(function (f) {
@@ -93,7 +93,7 @@ export function shareGo(D: ShareDeps) {
     D.toast('نزّلت الملفين'); shareClose(D);
   };
   try {
-    if (navigator.canShare && navigator.canShare({ files: files })) { navigator.share({ files: files, title: 'بيانات يومي لحد ' + tk }).then(done).catch(function (er) { if (er && er.name === 'AbortError') return; dl() }); return }
+    if (navigator.canShare && navigator.canShare({ files: files })) { navigator.share({ files: files, title: 'بيانات الإدارة لحد ' + tk }).then(done).catch(function (er) { if (er && er.name === 'AbortError') return; dl() }); return }
   } catch (er) {}
   dl();
 }

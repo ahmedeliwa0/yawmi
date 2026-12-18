@@ -53,7 +53,7 @@ function calView(){
       ev.slice(0,3).map(function(e){return '<i style="background:'+P.esc(e.color||'var(--accent)')+'"></i>'}).join('')+'</span></button>';
   });
   h+='</div>';
-  if(!P.calNative()) h+='<div class="calnote">تقويم الموبايل بيظهر جوه تطبيق أندرويد بس. اللي هنا مواعيد يومي.</div>';
+  if(!P.calNative()) h+='<div class="calnote">تقويم الموبايل بيظهر جوه تطبيق أندرويد بس. اللي هنا مواعيد الإدارة.</div>';
   else if(P.CAL.err) h+='<div class="calnote">'+P.esc(P.CAL.err)+'</div>';
   h+='</div>';
 
@@ -65,7 +65,7 @@ function calView(){
     return '<li data-act="calev" data-arg="'+P.esc(String(e.eventId||''))+'|'+(+e.begin||0)+'|'+P.esc(e.recId||'')+'|'+P.esc(e.recDay||'')+'"><span class="tx"><span class="l1"><span class="cdot" style="background:'+P.esc(e.color||'var(--accent)')+'"></span><b>'+P.esc(e.title)+'</b><small class="num">'+P.calTime(e)+'</small></span>'+(mt?'<em class="l2">'+mt+'</em>':'')+'</span></li>';
   }).join('')+'</ul>';
   else if(P.calNative()&&P.CAL.granted) h+='<div class="empty">'+(P.CAL.busy?'بنجيب مواعيد اليوم…':'مفيش مواعيد في اليوم ده.')+'</div>';
-  h+='<div class="own-h">مواعيد يومي · توقيت مطاي</div><ul class="list calev">'+P.calOwnTimes(sel).map(function(o){
+  h+='<div class="own-h">مواعيد الإدارة · توقيت مطاي</div><ul class="list calev">'+P.calOwnTimes(sel).map(function(o){
     return '<li><span class="tx"><span class="l1"><span class="cdot" style="background:var(--accent)"></span><b>'+P.esc(o.n)+'</b><small class="num">'+P.pf(o.t)+'</small></span></span></li>';
   }).join('')+'</ul></div>';
 
@@ -80,9 +80,9 @@ function calView(){
     h+='<div class="card"><div class="muted" style="font-size:13px">إضافة موعد للتقويم متاحة في تطبيق أندرويد.</div></div>';
   }else if(!P.CAL.granted){
     h+='<div class="card"><b style="font-size:16px">محتاجين إذن التقويم</b>'+
-      '<div class="muted" style="font-size:13px;margin-top:6px">يومي بيقرا مواعيد فونك ويعرضها هنا، ويقدر يضيف موعد جديد. مفيش حاجة بتطلع من الفون.</div>'+
+      '<div class="muted" style="font-size:13px;margin-top:6px">الإدارة بيقرا مواعيد فونك ويعرضها هنا، ويقدر يضيف موعد جديد. مفيش حاجة بتطلع من الفون.</div>'+
       '<button class="btn primary" data-act="calask" style="margin-top:12px;width:100%">'+(P.CAL.asked?'جرّب تسمح تاني':'اسمح بالتقويم')+'</button>'+
-      '<div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › يومي › الأذونات › التقويم.</div></div>';
+      '<div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › الإدارة › الأذونات › التقويم.</div></div>';
   }else if(P.CAL.add){
     var nn=new Date(), hh=nn.getHours(), mm2=nn.getMinutes()>=30?30:0;
     var defT=P.p2(Math.min(23,hh+1))+':'+P.p2(mm2), tg=P.calTarget();
@@ -113,7 +113,7 @@ function calEvFind(a){
 }
 function calEvOpen(a,dur){
   var f=calEvFind(a); if(!f) return;
-  /* a browser cannot reach the phone's calendar: there an appointment opens only when يومي has
+  /* a browser cannot reach the phone's calendar: there an appointment opens only when الإدارة has
      its own record of it, and saving changes that record */
   if(!f.rec&&!P.calNative()) return;
   var inst=f.inst, rec=f.rec;
@@ -139,9 +139,9 @@ function calEvOpen(a,dur){
   }else{
     h+='<div class="muted" style="font-size:13px">موعد طوال اليوم: تقدر تغيّر اسمه أو تحذفه.</div>';
   }
-  h+='<div class="muted" style="font-size:13px">التقويم: '+P.esc(c?P.calLabel(c):'يومي')+'</div>'+
+  h+='<div class="muted" style="font-size:13px">التقويم: '+P.esc(c?P.calLabel(c):'الإدارة')+'</div>'+
      (rec&&rec.feed?'<div class="muted" style="font-size:12px">مستورد من: '+P.esc(P.feedLabel(rec.feed)||'تقويم')+'</div>':'')+
-     (P.calNative()?'':'<div class="muted" style="font-size:12px">التعديل هنا في يومي، وبيتزامن مع تقويم الفون أول ما تفتح التطبيق.</div>')+
+     (P.calNative()?'':'<div class="muted" style="font-size:12px">التعديل هنا في الإدارة، وبيتزامن مع تقويم الفون أول ما تفتح التطبيق.</div>')+
      '<div class="acts"><button class="btn primary" data-act="calevsave">حفظ</button><button class="btn" data-act="calevcancel">إلغاء</button><button class="btn" data-act="calevdel" style="color:var(--danger)">احذف</button></div>';
   var box=document.createElement('div'); box.id='calBox'; box.className='edb'; box.setAttribute('data-act','calevcancel');
   box.innerHTML='<div class="sh" data-act="calstop" role="dialog" aria-label="تعديل الموعد">'+h+'</div>';

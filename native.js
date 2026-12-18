@@ -1,4 +1,4 @@
-/* يومي — native bridge for the Android app (Capacitor).
+/* الإدارة — native bridge for the Android app (Capacitor).
    This file is also shipped to the live PWA, where it does nothing at all:
    every entry point below exits immediately unless it runs inside the app. */
 (function () {
@@ -188,7 +188,7 @@
     if (!LN) return Promise.resolve();
     return LN.createChannel({
       id: CHANNEL,
-      name: 'تذكيرات يومي',
+      name: 'تذكيرات الإدارة',
       description: 'الأذكار والورد والمهام والمواعيد',
       importance: 5,
       visibility: 1,
@@ -251,13 +251,13 @@
             /* an ordinary reminder: the alarm is a high-importance notification, not a
                full-screen one. Appointments have their own path (YawmiNotify), so nothing
                that reaches here ever takes the screen. */
-            alarms.push({ id: it.id, title: it.title || 'يومي', body: it.body || '', ms: ms, full: false });
+            alarms.push({ id: it.id, title: it.title || 'الإدارة', body: it.body || '', ms: ms, full: false });
             return;
           }
           keep.push(it.id);
           notifs.push({
             id: nid(it.id),
-            title: it.title || 'يومي',
+            title: it.title || 'الإدارة',
             body: it.body || '',
             channelId: CHANNEL,
             smallIcon: 'ic_stat_yawmi',
@@ -330,15 +330,15 @@
   }
   function askBattery() {
     return batteryState().then(function (st) {
-      if (st === 'exempt') { alert('تمام، يومي مسموح له يشتغل في الخلفية.'); return st; }
+      if (st === 'exempt') { alert('تمام، الإدارة مسموح له يشتغل في الخلفية.'); return st; }
       if (!SHELL || !SHELL.openBatterySettings) {
-        alert('افتح الإعدادات › التطبيقات › يومي › البطارية واختار "بدون قيود".');
+        alert('افتح الإعدادات › التطبيقات › الإدارة › البطارية واختار "بدون قيود".');
         return st;
       }
       return SHELL.openBatterySettings()
         .then(function () { return 'asked'; })
         .catch(function () {
-          alert('افتح الإعدادات › التطبيقات › يومي › البطارية واختار "بدون قيود".');
+          alert('افتح الإعدادات › التطبيقات › الإدارة › البطارية واختار "بدون قيود".');
           return 'asked';
         });
     });
@@ -372,7 +372,7 @@
   function enable() {
     return ensurePermission().then(function (granted) {
       if (!granted) {
-        alert('لازم تسمح بالإشعارات: الإعدادات › التطبيقات › يومي › الإشعارات');
+        alert('لازم تسمح بالإشعارات: الإعدادات › التطبيقات › الإدارة › الإشعارات');
         return false;
       }
       return ensureChannel()
@@ -403,7 +403,7 @@
     var b = document.createElement('button');
     b.type = 'button';
     b.setAttribute('data-yawmi-battery', '1');
-    b.textContent = 'خلي يومي يشتغل في الخلفية';
+    b.textContent = 'خلي الإدارة يشتغل في الخلفية';
     b.onclick = function () { menu.hidden = true; askBattery(); };
     menu.appendChild(b);
   }

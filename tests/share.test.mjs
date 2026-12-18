@@ -39,7 +39,7 @@ test('empty values are recognised as empty', () => {
 test('the export covers the chosen sections up to today and nothing after', () => {
   const b = SHX.shareBuild(deps());
   assert.equal(b.days, 2);
-  assert.ok(b.text.includes('بيانات يومي لحد 2026-12-10'));
+  assert.ok(b.text.includes('بيانات الإدارة لحد 2026-12-10'));
   assert.ok(b.text.includes('== 2026-12-10 =='));
   assert.ok(b.text.includes('موعد 11:00 دكتور'));
   assert.ok(b.text.includes('مهمة مراجعة 17:00'));

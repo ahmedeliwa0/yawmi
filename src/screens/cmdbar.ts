@@ -96,7 +96,7 @@ function cmdOpen(){
   var box = document.createElement('div');
   box.id = 'cmdPage'; box.className = 'chatpg'; box.setAttribute('dir', 'rtl');
   box.innerHTML =
-    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">'+lineIcon('<path d="m6 6 12 12M18 6 6 18"/>')+'</button><div class="tt">يومي</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">'+lineIcon('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>')+'</button></div>' +
+    '<div class="chathead"><button class="ic" data-act="cmdclose" aria-label="اقفل">'+lineIcon('<path d="m6 6 12 12M18 6 6 18"/>')+'</button><div class="tt">الإدارة</div><button class="ic" data-act="cmdclear" aria-label="امسح المحادثة">'+lineIcon('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>')+'</button></div>' +
     '<div class="thread" id="cmdThread"></div>' +
     '<div class="chatbar">' +
     '<div class="row"><textarea id="cmdIn" rows="1" placeholder="اكتب أو قول أمرك" enterkeyhint="enter" autocomplete="off"></textarea>' +

@@ -37,8 +37,8 @@ export function navActions(D: NavActionDeps) {
     return ''
   },
   gomoments:function(){D.setTab('moments')},
-  /* مذاكرة: تطبيق الدراسة المنفصل. جوه الغلاف بيفتح في نفس الشاشة (والرجوع بيرجع ليومي)،
-     وبره الغلاف بيفتح في تاب جديد عشان يومي يفضل مفتوح. */
+  /* مذاكرة: تطبيق الدراسة المنفصل. جوه الغلاف بيفتح في نفس الشاشة (والرجوع بيرجع للإدارة)،
+     وبره الغلاف بيفتح في تاب جديد عشان الإدارة يفضل مفتوح. */
   gostudy:function(){
     /* جوه الأبك صفحة مذاكرة بقت جوه التطبيق نفسه (assets/study) فبتفتح من غير نت؛
        في المتصفح لسه على الموقع. */
@@ -46,7 +46,7 @@ export function navActions(D: NavActionDeps) {
     var nat=!!(C0&&C0.isNativePlatform&&C0.isNativePlatform());
     var u=nat?((window as any).YawmiStudyLocal||'https://appassets.androidplatform.net/assets/study/index.html')
              :location.origin+'/Study-preview/';
-    /* جوه التطبيق: الغلاف بيفتحها في نافذة جوه يومي (الرجوع بيرجع ليومي زي أي شاشة) */
+    /* جوه التطبيق: الغلاف بيفتحها في نافذة جوه الإدارة (الرجوع بيرجع للإدارة زي أي شاشة) */
     var S=(window as any).YawmiShell;
     if(S&&S.openStudy){ try{ S.openStudy({url:u}); return }catch(e){} }
     var C=(window as any).Capacitor;

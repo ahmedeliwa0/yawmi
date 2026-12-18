@@ -38,12 +38,12 @@ function usageBody(st) {
   if (st.mode === 'loading') return '<div class="muted" style="font-size:13px">بجيب البيانات…</div>';
 
   if (st.mode === 'web') {
-    return '<div style="font-size:14px;line-height:1.8">سجل استخدام التطبيقات بيجي من أندرويد نفسه، فالشاشة دي بتشتغل في تطبيق يومي على الموبايل بس. على الموقع مفيش وصول للسجل ده.</div>';
+    return '<div style="font-size:14px;line-height:1.8">سجل استخدام التطبيقات بيجي من أندرويد نفسه، فالشاشة دي بتشتغل في تطبيق الإدارة على الموبايل بس. على الموقع مفيش وصول للسجل ده.</div>';
   }
 
   if (st.mode === 'need') {
-    return '<div style="font-size:14px;line-height:1.8">عشان تشوف قعدت قد إيه على كل تطبيق، أندرويد لازم يسمح لـ يومي بـ«الوصول للاستخدام». الإذن ده مش بيتاخد من جوه التطبيق ومفيش رسالة بتوافق عليها — بتفتح إعدادات أندرويد وتفعّله بنفسك.</div>' +
-      '<div class="muted" style="font-size:12.5px;line-height:1.7;margin-top:10px">الإعدادات › التطبيقات › الوصول الخاص › الوصول للاستخدام › يومي › فعّلها.</div>' +
+    return '<div style="font-size:14px;line-height:1.8">عشان تشوف قعدت قد إيه على كل تطبيق، أندرويد لازم يسمح للإدارة بـ«الوصول للاستخدام». الإذن ده مش بيتاخد من جوه التطبيق ومفيش رسالة بتوافق عليها — بتفتح إعدادات أندرويد وتفعّله بنفسك.</div>' +
+      '<div class="muted" style="font-size:12.5px;line-height:1.7;margin-top:10px">الإعدادات › التطبيقات › الوصول الخاص › الوصول للاستخدام › الإدارة › فعّلها.</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
       '<button class="btn primary" data-act="usageopen">افتح إعدادات الصلاحية</button>' +
       '<button class="btn" data-act="usagerefresh">فعّلتها، حدّث</button></div>';

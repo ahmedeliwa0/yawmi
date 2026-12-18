@@ -1,4 +1,4 @@
-/* The appointment sheet's buttons: opening an appointment, changing its length, saving the edit back to يومي and the phone's calendar, and deleting it. */
+/* The appointment sheet's buttons: opening an appointment, changing its length, saving the edit back to الإدارة and the phone's calendar, and deleting it. */
 export interface CalEvActionDeps {
   evMarkDel: any;
   apptNotify: any;
@@ -27,7 +27,7 @@ export function calEvActions(D: CalEvActionDeps) {
     if(!D.calEvUI) return;
     var cur=D.calEvUI;
     /* the sheet is rebuilt from the same four parts it was opened with, so a length change
-       keeps the يومي record (and the day it lives on) attached to the appointment */
+       keeps the الإدارة record (and the day it lives on) attached to the appointment */
     D.calEvOpen(String(cur.eventId||'')+'|'+(+cur.begin)+'|'+String(cur.recId||'')+'|'+String(cur.day||''),+a||60);
   },
   calevsave:function(){
@@ -53,7 +53,7 @@ export function calEvActions(D: CalEvActionDeps) {
     if(eventId){
       window.YawmiCal.update({eventId:eventId,title:t,begin:cur.allDay?null:beg,end:cur.allDay?null:end})
         .then(function(){ done('اتعدل الموعد') })
-        .catch(function(){ if(recId) done('اتحفظ في يومي، وتقويم الفون رفض التعديل'); else D.toast('التقويم رفض التعديل') });
+        .catch(function(){ if(recId) done('اتحفظ في الإدارة، وتقويم الفون رفض التعديل'); else D.toast('التقويم رفض التعديل') });
     }else done('اتعدل الموعد');
   },
   calevdel:function(){
@@ -65,7 +65,7 @@ export function calEvActions(D: CalEvActionDeps) {
       window.YawmiCal.del({eventId:eventId})
         .then(function(){ if(recId) D.evDrop(dk,recId); done('اتحذف الموعد') })
         .catch(function(){
-          if(recId){ D.evMarkDel(dk,recId); done('اتشال من يومي، وتقويم الفون رفض الحذف') }
+          if(recId){ D.evMarkDel(dk,recId); done('اتشال من الإدارة، وتقويم الفون رفض الحذف') }
           else D.toast('التقويم رفض الحذف');
         });
     }else{

@@ -1,5 +1,5 @@
 importScripts('config.js?v=5');
-var V='yawmi-v139', SHELL=['./','index.html','app.js','map.js','shim.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png',
+var V='yawmi-v140', SHELL=['./','index.html','app.js','map.js','shim.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png',
   'cinematic.css?v=2','cinematic-controls.css?v=2','app.js?v=79','shim.js?v=13','map.js?v=2','native.js?v=7','config.js?v=5',
   'fonts/tajawal-arabic-400-normal.woff2','fonts/tajawal-arabic-500-normal.woff2','fonts/tajawal-arabic-700-normal.woff2',
   'fonts/tajawal-latin-400-normal.woff2','fonts/tajawal-latin-500-normal.woff2','fonts/tajawal-latin-700-normal.woff2'];
@@ -30,7 +30,7 @@ function epKey(){
 self.addEventListener('push',function(e){
   e.waitUntil(epKey().then(function(k){
     return fetch(self.YAWMI.worker+'/last'+(k?'?e='+k:'')).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json() });
-  }).catch(function(){return {title:'يومي',body:'تذكير'}}).then(function(m){
+  }).catch(function(){return {title:'الإدارة',body:'تذكير'}}).then(function(m){
     return self.registration.showNotification(m.title,{body:m.body,icon:'icon-192.png',badge:'icon-192.png',tag:m.tag||'yawmi',renotify:true,dir:'rtl',lang:'ar'})}));
 });
 self.addEventListener('notificationclick',function(e){

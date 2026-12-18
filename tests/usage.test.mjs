@@ -16,7 +16,7 @@ function mk(win = {}) {
 
 test('on the web it says the log only exists in the app', () => {
   const html = mk().usageBody({ mode: 'web' });
-  assert.ok(html.includes('تطبيق يومي على الموبايل'));
+  assert.ok(html.includes('تطبيق الإدارة على الموبايل'));
 });
 
 test('without the permission it explains and offers the Settings screen, not an empty page', () => {

@@ -1,5 +1,5 @@
 /* Reading the phone's own calendar: which calendar to write to, loading the month, asking for
-   permission, the two-week read behind the home-screen card, and يومي's own prayer and habit times. */
+   permission, the two-week read behind the home-screen card, and الإدارة's own prayer and habit times. */
 
 export interface PhoneCalDeps {
   CAL: any;

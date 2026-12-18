@@ -235,7 +235,7 @@ Object.keys(DAY_ACTIONS).forEach(function(k){ A_[k]=DAY_ACTIONS[k] });
 Object.keys(CAMP_ACTIONS).forEach(function(k){ A_[k]=CAMP_ACTIONS[k] });
 function importBackup(txt){
   var o; try{o=JSON.parse(txt)}catch(e){toast('\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 \u0646\u0633\u062e\u0629 \u0635\u0627\u0644\u062d\u0629'); return}
-  if(!o||typeof o!=='object'||o.app!=='yawmi'||!o.days||typeof o.days!=='object'){toast('\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 \u0646\u0633\u062e\u0629 \u0645\u0646 \u064a\u0648\u0645\u064a'); return}
+  if(!o||typeof o!=='object'||o.app!=='yawmi'||!o.days||typeof o.days!=='object'){toast('\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 \u0646\u0633\u062e\u0629 \u0645\u0646 \u0627\u0644\u0625\u062f\u0627\u0631\u0629'); return}
   var nd=0, nm=0, ng=0;
   Object.keys(o.days).forEach(function(k){
     if(typeof k!=='string'||k.length>12) return;
@@ -429,9 +429,9 @@ document.addEventListener('change',function(e){
   fr.onerror=function(){ toast('مقدرتش أقرا الملف') };
   fr.readAsText(file);
 });
-/* ================= أوامر يومي: شريط بيفهم الكلام وينفذه =================
+/* ================= أوامر الإدارة: شريط بيفهم الكلام وينفذه =================
    كله على الجهاز: مفيش سيرفر ولا مفتاح ولا نت. القارئ هنا بيحوّل الجملة المصرية
-   لخطة (أو أكتر)، والمنفّذ بيعملها في بيانات يومي نفسها. */
+   لخطة (أو أكتر)، والمنفّذ بيعملها في بيانات الإدارة نفسها. */
 /* >>> cmd-core */
 var CMDPEND = null, CMDLAST = null, CMDSLEARN = null, CMDNOTE = null, CMDSENT = '', CMDASK = null;
 
