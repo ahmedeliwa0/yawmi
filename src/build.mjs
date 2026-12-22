@@ -125,5 +125,35 @@ const out = buildSync({
 
 if (testMode) mkdirSync(new URL('../build/', import.meta.url), { recursive: true });
 const outName = testMode ? '../build/app.test.js' : '../app.js';
+
+// app.js is the shipped source since 1.0.27: the versions after 0.1.128 were built
+// outside this repo and only the built file came back, so src/ is behind it. Building
+// from src/ over a newer app.js would silently roll the app back to 0.1.128 — refuse
+// instead, and say so. --force is for the day src/ catches up with app.js again.
+if (!testMode) {
+  const verOf = (text) => {
+    const m = text.match(/var APP_VER = \{ name: "([0-9.]+)" \}/);
+    return m ? m[1] : null;
+  };
+  const cmp = (a, b) => {
+    const A = a.split('.').map(Number), B = b.split('.').map(Number);
+    for (let i = 0; i < Math.max(A.length, B.length); i++) {
+      const d = (A[i] || 0) - (B[i] || 0);
+      if (d) return d;
+    }
+    return 0;
+  };
+  let current = null;
+  try { current = verOf(readFileSync(new URL('../app.js', import.meta.url), 'utf8')); } catch {}
+  const built = verOf(out);
+  if (current && built && cmp(built, current) < 0 && !process.argv.includes('--force')) {
+    console.error(
+      `مش هكتب app.js: البناء من src/ نسخته ${built} والملف الموجود ${current} — يعني رجوع لورا.\n` +
+      `app.js هو المصدر الرسمي من 1.0.27 و src/ واقف عند 0.1.128. لو متأكد، شغّل build:web --force.`
+    );
+    process.exit(1);
+  }
+}
+
 writeFileSync(new URL(outName, import.meta.url), out);
 console.log(`${outName.slice(3)}: ${parts.length} parts, ${out.length} bytes`);
