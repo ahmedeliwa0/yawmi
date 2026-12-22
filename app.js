@@ -2232,7 +2232,12 @@ function dayView(P) {
     if (total) {
       tasksPage += '<div class="card tkl">' + tl.map(function(o) {
         var t = o.t, bits = [], open = P.ui.tkMenu === t.id;
-        if (t.a && t.z) bits.push("من " + P.clock(t.a) + " ← " + P.clock(t.z) + (t.z - t.a >= 6e4 ? " · " + P.dur(t.z - t.a) : ""));
+        if (t.a && t.z) {
+          var tdur = t.z - t.a, t1 = P.clock(t.a), t2 = P.clock(t.z);
+          /* سيشن قصير: الوقتين بيبقوا نفس الدقيقة، فالنطاق لوحده بيبان كأنه صفر */
+          if (tdur < 6e4) bits.push(t1 === t2 ? "أقل من دقيقة" : "من " + t1 + " ← " + t2);
+          else bits.push("من " + t1 + " ← " + t2 + " · " + P.dur(tdur));
+        }
         else if (t.z) bits.push("إلى " + P.clock(t.z));
         else if (t.a) bits.push("من " + P.clock(t.a));
         if (t.r) bits.push("⏰ " + P.esc(t.r));
@@ -8270,7 +8275,7 @@ function sessionPage(P) {
     if (!nm) return false;
     var st = window.__ssnStopped;
     if (!st || !st.start || !st.end) return false;
-    var k = P.key(st.start);
+    var k = P.key(new Date(st.start));
     var d = P.editDay(k);
     d.tasks = d.tasks || [];
     d.tasks.push(ssnTask(nm.slice(0, 80), st.start, st.end, "s" + P.uid()));
