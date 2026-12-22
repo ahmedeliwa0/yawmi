@@ -1,0 +1,110 @@
+name: Android APK
+
+# Builds يومي's Android wrapper on GitHub's machines and publishes the signed APK
+# as a release with a fixed download link, so no Android Studio is needed anywhere.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'app.js'
+      - 'config.js'
+      - 'shim.js'
+      - 'native.js'
+      - 'map.js'
+      - 'sw.js'
+      - 'manifest.webmanifest'
+      - 'icon-192.png'
+      - 'icon-512.png'
+      - 'fonts/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/**'
+      - 'android/**'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: assembleRelease
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_USER_HOME: ${{ github.workspace }}/.android-user-home
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android platform + build tools
+        run: |
+          mkdir -p "$ANDROID_USER_HOME"
+          SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install npm packages
+        run: npm ci
+
+      # The signing key is a repo secret. Decode it to $RUNNER_TEMP for this job only.
+      - name: Restore signing key
+        env:
+          YAWMI_KEYSTORE_B64: ${{ secrets.YAWMI_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "${YAWMI_KEYSTORE_B64:-}" ]; then
+            echo "::error::YAWMI_KEYSTORE_B64 is not set on this repo; the APK cannot be signed."
+            exit 1
+          fi
+          printf '%s' "$YAWMI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yawmi-release.jks"
+          chmod 600 "$RUNNER_TEMP/yawmi-release.jks"
+
+      - name: Build signed APK
+        env:
+          YAWMI_KEYSTORE: ${{ runner.temp }}/yawmi-release.jks
+          YAWMI_KEYSTORE_PASS: ${{ secrets.YAWMI_KEYSTORE_PASS }}
+          YAWMI_KEY_ALIAS: ${{ secrets.YAWMI_KEY_ALIAS }}
+        run: |
+          chmod +x android/gradlew
+          bash scripts/build-apk.sh
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: yawmi-apk
+          path: dist/yawmi.apk
+          if-no-files-found: error
+
+      # كل نسخة تطلع كـrelease بملف APK — رابط تنزيل ثابت يشتغل من غير تسجيل دخول
+      - name: Publish APK as a release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(grep -o 'versionName "[0-9.]*"' android/app/build.gradle | head -1 | sed 's/.*"\(.*\)"/\1/')
+          echo "version: $VER"
+          TAG="apk-$VER"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/yawmi.apk#yawmi-$VER.apk" --clobber
+          else
+            gh release create "$TAG" "dist/yawmi.apk#yawmi-$VER.apk" \
+              --title "يومي $VER" --notes "نسخة الأندرويد من الويب $VER" --latest
+          fi

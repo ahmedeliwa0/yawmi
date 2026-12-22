@@ -115,6 +115,73 @@ function buildReminders(days, goals, now, d) {
   return out;
 }
 
+// src/data/session.ts
+var S_LS = "yawmi.session.v1";
+function ssnTwo(n) {
+  return (n < 10 ? "0" : "") + n;
+}
+function ssnClock(ms) {
+  var t = Math.max(0, Math.floor((ms || 0) / 1e3));
+  var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return h ? h + ":" + ssnTwo(m) + ":" + ssnTwo(s) : ssnTwo(m) + ":" + ssnTwo(s);
+}
+function ssnDur(ms) {
+  var t = Math.max(0, Math.round((ms || 0) / 6e4));
+  if (t < 1) return "أقل من دقيقة";
+  var h = Math.floor(t / 60), m = t % 60;
+  if (!h) return m + " دقيقة";
+  return h + " ساعة" + (m ? " و" + m + " دقيقة" : "");
+}
+function ssnNorm(raw) {
+  var o = raw && typeof raw === "object" ? raw : {};
+  var start = +o.start || 0;
+  var laps = [];
+  if (Array.isArray(o.laps)) {
+    laps = o.laps.map(function(x) {
+      return +x || 0;
+    }).filter(function(x) {
+      return x > 0;
+    });
+  }
+  return {
+    on: !!o.on && start > 0,
+    name: String(o.name == null ? "" : o.name).slice(0, 80),
+    start,
+    acc: +o.acc || 0,
+    segStart: +o.segStart || 0,
+    paused: !!o.paused,
+    laps,
+    alarmAt: +o.alarmAt || 0,
+    alarmName: String(o.alarmName == null ? "" : o.alarmName).slice(0, 80)
+  };
+}
+function ssnElapsed(r, now) {
+  if (!r || !r.on || !r.start) return 0;
+  return Math.max(0, (+r.acc || 0) + (r.segStart ? now - r.segStart : 0));
+}
+function ssnHand(ms) {
+  return (ms % 6e4) / 6e4 * 360;
+}
+var SSN_TICKS = null;
+function ssnTicks() {
+  if (SSN_TICKS) return SSN_TICKS;
+  var s = "";
+  for (var i = 0; i < 60; i++) {
+    var maj = i % 5 === 0;
+    var ang = i / 60 * Math.PI * 2 - Math.PI / 2;
+    var r1 = maj ? 104 : 110, r2 = 116;
+    var x1 = 120 + Math.cos(ang) * r1, y1 = 120 + Math.sin(ang) * r1;
+    var x2 = 120 + Math.cos(ang) * r2, y2 = 120 + Math.sin(ang) * r2;
+    s += '<line class="ssn-tk' + (maj ? " maj" : "") + '" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) +
+      '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>';
+  }
+  SSN_TICKS = s;
+  return s;
+}
+function ssnTask(name, start, end, id) {
+  return { id, t: name, k: "other", d: true, c: start, a: start, z: end };
+}
+
 // src/core/dates.ts
 var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 var WD = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
@@ -1970,11 +2037,54 @@ function pray(P) {
     var rows = P.WRD.map(function(w) {
       var on = !!(d.wd && d.wd[w[0]]), tv = WRv[w[0]] || "";
       if (tv) anyT = true;
-      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglewd" data-arg="' + w[0] + '" aria-label="' + w[1] + '">' + (on ? "✓" : "") + '</button><span class="tx"' + (on ? ' style="color:var(--ink)"' : ' style="color:var(--ink2)"') + ">" + w[1] + '</span><input type="time" class="wrt' + (tv ? " has" : "") + '" id="wrt-' + w[0] + '" data-wr="' + w[0] + '" value="' + P.esc(tv) + '" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير ' + w[1] + '"></li>';
+      return '<li><button class="check" role="checkbox" aria-checked="' + on + '" data-act="togglewd" data-arg="' + w[0] + '" aria-label="' + w[1] + '">' + (on ? "✓" : "") + '</button><button class="tx adhopen" data-act="adhopen" data-arg="' + w[0] + '">' + w[1] + '</button><input type="time" class="wrt' + (tv ? " has" : "") + '" id="wrt-' + w[0] + '" data-wr="' + w[0] + '" value="' + P.esc(tv) + '" step="60" title="وقت التذكير (اختياري)" aria-label="وقت تذكير ' + w[1] + '"></li>';
     }).join("");
-    return '<div class="card yc-pc"><div class="yc-hd"><b>الورد والأذكار</b><span class="num">' + n + " من " + P.WRD.length + '</span></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:6px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + "</div>";
+    var h = '<div class="card yc-pc"><div class="yc-hd"><b>الورد والأذكار</b><span class="num">' + n + " من " + P.WRD.length + '</span><button class="btn sm adhadd" data-act="adhadd" data-arg="">+ أضف</button></div><ul class="list prl">' + rows + "</ul>" + (anyT ? "" : '<div class="muted" style="font-size:12px;margin-top:6px">حطّ وقت جنب أي ورد يوصلك تذكير بيه</div>') + (P.ui.adhFrom === "card" && P.ui.adhOpen ? adhForm(P.ui.adhSec) : "") + "</div>";
+    return h;
   }
-  return { prayPage, prayPage0, wirdCard };
+  function adhLbl(sec) {
+    var L = { am: "أذكار الصباح", pm: "أذكار المساء", sl: "أذكار النوم", quran: "ورد القرآن" };
+    return L[sec] || "";
+  }
+  function adhOwn(sec) {
+    var a = P.goals.adh && typeof P.goals.adh === "object" ? P.goals.adh : {};
+    return a[sec] && a[sec].length ? a[sec] : [];
+  }
+  function adhItem(t, s, id) {
+    return '<li><div class="adht">' + P.esc(t) + "</div>" + (s ? '<div class="adhs">' + P.esc(s) + "</div>" : "") + (id ? '<div class="adhb"><button class="btn sm" data-act="adhedit" data-arg="' + id + '">تعديل</button><button class="btn sm" data-act="adhdel" data-arg="' + id + '" style="color:var(--danger)">حذف</button></div>' : "") + "</li>";
+  }
+  function adhForm(sec) {
+    sec = sec || "am";
+    var own = adhOwn(sec), ed = null;
+    if (P.ui.adhEdit) own.forEach(function(x) {
+      if (x.id === P.ui.adhEdit) ed = x;
+    });
+    var h = '<div class="card adhf"><h2>' + (ed ? "تعديل الذكر" : "ذكر جديد") + "</h2>";
+    if (!ed) {
+      h += '<label class="field-label" for="adhS" style="margin-top:12px;display:block">القسم</label><select id="adhS">' + P.WRD.map(function(w) {
+        return '<option value="' + w[0] + '"' + (sec === w[0] ? " selected" : "") + ">" + w[1] + "</option>";
+      }).join("") + "</select>";
+    }
+    h += '<label class="field-label" for="adhT" style="margin-top:12px;display:block">الذكر</label><textarea id="adhT" rows="4" style="width:100%">' + P.esc(ed ? ed.t : "") + "</textarea>";
+    h += '<div class="row" style="margin-top:12px"><button class="btn primary" data-act="adhsave">' + (ed ? "احفظ" : "أضف") + '</button><button class="btn" data-act="adhcancel">إلغاء</button></div></div>';
+    return h;
+  }
+  function adhPage() {
+    var sec = P.ui.adhSec || "am";
+    var defs = sec === "quran" ? [] : sec === "sl" ? P.ADH.sl : P.ADH.am;
+    var own = adhOwn(sec), items = "";
+    defs.forEach(function(x) {
+      items += adhItem(x.t, x.s, null);
+    });
+    own.forEach(function(x) {
+      items += adhItem(x.t, "", x.id);
+    });
+    var h = '<div class="pgh"><button class="btn sm" data-act="pageback">› رجوع</button><b>' + adhLbl(sec) + "</b></div>";
+    h += '<div class="card"><ul class="list adhl">' + (items || '<li><div class="adht adhempty">لسه مفيش هنا</div></li>') + '</ul><div class="row" style="margin-top:12px"><button class="btn primary" data-act="adhadd" data-arg="' + sec + '">+ أضف ذكر</button></div></div>';
+    if (!items || P.ui.adhFrom === "page" && P.ui.adhOpen) h += adhForm(sec);
+    return h;
+  }
+  return { prayPage, prayPage0, wirdCard, adhPage };
 }
 
 // src/screens/spend.ts
@@ -2680,7 +2790,9 @@ function examsPage(P) {
     var lk = P.link();
     var st = P.at() ? "آخر تحديث " + P.agoTxt(P.at()) : "لسه ما اتحدّثش";
     if (P.err()) st += " · " + P.err();
-    h += '<div class="card"><b style="font-size:15px">جدول من رابط</b><div class="muted" style="font-size:13px;margin:6px 0 10px">الصق رابط تقويم فيه امتحاناتك (.ics). المواعيد بتنزل في التقويم، والرابط بيتحدّث لوحده كل ما تفتح التطبيق.</div><input type="url" id="xUrl" dir="ltr" value="' + P.esc(lk || P.defaultUrl) + '" placeholder="https://..." autocomplete="off"><button class="btn primary" data-act="ximport" style="width:100%;margin-top:10px">استورد من الرابط</button>' + (lk ? '<div class="muted" style="font-size:12px;margin-top:10px">' + P.esc(st) + '</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="xrefresh">حدّث دلوقتي</button><button class="btn sm" data-act="xdrop" style="color:var(--danger)">شيل الجدول المستورد</button></div>' : '<div class="muted" style="font-size:12px;margin-top:10px">اللي فوق ده رابط جدول المستوى الأول — لو عندك جدول تاني الصق رابطه مكانه.</div>') + "</div>";
+    var fromFile = String(lk || "").indexOf("file:") === 0;
+    var fname = fromFile ? String(lk).slice(5) : "";
+    h += '<div class="card"><b style="font-size:15px">جدول من رابط أو ملف</b><div class="muted" style="font-size:13px;margin:6px 0 10px">الصق رابط تقويم فيه امتحاناتك (.ics)، أو اختار الملف من جهازك.</div><input type="url" id="xUrl" dir="ltr" value="' + P.esc(fromFile ? "" : lk || P.defaultUrl) + '" placeholder="https://..." autocomplete="off"><div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="ximport" style="flex:1 1 auto">استورد من الرابط</button><label class="btn" for="xFile" role="button" style="flex:0 0 auto">اختار ملف .ics</label><input type="file" id="xFile" accept=".ics,text/calendar,text/plain" hidden></div>' + (lk ? '<div class="muted" style="font-size:12px;margin-top:10px">' + P.esc(fromFile ? "مستورد من ملف " + fname + " · " + st : st) + '</div><div class="row" style="gap:8px;margin-top:10px">' + (fromFile ? "" : '<button class="btn sm" data-act="xrefresh">حدّث دلوقتي</button>') + '<button class="btn sm" data-act="xdrop" style="color:var(--danger)">شيل الجدول المستورد</button></div>' : "") + "</div>";
     h += '<div class="card"><div class="muted" style="font-size:12px">الامتحانات اللي بتستوردها من الرابط بتتحدّث من المصدر، واللي بتضيفها بإيدك بتفضل زي ما هي. الاتنين بيظهروا في التقويم في يومهم.</div></div>';
     h += "</div>";
     return h;
@@ -3826,6 +3938,11 @@ function sync(D) {
     D.remT = setTimeout(function() {
       var items = remItems();
       try {
+        var ssn = D.window.__ssnAlarm;
+        if (ssn && ssn.ms) items = items.concat([ssn]);
+      } catch (e) {
+      }
+      try {
         if (D.window.YawmiNative && YawmiNative.setTasks) YawmiNative.setTasks(items);
       } catch (e) {
       }
@@ -3879,8 +3996,14 @@ function sync(D) {
   function flush(k) {
     if (!D.col || !D.dirty[k]) return;
     var v = D.ver[k], r = remoteOf(k);
+    var body = r.body;
+    try {
+      body = JSON.parse(JSON.stringify(r.body));
+    } catch (e) {
+      body = r.body;
+    }
     D.chain[k] = (D.chain[k] || Promise.resolve()).then(function() {
-      return r.del ? D.col.doc(r.id).delete() : D.col.doc(r.id).set(r.body);
+      return r.del ? D.col.doc(r.id).delete() : D.col.doc(r.id).set(body);
     }).then(function() {
       if (D.ver[k] === v) {
         delete D.dirty[k];
@@ -3973,7 +4096,7 @@ function sync(D) {
           D.st.u = Date.now();
           queue("state");
         }
-      } else Object.keys(D.moms).forEach(function(i) {
+      } else if (snap.docs.length) Object.keys(D.moms).forEach(function(i) {
         if (!seen["m:" + i] && !D.dirty["m:" + i] && Date.now() - (D.moms[i].u || 0) > 6e4) delete D.moms[i];
       });
       Object.keys(D.gone).forEach(function(i) {
@@ -4011,6 +4134,15 @@ function sync(D) {
         if (!id) {
           D.setStatus("err", "سجّل دخول عشان المزامنة");
           clearTimeout(D.loadTimer);
+          if (!D.authHooked) {
+            D.authHooked = true;
+            try {
+              D.firebase.auth().onAuthStateChanged(function(u) {
+                if (u) initStore();
+              });
+            } catch (e) {
+            }
+          }
           return;
         }
         D.col = db.collection("data/users/" + id);
@@ -4217,7 +4349,7 @@ function renderer(D) {
   function movePill() {
     var ap = D.gid("app");
     if (ap) ap.classList.toggle("sub", !!D.ui.page);
-    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "admin" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "usage" || D.ui.tab === "search" || D.ui.tab === "exams");
+    if (ap) ap.classList.toggle("sec", D.ui.tab === "review" || D.ui.tab === "goals" || D.ui.tab === "admin" || D.ui.tab === "where" || D.ui.tab === "camp" || D.ui.tab === "conn" || D.ui.tab === "sync" || D.ui.tab === "habsx" || D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" || D.ui.tab === "cal" || D.ui.tab === "settings" || D.ui.tab === "usage" || D.ui.tab === "session" || D.ui.tab === "search" || D.ui.tab === "exams");
     var b = document.querySelector('.tabs button[aria-selected="true"]'), p = D.gid("pill");
     if (p) p.style.opacity = b ? 1 : 0;
     Array.prototype.forEach.call(document.querySelectorAll("#menuP button"), function(x) {
@@ -4249,7 +4381,7 @@ function renderer(D) {
       keep.push({ id: el.id, v: el.value, f: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd });
     });
     var scrollY = window.scrollY;
-    var html = D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "usage" ? D.usageView() : D.ui.tab === "settings" ? D.settingsView() : D.ui.tab === "exams" ? D.examsView() : D.goalsView();
+    var html = D.ui.page === "wird" ? D.wirdPage() : D.ui.page === "feeds" ? D.feedsView() : D.ui.tab === "day" ? D.dayView() : D.ui.tab === "month" ? D.monthView() : D.ui.tab === "review" ? D.reviewView() : D.ui.tab === "where" ? D.whereView() : D.ui.tab === "camp" ? D.campView() : D.ui.tab === "conn" ? D.connView() : D.ui.tab === "sync" ? D.syncView() : D.ui.tab === "habsx" ? D.habsxView() : D.ui.tab === "spend" || D.ui.tab === "moments" || D.ui.tab === "fun" ? D.dayView() : D.ui.tab === "cal" ? D.calView() : D.ui.tab === "search" ? D.searchView() : D.ui.tab === "usage" ? D.usageView() : D.ui.tab === "settings" ? D.settingsView() : D.ui.tab === "exams" ? D.examsView() : D.ui.tab === "study" ? D.studyView() : D.ui.tab === "session" ? D.sessionView() : D.goalsView();
     if (D.ui.tab === "admin") html = D.adminView();
     D.view.innerHTML = html;
     try {
@@ -4502,7 +4634,47 @@ function calcSpGroups(D, ex) {
     return '<div class="card ic"><ul class="list nt sl">' + head + subs + "</ul></div>";
   }).join("");
 }
-var WRD = [["quran", "ورد القرآن"], ["am", "أذكار الصباح"], ["pm", "أذكار المساء"], ["sl", "أذكار النوم"], ["sn", "السنن الرواتب"], ["du", "الضحى"], ["wt", "الوتر"]];
+var WRD = [["quran", "ورد القرآن"], ["am", "أذكار الصباح"], ["pm", "أذكار المساء"], ["sl", "أذكار النوم"]];
+var ADH_ME = [
+{t:"(أعوذ بالله من الشيطان الرجيم) ﴿اللّهُ لاَ إِلَـهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلاَّ بِإِذْنِهِ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلاَ يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلاَّ بِمَا شَاء وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالأَرْضَ وَلاَ يَؤُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ﴾",s:"رواه الحاكم (١/٥٦٢)، وصحّحه الألباني في صحيح الترغيب والترهيب (١/٢٧٣) — الآية: البقرة ٢:٢٥٥"},
+{t:"بسم الله الرحمن الرحيم { قُلْ هُوَ اللَّهُ أَحَدٌ * اللَّهُ الصَّمَدُ * لَمْ يَلِدْ وَلَمْ يُولَدْ * لَمْ يَكُن لَّهُ كُفُواً أَحَدٌ }\nبسم الله الرحمن الرحيم { قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ * مِن شَرِّ مَا خَلَقَ * وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ * وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ * وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ }\nبسم الله الرحمن الرحيم { قُلْ أَعُوذُ بِرَبِّ النَّاسِ * مَلِكِ النَّاسِ * إِلَهِ النَّاسِ * مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ * الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ * مِنَ الْجِنَّةِ وَالنَّاسِ } (ثلاث مرات)",s:"رواه أبو داود (٤/٣٢٢) والترمذي (٥/٥٦٧)، وصحّحه الألباني — الإخلاص والفلق والناس"},
+{t:"أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ، لاَ إِلَهَ إلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي القَـبْر.",s:"رواه مسلم (٤/٢٠٨٨)"},
+{t:"اللّهُـمَّ بِكَ أَصْـبَحْنا وَبِكَ أَمْسَـينا وَبِكَ نَحْـيا وَبِكَ نَمـوتُ وَإِلَـيْكَ النِّـشور",s:"رواه الترمذي، وصحّحه الألباني (صحيح الترمذي ٣/١٤٢)"},
+{t:"اللّهـمَّ أَنْتَ رَبِّـي لا إلهَ إلاّ أَنْتَ خَلَقْتَنـي وَأَنا عَبْـدُك وَأَنا عَلـى عَهْـدِكَ وَوَعْـدِكَ ما اسْتَـطَعْـت أَعـوذُ بِكَ مِنْ شَـرِّ ما صَنَـعْت أَبـوءُ لَـكَ بِنِعْـمَتِـكَ عَلَـيَّ وَأَبـوءُ بِذَنْـبي فَاغْفـِرْ لي فَإِنَّـهُ لا يَغْـفِرُ الذُّنـوبَ إِلاّ أَنْتَ",s:"رواه البخاري (٧/١٥٠)"},
+{t:"اللّهُـمَّ إِنِّـي أَصْبَـحْتُ أَُشْـهِدُك ، وَأُشْـهِدُ حَمَلَـةَ عَـرْشِـك ، وَمَلائِكَتِك ، وَجَمـيعَ خَلْـقِك ، أَنَّـكَ أَنْـتَ اللهُ لا إلهَ إلاّ أَنْـتَ وَحْـدَكَ لا شَريكَ لَـك ، وَأَنَّ ُ مُحَمّـداً عَبْـدُكَ وَرَسـولُـك . (أربع مرات حينَ يصْبِح أوْ يمسي)",s:"رواه أبو داود (٤/٣١٧)"},
+{t:"اللّهُـمَّ ما أَصْبَـَحَ بي مِـنْ نِعْـمَةٍ أَو بِأَحَـدٍ مِـنْ خَلْـقِك ، فَمِـنْكَ وَحْـدَكَ لا شريكَ لَـك ، فَلَـكَ الْحَمْـدُ وَلَـكَ الشُّكْـر",s:"رواه أبو داود (٤/٣١٨) والنسائي في عمل اليوم والليلة وابن السني"},
+{t:"اللّهُـمَّ عافِـني في بَدَنـي، اللّهُـمَّ عافِـني في سَمْـعي، اللّهُـمَّ عافِـني في بَصَـري، لا إلهَ إلاّ اللّه أَنْـتَ. اللّهُـمَّ إِنّـي أَعـوذُبِكَ مِنَ الْكُـفر، وَالفَـقْر، وَأَعـوذُ بِكَ مِنْ عَذابِ القَـبْر، لا إلهَ إلاّ أَنْـتَ. (ثلاث مرات)",s:"رواه أبو داود (٤/٣٢٤) وأحمد (٥/٤٢) والنسائي في عمل اليوم والليلة وابن السني"},
+{t:"حَسْبِـيَ اللّهُ لا إلهَ إلاّ هُوَ عَلَـيهِ تَوَكَّـلتُ وَهُوَ رَبُّ العَرْشِ العَظـيم.(سبع مرات)",s:"رواه أبو داود (٤/٣٢١) وابن السني، وإسناده صحيح"},
+{t:"اللّهُـمَّ إِنِّـي أسْـأَلُـكَ العَـفْوَ وَالعـافِـيةَ في الدُّنْـيا وَالآخِـرَة ، اللّهُـمَّ إِنِّـي أسْـأَلُـكَ العَـفْوَ وَالعـافِـيةَ في ديني وَدُنْـيايَ وَأهْـلي وَمالـي ، اللّهُـمَّ اسْتُـرْ عـوْراتي وَآمِـنْ رَوْعاتـي ، اللّهُـمَّ احْفَظْـني مِن بَـينِ يَدَيَّ وَمِن خَلْفـي وَعَن يَمـيني وَعَن شِمـالي ، وَمِن فَوْقـي ، وَأَعـوذُ بِعَظَمَـتِكَ أَن أُغْـتالَ مِن تَحْتـي",s:"رواه ابن ماجه (٢/٣٣٢) وأبو داود"},
+{t:"اللّهُـمَّ عالِـمَ الغَـيْبِ وَالشّـهادَةِ فاطِـرَ السّماواتِ وَالأرْضِ رَبَّ كـلِّ شَـيءٍ وَمَليـكَه ، أَشْهَـدُ أَنْ لا إِلـهَ إِلاّ أَنْت ، أَعـوذُ بِكَ مِن شَـرِّ نَفْسـي وَمِن شَـرِّ الشَّيْـطانِ وَشِـرْكِه ، وَأَنْ أَقْتَـرِفَ عَلـى نَفْسـي سوءاً أَوْ أَجُـرَّهُ إِلـى مُسْـلِم",s:"رواه الترمذي (٣/١٤٢) وأبو داود، وصحّحه الألباني"},
+{t:"بِسـمِ اللهِ الذي لا يَضُـرُّ مَعَ اسمِـهِ شَيءٌ في الأرْضِ وَلا في السّمـاءِ وَهـوَ السّمـيعُ العَلـيم . (ثلاث مرات)",s:"رواه أبو داود (٤/٣٢٣) والترمذي (٥/٤٦٥) وابن ماجه (٢/٣٣٢) وأحمد"},
+{t:"رَضيـتُ بِاللهِ رَبَّـاً وَبِالإسْلامِ ديـناً وَبِمُحَـمَّدٍ نَبِيّـاً . (ثلاث مرات)",s:"رواه أحمد (٤/٣٣٧) والنسائي في عمل اليوم والليلة والترمذي (٥/٤٦٥)"},
+{t:"يا حَـيُّ يا قَيّـومُ بِـرَحْمَـتِكِ أَسْتَـغـيث ، أَصْلِـحْ لي شَـأْنـي كُلَّـه ، وَلا تَكِلـني إِلى نَفْـسي طَـرْفَةَ عَـين",s:"رواه الحاكم (١/٥٤٥) وصحّح إسناده، وصحّحه الألباني في صحيح الترغيب (١/٢٧٣)"},
+{t:"أَصْبَـحْـنا وَأَصْبَـحْ المُـلكُ للهِ رَبِّ العـالَمـين ، اللّهُـمَّ إِنِّـي أسْـأَلُـكَ خَـيْرَ هـذا الـيَوْم ، فَـتْحَهُ ، وَنَصْـرَهُ ، وَنـورَهُ وَبَـرَكَتَـهُ ، وَهُـداهُ ، وَأَعـوذُ بِـكَ مِـنْ شَـرِّ ما فـيهِ وَشَـرِّ ما بَعْـدَه",s:"رواه أبو داود (٤/٣٢٢)"},
+{t:"أَصْـبَحْنا[أَمْسَـينا] علـى فِطْـرَةِ الإسْلام، وَعَلـى كَلِـمَةِ الإخْـلاص، وَعلـى دينِ نَبِـيِّنا مُحَـمَّدٍ وَعَلـى مِلَّـةِ أبينـا إِبْـراهيـمَ حَنيـفاً مُسْلِـماً وَمـا كـانَ مِنَ المُشـرِكيـن",s:"رواه أحمد (٣/٤٠٦) والنسائي في عمل اليوم والليلة والترمذي (٤/٢٠٩)"},
+{t:"سُبْحـانَ اللهِ وَبِحَمْـدِهِ . (مائة مرة)",s:"رواه البخاري (٤/٢٠٧١)"},
+{t:"لا إلهَ إلاّ اللّهُ وحْـدَهُ لا شَـريكَ لهُ، لهُ المُـلْكُ ولهُ الحَمْـد، وهُوَ على كُلّ شَيءٍ قَدير . (عشر مرات أَوْ مرَّةً واحدةً عندَ الكَسَلِ)",s:"رواه النسائي في عمل اليوم والليلة وأبو داود (٤/٣١٩) وابن ماجه (٢/٣٣١)، وصحّحه الألباني"},
+{t:"لا إلهَ إلاّ اللّهُ وحْـدَهُ لا شَـريكَ لهُ، لهُ المُـلْكُ ولهُ الحَمْـد، وهُوَ على كُلّ شَيءٍ قَدير . (مائة مرة إذا أصبح)",s:"رواه البخاري (٤/٩٥) ومسلم (٤/٢٠٧١)"},
+{t:"سُبْحـانَ اللهِ وَبِحَمْـدِهِ عَدَدَ خَلْـقِه ، وَرِضـا نَفْسِـه ، وَزِنَـةَ عَـرْشِـه ، وَمِـدادَ كَلِمـاتِـه . (ثلاث مرات إذا أصبح)",s:"رواه مسلم (٤/٢٠٩٠)"},
+{t:"اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْماً نَافِعاً، وَرِزْقاً طَيِّباً، وَعَمَلاً مُتَقَبَّلاً (إذا أصبحَ)",s:"رواه ابن ماجه (٩٢٥) وابن السني، وحسّن إسناده"},
+{t:"أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ (مِائَةَ مَرَّةٍ فِي الْيَوْمِ)",s:"رواه البخاري (١١/١٠١) ومسلم (٤/٢٠٧٥)"},
+{t:"أَعـوذُ بِكَلِمـاتِ اللّهِ التّـامّـاتِ مِنْ شَـرِّ ما خَلَـق (ثلاث مرات إِذا أمسى)",s:"رواه أحمد (٢/٢٩٠) والنسائي في عمل اليوم والليلة والترمذي (٣/١٨٧)"},
+{t:"اللَّهُمَّ صَلِّ وَ سَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ (عشر مرات)",s:"انظر مجمع الزوائد (١٠/١٢٠)، وصحّحه الألباني في صحيح الترغيب (١/٢٧٣)"}
+];
+var ADH_SL = [
+{t:"بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ {قُلْ هُوَ اللَّهُ أَحَدٌ * اللَّهُ الصَّمَدُ* لَمْ يَلِدْ وَلَمْ يُولَدْ* وَلَمْ يَكُن لَّهُ كُفُواً أَحَدٌ}.\nبِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ {قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ* مِن شَرِّ مَا خَلَقَ* وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ* وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ* وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ}.\nبِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ {قُلْ أَعُوذُ بِرَبِّ النَّاسِ* مَلِكِ النَّاسِ* إِلَهِ النَّاسِ* مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ* الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ* مِنَ الْجِنَّةِ وَالنَّاسِ}\n(يفعلُ ذلك ثلاثَ مرَّاتٍ)",s:"رواه البخاري (٩/٦٢) ومسلم (٤/١٧٢٣)"},
+{t:"((اللَّهُ لاَ إِلَهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ لَّهُ مَا فِي السَّمَوَاتِ وَمَا فِي الأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلاَّ بِإِذْنِهِ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلاَ يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلاَّ بِمَا شَاء وَسِعَ كُرْسِيُّهُ السَّمَوَاتِ وَالأَرْضَ وَلاَ يَؤُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ))",s:"رواه البخاري (٤/٤٨٧) — الآية: البقرة ٢:٢٥٥"},
+{t:"((ءامَنَ الرَّسُولُ بِمَا أُنزِلَ إِلَيْهِ مِن رَّبِّهِ وَالْمُؤْمِنُونَ كُلٌّ ءامَنَ بِاللهِ وَمَلآئِكَتِهِ وَكُتُبِهِ وَرُسُلِهِ لاَ نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِ وَقَالُواْ سَمِعْنَا وَأَطَعْنَا غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ {285} لاَ يُكَلِّفُ اللهُ نَفْسًا إِلاَّ وُسْعَهَا لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْ رَبَّنَا لاَ تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا رَبَّنَا وَلاَ تَحْمِلْ عَلَيْنَا إِصْرًا كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِن قَبْلِنَا رَبَّنَا وَلاَ تُحَمِّلْنَا مَا لاَ طَاقَةَ لَنَا بِهِ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَآ أَنتَ مَوْلاَنَا فَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ {286}))",s:"رواه البخاري (٩/٩٤) ومسلم (١/٥٥٤) — البقرة ٢:٢٨٥-٢٨٦"},
+{t:"بِاسْمِكَ رَبِّي وَضَعْتُ جَنْبِي، وَبِكَ أَرْفَعُهُ، فَإِن أَمْسَكْتَ نَفْسِي فارْحَمْهَا، وَإِنْ أَرْسَلْتَهَا فَاحْفَظْهَا بِمَا تَحْفَظُ بِهِ عِبَادَكَ الصَّالِحِينَ",s:"رواه البخاري (١١/١٢٦) ومسلم (٤/٢٠٨٤)"},
+{t:"اللَّهُمَّ إِنَّكَ خَلَقْتَ نَفْسِي وَأَنْتَ تَوَفَّاهَا، لَكَ مَمَاتُهَا وَمَحْياهَا، إِنْ أَحْيَيْتَهَا فَاحْفَظْهَا، وَإِنْ أَمَتَّهَا فَاغْفِرْ لَهَا. اللَّهُمَّ إِنِّي أَسْأَلُكَ العَافِيَةَ",s:"رواه مسلم (٤/٢٠٨٣) وأحمد (٢/٧٩)"},
+{t:"اللّهُـمَّ قِنـي عَذابَـكَ يَـوْمَ تَبْـعَثُ عِبـادَك .",s:"رواه أبو داود (٤/٣١١)، وصحّحه الألباني"},
+{t:"بِاسْـمِكَ اللّهُـمَّ أَمـوتُ وَأَحْـيا",s:"رواه البخاري (١١/١١٣) ومسلم (٤/٢٠٨٣)"},
+{t:"سُبْحَانَ اللَّهِ (ثلاثاً وثلاثين) وَالْحَمْدُ لِلَّهِ (ثلاثاً وثلاثين) وَاللَّهُ أَكْبَرُ (أربعاً وثلاثينَ)",s:"رواه البخاري (٧/٧١) ومسلم (٤/٢٠٩١)"},
+{t:"اللّهُـمَّ رَبَّ السّمـواتِ السَّبْـعِ وَرَبَّ العَـرْشِ العَظـيم رَبَّنـا وَرَبَّ كُـلِّ شَـيء فالِـقَ الحَـبِّ وَالنَّـوى وَمُـنَزِّلَ التَّـوْراةِ وَالإنْجـيل والفُـرْقان أَعـوذُ بِـكَ مِن شَـرِّ كُـلِّ شَـيءٍ أَنْـتَ آخِـذٌ بِنـاصِـيَتِه اللّهُـمَّ أَنْـتَ الأوَّلُ فَلَـيسَ قَبْـلَكَ شَيء وَأَنْـتَ الآخِـرُ فَلَـيسَ بَعْـدَكَ شَيء وَأَنْـتَ الظّـاهِـرُ فَلَـيْسَ فَـوْقَـكَ شَيء وَأَنْـتَ الْبـاطِـنُ فَلَـيْسَ دونَـكَ شَيء اقـْضِ عَنّـا الـدَّيْـنَ وَأَغْـنِنـا مِنَ الفَـقْر",s:"رواه مسلم (٤/٢٠٨٤)"},
+{t:"الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا، وَكَفَانَا، وَآوَانَا، فَكَمْ مِمَّنْ لاَ كَافِيَ لَهُ وَلاَ مُؤْوِيَ",s:"رواه مسلم (٤/٢٠٨٥)"}
+];
+var ADH_DEF = { am: ADH_ME, pm: ADH_ME, sl: ADH_SL, quran: [] };
+
 function calcWdN(D, d) {
   var n = 0;
   WRD.forEach(function(w) {
@@ -5156,10 +5328,39 @@ function examsStore(P) {
     }
     return pull(url, true);
   }
+  function importFile(name, txt) {
+    var nm = String(name == null ? "" : name).replace(/\\/g, "/").split("/").pop();
+    nm = nm.replace(/\.ics$/i, "").trim() || "ملف مستورد";
+    var key2 = "file:" + nm;
+    var body = String(txt == null ? "" : txt);
+    P.goals.examsAt = Date.now();
+    if (body.indexOf("BEGIN:VCALENDAR") < 0) {
+      P.goals.examsErr = "الملف مش تقويم .ics — اختار ملف التقويم اللي نزّلته من Moodle";
+      P.commit("goals");
+      return 0;
+    }
+    var fresh = xFromIcs(P.icsParse(body), key2);
+    if (!fresh.length) {
+      P.goals.examsErr = "الملف مفيهوش ولا امتحان";
+      P.commit("goals");
+      return 0;
+    }
+    P.goals.exams = xMerge(list(), fresh, key2, gone());
+    P.goals.examsUrl = key2;
+    P.goals.examsName = nm;
+    P.goals.examsErr = "";
+    sync2();
+    P.commit("goals");
+    return fresh.length;
+  }
   function refresh(manual) {
     var url = link();
     if (!url) {
       if (manual) P.toast("مفيش جدول مربوط برابط");
+      return Promise.resolve(0);
+    }
+    if (url.indexOf("file:") === 0) {
+      if (manual) P.toast("الجدول ده من ملف — استورد الملف تاني لو اتغيّر");
       return Promise.resolve(0);
     }
     if (!manual && Date.now() - at() < 6e5) return Promise.resolve(0);
@@ -5180,7 +5381,7 @@ function examsStore(P) {
     sync2();
     P.commit("goals");
   }
-  return { list, gone, link, at, err, sync: sync2, saveOne, del, importUrl, refresh, auto, drop };
+  return { list, gone, link, at, err, sync: sync2, saveOne, del, importUrl, importFile, refresh, auto, drop };
 }
 
 // src/data/calgrid.ts
@@ -5427,6 +5628,9 @@ function phoneCal(P) {
       P.CAL.err = String(e && (e.message || e) || "");
     }).then(function() {
       P.CAL.busy = false;
+      var retry = P.CAL.granted && (P.CAL.err || !P.CAL.ev.length);
+      if (retry && (P.CAL.tries = (P.CAL.tries || 0) + 1) < 3) P.CAL.loadedFor = "";
+      else P.CAL.tries = 0;
       if (P.ui.tab === "cal") P.render();
       calUpStart();
     });
@@ -6013,7 +6217,33 @@ function calendarPage(P) {
     P.calEnsure();
     var y = P.ui.cY, m = P.ui.cM, tk = P.todayKey(), ks = P.calCells(), sel = P.ui.cSel || tk;
     if (P.monthOf(sel) !== m || +sel.slice(0, 4) !== y) sel = y === (/* @__PURE__ */ new Date()).getFullYear() && m === (/* @__PURE__ */ new Date()).getMonth() ? tk : y + "-" + P.p2(m + 1) + "-01";
-    var h = '<div class="pgh"><b>التقويم</b>' + (P.calNative() && P.CAL.granted ? '<button class="btn sm" data-act="calrefresh">تحديث</button>' : "") + "</div>";
+    var note = "";
+    if (!P.calNative()) {
+      note = '<div class="card"><b style="font-size:16px">تقويم الفون مش متاح هنا</b><div class="muted" style="font-size:13px;margin-top:6px">المواعيد اللي تحت هي مواعيد الإدارة بس. تقويم الفون بيتقرا جوه تطبيق أندرويد.</div></div>';
+    } else if (!P.CAL.granted) {
+      note = '<div class="card"><b style="font-size:16px">محتاجين إذن التقويم</b><div class="muted" style="font-size:13px;margin-top:6px">الإدارة بيقرا مواعيد الفون ويعرضها هنا، ومفيش حاجة بتطلع من الفون.</div><button class="btn primary" data-act="calask" style="margin-top:12px;width:100%">اسمح بالتقويم</button><div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › الإدارة › الأذونات › التقويم.</div></div>';
+      if (!P.CAL.asked && !P.CAL.busy) {
+        P.CAL.asked = true;
+        setTimeout(function() {
+          try {
+            P.calAsk();
+          } catch (e) {
+          }
+        }, 80);
+      }
+    }
+    var sy = null;
+    try {
+      sy = P.syncState && P.syncState();
+    } catch (e) {
+    }
+    if (sy) {
+      var ok = sy.s === "ok", bad = sy.s === "err";
+      var stxt = ok ? "متزامن" : sy.t ? String(sy.t) : bad ? "مشكلة في المزامنة" : "جاري المزامنة";
+      var sdot = ok ? "var(--good)" : bad ? "var(--danger)" : "var(--muted)";
+      note = '<div class="card" style="padding:12px 14px"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><span style="display:inline-flex;align-items:center;gap:8px"><i style="width:9px;height:9px;border-radius:50%;background:' + sdot + ';display:inline-block"></i><b style="font-size:14px">المزامنة</b></span><span class="muted" style="font-size:13px">' + P.esc(stxt) + (ok && sy.lastUp ? " · آخر رفع " + P.agoTxt(sy.lastUp) : "") + "</span></div></div>" + note;
+    }
+    var h = note + '<div class="pgh"><b>التقويم</b>' + (P.calNative() && P.CAL.granted ? '<button class="btn sm" data-act="calrefresh">تحديث</button>' : "") + "</div>";
     h += '<div class="card calcard"><div class="datenav"><button class="icon-btn" data-act="calprev" aria-label="الشهر اللي قبله">›</button><div class="t"><b>' + P.MONTHS[m] + " " + y + '</b><span class="num">' + P.daysIn(y, m) + ' يوم</span></div><button class="icon-btn" data-act="calnext" aria-label="الشهر اللي بعده">‹</button></div>' + (y !== (/* @__PURE__ */ new Date()).getFullYear() || m !== (/* @__PURE__ */ new Date()).getMonth() ? '<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="caltoday">ارجع لشهر النهارده</button></div>' : "") + '<div class="calwd">' + P.WDS.map(function(w) {
       return "<span>" + w + "</span>";
     }).join("") + '</div><div class="calgrid">';
@@ -6039,10 +6269,7 @@ function calendarPage(P) {
     }).join("") + "</ul></div>";
     h += '<button class="card mcard" data-act="tab" data-arg="exams"><span class="mc-h"><span class="fold-t"><b>الامتحانات</b><small class="num">' + P.esc(P.examsLabel() || "") + '</small></span><i class="chev" aria-hidden="true">‹</i></span><span class="fold-pv">جدول الامتحانات كله في مكان واحد</span></button>';
     h += '<button class="card mcard" data-act="feedopen"><span class="mc-h"><span class="fold-t"><b>استيراد تقويم</b><small class="num">' + (P.feeds().length || "") + '</small></span><i class="chev" aria-hidden="true">‹</i></span><span class="fold-pv">مواعيد Moodle أو أي ملف ics</span></button>';
-    if (!P.calNative()) {
-      h += '<div class="card"><div class="muted" style="font-size:13px">إضافة موعد للتقويم متاحة في تطبيق أندرويد.</div></div>';
-    } else if (!P.CAL.granted) {
-      h += '<div class="card"><b style="font-size:16px">محتاجين إذن التقويم</b><div class="muted" style="font-size:13px;margin-top:6px">الإدارة بيقرا مواعيد فونك ويعرضها هنا، ويقدر يضيف موعد جديد. مفيش حاجة بتطلع من الفون.</div><button class="btn primary" data-act="calask" style="margin-top:12px;width:100%">' + (P.CAL.asked ? "جرّب تسمح تاني" : "اسمح بالتقويم") + '</button><div class="muted" style="font-size:12px;margin-top:8px">لو شاشة الإذن مش ظاهرة: الإعدادات › التطبيقات › الإدارة › الأذونات › التقويم.</div></div>';
+    if (!P.calNative() || !P.CAL.granted) {
     } else if (P.CAL.add) {
       var nn = /* @__PURE__ */ new Date(), hh = nn.getHours(), mm2 = nn.getMinutes() >= 30 ? 30 : 0;
       var defT = P.p2(Math.min(23, hh + 1)) + ":" + P.p2(mm2), tg = P.calTarget();
@@ -6561,9 +6788,56 @@ function spendActions(D) {
 }
 
 // src/screens/actions-nav.ts
+function studyOpenElsewhere() {
+  var C = window.Capacitor;
+  var nat = !!(C && C.isNativePlatform && C.isNativePlatform());
+  var u = nat ? window.YawmiStudyLocal || "https://appassets.androidplatform.net/assets/study/index.html" : location.origin + "/Study-preview/";
+  var S = window.YawmiShell;
+  if (S && S.openStudy) {
+    try {
+      S.openStudy({ url: u });
+      return;
+    } catch (e) {
+    }
+  }
+  if (nat) {
+    location.href = u;
+    return;
+  }
+  window.open(u, "_blank", "noopener");
+}
 function navActions(D) {
   return {
+    /* تاب مذاكرة: بيتفتح جوه التطبيق فوق الإدارة (WebView جوه نفس النافذة) */
     tab: function(a) {
+      var S = window.YawmiShell;
+      if (a === "study") {
+        if (S && S.openStudyTab) {
+          try {
+            if (D.ui.tab !== "study") window.__yawmiStudyPrev = D.ui.tab;
+            D.setTab("study");
+            var k = "";
+            try {
+              var Y = window.YAWMI;
+              if (Y && Y.studyApiKey) k = String(Y.studyApiKey);
+            } catch (e) {
+            }
+            var pr = S.openStudyTab({ apiKey: k });
+            if (pr && pr.catch) pr.catch(function() {
+            });
+            return;
+          } catch (e) {
+          }
+        }
+        studyOpenElsewhere();
+        return;
+      }
+      if (D.ui.tab === "study" && S && S.closeStudyTab) {
+        try {
+          S.closeStudyTab();
+        } catch (e) {
+        }
+      }
       D.setTab(a);
     },
     tkmenu: function(a) {
@@ -6638,23 +6912,7 @@ function navActions(D) {
     /* مذاكرة: تطبيق الدراسة المنفصل. جوه الغلاف بيفتح في نفس الشاشة (والرجوع بيرجع للإدارة)،
        وبره الغلاف بيفتح في تاب جديد عشان الإدارة يفضل مفتوح. */
     gostudy: function() {
-      var C0 = window.Capacitor;
-      var nat = !!(C0 && C0.isNativePlatform && C0.isNativePlatform());
-      var u = nat ? window.YawmiStudyLocal || "https://appassets.androidplatform.net/assets/study/index.html" : location.origin + "/Study-preview/";
-      var S = window.YawmiShell;
-      if (S && S.openStudy) {
-        try {
-          S.openStudy({ url: u });
-          return;
-        } catch (e) {
-        }
-      }
-      var C = window.Capacitor;
-      if (C && C.isNativePlatform && C.isNativePlatform()) {
-        location.href = u;
-        return;
-      }
-      window.open(u, "_blank", "noopener");
+      studyOpenElsewhere();
     },
     shareopen: function() {
       D.shareOpen();
@@ -7226,6 +7484,81 @@ function wirdActions(D) {
       D.ui.wrW = D.ui.wrN = void 0;
       D.render();
     },
+    adhopen: function(a) {
+      D.ui.adhSec = a;
+      D.ui.adhOpen = false;
+      D.ui.adhEdit = null;
+      D.ui.adhFrom = "page";
+      D.ui.page = "wird";
+      D.render();
+      window.scrollTo(0, 0);
+      D.swap();
+    },
+    adhadd: function(a) {
+      D.ui.adhSec = a || D.ui.adhSec || "am";
+      D.ui.adhFrom = a ? "page" : "card";
+      D.ui.adhEdit = null;
+      D.ui.adhOpen = true;
+      D.render();
+      var t = D.gid("adhT");
+      if (t) {
+        try {
+          t.focus();
+        } catch (e) {
+        }
+      }
+    },
+    adhedit: function(a) {
+      D.ui.adhEdit = a;
+      D.ui.adhFrom = "page";
+      D.ui.adhOpen = true;
+      D.render();
+      var t = D.gid("adhT");
+      if (t) {
+        try {
+          t.focus();
+        } catch (e) {
+        }
+      }
+    },
+    adhsave: function() {
+      var sec = D.gid("adhS") ? D.val("adhS") : D.ui.adhSec || "am";
+      var txt = String(D.val("adhT") || "").trim().slice(0, 2000);
+      if (!txt) {
+        D.toast("اكتب الذكر الأول");
+        return;
+      }
+      if (!D.goals.adh || typeof D.goals.adh !== "object") D.goals.adh = {};
+      if (!D.goals.adh[sec]) D.goals.adh[sec] = [];
+      var list = D.goals.adh[sec], edit = D.ui.adhEdit, found = null;
+      list.forEach(function(x) {
+        if (x.id === edit) found = x;
+      });
+      if (edit && found) found.t = txt;
+      else if (!edit) list.push({ id: D.uid(), t: txt, at: Date.now() });
+      D.ui.adhSec = sec;
+      D.ui.adhOpen = false;
+      D.ui.adhEdit = null;
+      D.commit("goals");
+      D.toast(edit ? "اتعدّل الذكر" : "اتضاف الذكر");
+    },
+    adhdel: function(a) {
+      var sec = D.ui.adhSec || "am";
+      if (!confirm("تحذف الذكر ده؟")) return;
+      var a2 = D.goals.adh && D.goals.adh[sec] ? D.goals.adh[sec] : [];
+      D.goals.adh[sec] = a2.filter(function(x) {
+        return x.id !== a;
+      });
+      D.ui.adhEdit = null;
+      D.ui.adhOpen = false;
+      D.commit("goals");
+      D.toast("اتحذف");
+    },
+    adhcancel: function() {
+      D.ui.adhOpen = false;
+      D.ui.adhEdit = null;
+      D.render();
+    },
     wrsave: function() {
       var w = D.val("wrW").trim().slice(0, 400), n = D.val("wrN").trim().slice(0, 400);
       if (!w && !n) {
@@ -7747,6 +8080,208 @@ function campActions(P) {
   };
 }
 
+// src/screens/session.ts
+function sessionPage(P) {
+  function el() {
+    return document.getElementById("ssnT");
+  }
+  function hand(ms) {
+    var d = document.getElementById("ssnHand");
+    if (d) d.style.transform = "rotate(" + ssnHand(ms).toFixed(2) + "deg)";
+  }
+  function tick() {
+    var r = P.get();
+    var d = el();
+    if (!d) return;
+    var ms = ssnElapsed(r, P.now());
+    var txt = ssnClock(ms);
+    if (d.textContent !== txt) d.textContent = txt;
+    hand(ms);
+  }
+  function start() {
+    var r = P.get();
+    var nm = String((document.getElementById("ssnN") || {}).value || "").trim();
+    var now = P.now();
+    r.on = true;
+    r.start = now;
+    r.acc = 0;
+    r.segStart = now;
+    r.paused = false;
+    r.laps = [];
+    r.name = nm.slice(0, 80);
+    P.set(r);
+    P.render();
+    P.toast(nm ? "السيشن بدأ — " + nm : "السيشن بدأ");
+  }
+  function stop() {
+    var r = P.get();
+    if (!r.on || !r.start) return;
+    var now = P.now(), ms = ssnElapsed(r, now);
+    var end = r.start + ms;
+    var nm = String((document.getElementById("ssnN") || {}).value || "").trim();
+    if (!nm) nm = r.name;
+    if (!nm) {
+      window.__ssnStopped = { start: r.start, end };
+      r.on = false;
+      r.name = "";
+      r.start = 0;
+      r.acc = 0;
+      r.segStart = 0;
+      r.paused = false;
+      r.laps = [];
+      P.set(r);
+      P.render();
+      setTimeout(function() {
+        var i = document.getElementById("ssnN");
+        if (i) i.focus();
+      }, 60);
+      P.toast("اكتب اسم السيشن الأول عشان يتسجل");
+      return;
+    }
+    var k = P.todayKey();
+    var d = P.editDay(k);
+    d.tasks = d.tasks || [];
+    d.tasks.push(ssnTask(nm, r.start, end, "s" + P.uid()));
+    P.commit(k);
+    r.on = false;
+    r.name = "";
+    r.start = 0;
+    r.acc = 0;
+    r.segStart = 0;
+    r.paused = false;
+    r.laps = [];
+    P.set(r);
+    P.render();
+    P.toast("اتسجل: " + nm + " · " + ssnDur(ms));
+  }
+  /* إيقاف مؤقت: الوقت الموقوف مبيتحسبش، والاستكمال بيكمّل من نفس النقطة */
+  function pause() {
+    var r = P.get();
+    if (!r.on || !r.segStart) return;
+    r.acc = ssnElapsed(r, P.now());
+    r.segStart = 0;
+    r.paused = true;
+    P.set(r);
+    P.render();
+    P.toast("اتوقف مؤقتًا · " + ssnClock(r.acc));
+  }
+  function resume() {
+    var r = P.get();
+    if (!r.on || r.segStart) return;
+    r.segStart = P.now();
+    r.paused = false;
+    P.set(r);
+    P.render();
+    P.toast("كمّلنا من نفس النقطة");
+  }
+  /* دورة: بيسجل وقت الدورة من غير ما يوقف السيشن */
+  function lap() {
+    var r = P.get();
+    if (!r.on || !r.segStart) return;
+    var ms = ssnElapsed(r, P.now());
+    r.laps = (r.laps || []).concat([ms]);
+    P.set(r);
+    P.render();
+    var prev = r.laps.length > 1 ? r.laps[r.laps.length - 2] : 0;
+    P.toast("دورة " + r.laps.length + " · " + ssnClock(ms - prev));
+  }
+  function saveStopped(name) {
+    var nm = String(name || "").trim();
+    if (!nm) return false;
+    var st = window.__ssnStopped;
+    if (!st || !st.start || !st.end) return false;
+    var k = P.key(st.start);
+    var d = P.editDay(k);
+    d.tasks = d.tasks || [];
+    d.tasks.push(ssnTask(nm.slice(0, 80), st.start, st.end, "s" + P.uid()));
+    P.commit(k);
+    window.__ssnStopped = null;
+    P.render();
+    P.toast("اتسجل: " + nm + " · " + ssnDur(st.end - st.start));
+    return true;
+  }
+  function setAlarm(hhmm2) {
+    var v = String(hhmm2 == null ? "" : hhmm2);
+    if (!/^\d{1,2}:\d{2}$/.test(v)) {
+      P.toast("اختار وقت التنبيه الأول");
+      return;
+    }
+    var a = v.split(":"), hh = +a[0], mm = +a[1];
+    var now = P.now(), t = new Date(now);
+    t.setHours(hh, mm, 0, 0);
+    var ms = t.getTime();
+    if (ms <= now + 3e4) ms += 864e5;
+    var r = P.get();
+    var nm = String((document.getElementById("ssnN") || {}).value || "").trim() || r.name || "سيشن";
+    r.alarmAt = ms;
+    r.alarmName = nm.slice(0, 80);
+    P.set(r);
+    P.alarmPush({ id: "ssn-" + ms, date: P.key(ms), time: ssnTwo(hh) + ":" + ssnTwo(mm), title: "⏱ سيشن: " + r.alarmName, body: "وقت السيشن اللي حددته", ms });
+    P.syncRem();
+    P.render();
+    P.toast("هينبّهك " + P.clock(ms));
+  }
+  function clearAlarm() {
+    var r = P.get();
+    r.alarmAt = 0;
+    r.alarmName = "";
+    P.set(r);
+    P.alarmPush(null);
+    P.syncRem();
+    P.render();
+    P.toast("شلت التنبيه");
+  }
+  function todayRuns() {
+    var k = P.todayKey(), d = P.editDay(k);
+    var out = (d.tasks || []).filter(function(x) {
+      return x && x.a && x.z && x.t;
+    });
+    return out.sort(function(a, b) {
+      return +b.z - +a.z;
+    }).slice(0, 8);
+  }
+  function sessionView() {
+    var r = P.get(), now = P.now();
+    var ms = ssnElapsed(r, now);
+    var stopped = window.__ssnStopped;
+    var needName = !r.on && stopped && stopped.start && !r.name;
+    var runs = todayRuns();
+    var total = runs.reduce(function(n, x) {
+      return n + Math.max(0, +x.z - +x.a);
+    }, 0);
+    var sub = r.on ? r.paused ? "موقوف مؤقتًا · " + ssnClock(ms) : P.esc(r.name || "من غير اسم") : stopped && stopped.start ? "السيشن اتوقف — " + ssnDur(stopped.end - stopped.start) : "اضغط تبدأ";
+    var h = '<div class="ssn' + (r.on ? " run" : "") + (r.paused ? " paused" : "") + '">';
+    h += '<div class="ssn-aur"><i></i><i></i><i></i></div>';
+    h += '<div class="ssn-grain"></div>';
+    h += '<div class="ssn-top"><button class="ssn-back" data-act="pageback" aria-label="رجوع">›</button><span class="ssn-eyebrow">سيشن</span>' + (r.on ? r.paused ? '<span class="ssn-live pause"><i></i>موقوف</span>' : '<span class="ssn-live"><i></i>شغّال</span>' : '<span class="ssn-live off">جاهز</span>') + "</div>";
+    h += '<div class="ssn-stage"><div class="ssn-halo"></div><div class="ssn-face"><div class="ssn-dial"><svg viewBox="0 0 240 240" aria-hidden="true"><circle class="ssn-plate" cx="120" cy="120" r="98"/>' + ssnTicks() + '<line class="ssn-hand" id="ssnHand" x1="120" y1="120" x2="120" y2="30" style="transform:rotate(' + ssnHand(ms).toFixed(2) + 'deg)"/><circle class="ssn-hub" cx="120" cy="120" r="5.5"/></svg></div><div class="ssn-time num" id="ssnT">' + ssnClock(ms) + '</div></div><div class="ssn-sub">' + sub + "</div></div>";
+    h += '<div class="ssn-field' + (needName ? " need" : "") + '"><input id="ssnN" type="text" value="' + P.esc(r.name || "") + '" placeholder="اسم السيشن" autocomplete="off" maxlength="80"' + (needName ? " autofocus" : "") + ">" + (needName ? '<button class="ssn-mini" data-act="ssnsavename">احفظ</button>' : "") + "</div>";
+    h += '<div class="ssn-ctrls">' + (r.on ? '<button class="ssn-go stop" data-act="ssnstop" aria-label="وقّف السيشن"><span class="ssn-sq"></span></button>' + (r.paused ? '<button class="ssn-round" data-act="ssnresume" aria-label="استكمل"><span class="ssn-tri"></span></button>' : '<button class="ssn-round" data-act="ssnpause" aria-label="إيقاف مؤقت"><span class="ssn-ib"><i></i><i></i></span></button>') + '<button class="ssn-round lap" data-act="ssnlap" aria-label="دورة جديدة">دورة</button>' : '<button class="ssn-go" data-act="ssnstart" aria-label="ابدأ السيشن"><span class="ssn-play"></span></button>') + "</div>";
+    h += ssnLaps(r);
+    h += '<div class="ssn-alarm"><span class="ssn-aicon" aria-hidden="true">⏰</span><input id="ssnA" type="time" aria-label="وقت التنبيه" value="' + (r.alarmAt ? ssnTwo(new Date(r.alarmAt).getHours()) + ":" + ssnTwo(new Date(r.alarmAt).getMinutes()) : "") + '"><button class="ssn-mini" data-act="ssnsetalarm">نبّهني</button>' + (r.alarmAt ? '<button class="ssn-mini ghost" data-act="ssnclearalarm">' + P.esc(P.clock(r.alarmAt)) + " ✕</button>" : "") + "</div>";
+    h += '<div class="ssn-today"><div class="ssn-th"><b>سيشنات النهاردة</b><span class="num">' + (runs.length ? runs.length + " · " + ssnDur(total) : "لسه مفيش") + "</span></div>" + (runs.length ? '<ul class="ssn-list">' + runs.map(function(x) {
+      var len = Math.max(0, +x.z - +x.a);
+      return '<li><span class="ssn-dot"></span><span class="ssn-n">' + P.esc(x.t) + '</span><span class="ssn-l">' + ssnDur(len) + "</span></li>";
+    }).join("") + "</ul>" : '<div class="ssn-empty">أول سيشن النهاردة هيظهر هنا وفي تاب المهام.</div>') + "</div>";
+    h += "</div>";
+    return h;
+  }
+  function ssnLaps(r) {
+    if (!r.laps || !r.laps.length) return "";
+    var prev = 0;
+    var rows = r.laps.map(function(ms, i) {
+      var len = Math.max(0, ms - prev);
+      prev = ms;
+      return '<li><span class="ssn-dot"></span><span class="ssn-n">دورة ' + (i + 1) + '</span><span class="ssn-l">' + ssnClock(len) + "</span></li>";
+    }).join("");
+    var dots = r.laps.map(function() {
+      return "<i></i>";
+    }).join("");
+    return '<div class="ssn-laps"><div class="ssn-lh"><b>الدورات</b><span class="num">' + r.laps.length + '</span></div><div class="ssn-lapdots">' + dots + '</div><ul class="ssn-list">' + rows + "</ul></div>";
+  }
+  return { tick, start, stop, pause, resume, lap, saveStopped, setAlarm, clearAlarm, sessionView };
+}
+
 // <stdin>
 (function() {
   "use strict";
@@ -7759,7 +8294,7 @@ function campActions(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "0.1.128" };
+  var APP_VER = { name: "1.0.27" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p22(n) {
     return p2(n);
@@ -8696,16 +9231,19 @@ function campActions(P) {
       if (v > maxD) maxD = v;
     });
     var avg = nd ? A.spend / nd : 0;
-    var rows = SPC2.filter(function(x) {
+    var cats = SPC2.filter(function(x) {
       return A.spendBy[x[0]];
-    }).sort(function(a, b) {
-      return A.spendBy[b[0]] - A.spendBy[a[0]];
-    }).map(function(x) {
-      return meter2(x[1], "--spend", num(A.spendBy[x[0]]) + " جنيه", A.spendBy[x[0]] / A.spend * 100);
+    }).sort(function(x, y) {
+      return A.spendBy[y[0]] - A.spendBy[x[0]];
+    });
+    var bars = cats.map(function(x) {
+      var pc = A.spend ? Math.round(A.spendBy[x[0]] / A.spend * 100) : 0;
+      return '<div class="st-sp"><div class="st-sp-r"><span>' + esc(x[1]) + '</span><b class="num">' + num(A.spendBy[x[0]]) + ' ج</b></div><div class="st-bar"><div style="width:' + pc + '%"></div></div></div>';
     }).join("");
-    var h = '<div class="card sp"><div class="yc-hd"><b>المصروفات</b><span class="num">' + nd + ' يوم فيه مصروفات</span></div><div class="yc-ln num"><b>' + num(A.spend) + "</b> جنيه في " + W.per + " · متوسط <b>" + num(r2(avg)) + "</b> ج · أعلى يوم <b>" + num(maxD) + "</b> ج" + (cmp ? ' · <span class="delta num">' + cmp + "</span>" : "") + "</div>";
-    h += rows ? '<div class="meters yc-m" style="margin-top:10px">' + rows + "</div>" : "";
-    return h + "</div>";
+    var h = stCard(stH(ST_PAL.gold, "المصروفات", nd + " يوم فيه مصروفات") + '<div class="st-row2"><div class="st-big">' + num(A.spend) + " <small>جنيه في " + W.per + '</small></div><span class="st-chip" style="color:' + ST_PAL.gold + '">متوسط ' + num(r2(avg)) + " ج</span></div>" + (cmp ? '<div class="st-sub num">' + cmp + "</div>" : "") + '<div class="st-tiles" style="margin-top:12px">' + [[num(maxD), "أعلى يوم"], [nd, "يوم فيه مصروفات"], [cats.length, "فئة"]].map(function(t) {
+      return '<div class="st-tile"><b style="color:' + ST_PAL.gold + '">' + t[0] + "</b><span>" + t[1] + "</span></div>";
+    }).join("") + "</div>" + (bars || '<div class="st-sub" style="margin-top:12px">مفيش مصروفات في الفترة دي.</div>'));
+    return h;
   }
   function agg(keys) {
     var r = { n: keys.length, tracked: 0, scoreSum: 0, pray: 0, done: 0, total: 0, per: [], bikeKm: 0, bikeKmT: 0, bikeMin: 0, rides: 0, bikeDays: 0, spend: 0, spendBy: {} };
@@ -8984,7 +9522,9 @@ function campActions(P) {
     return wdN(d);
   }, get goals() {
     return goals;
-  }, sleepBox: function() {
+  }, get ui() {
+    return ui;
+  }, ADH: ADH_DEF, sleepBox: function() {
     return sleepBox();
   } });
   function prayPage(...a) {
@@ -8995,6 +9535,9 @@ function campActions(P) {
   }
   function wirdCard(...a) {
     return PRAY.wirdCard(...a);
+  }
+  function wirdPageView() {
+    return PRAY.adhPage();
   }
   var REVIEW = review({ todayKey: todayKey2, addDays: addDays2, weekStart: weekStart2, dsc: function(k) {
     return dsc(k);
@@ -9055,6 +9598,172 @@ function campActions(P) {
   function frame2(...a) {
     return frame(...a);
   }
+  var ST_PAL = { pray: "#4fd1a5", task: "#6ea8ff", ride: "#f0a45d", energy: "#c29bff", mood: "#ff8fb1", focus: "#5fd0e8", gold: "#e9b45f", line: "#223246", empty: "#223246", txt: "#eaf0f7", mute: "#8497ad" };
+  var ST_WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  function stH(col2, t, small) {
+    return '<div class="st-h"><i style="background:' + col2 + '"></i>' + t + (small ? "<small>" + small + "</small>" : "") + "</div>";
+  }
+  function stCard(inner, cls) {
+    return '<div class="st-card' + (cls ? " " + cls : "") + '">' + inner + "</div>";
+  }
+  function stVal(m, k) {
+    var d = days[k];
+    if (!d) return 0;
+    if (m === "pray") return prayN(d);
+    if (m === "task") return d.tasks.filter(function(t) {
+      return t.d;
+    }).length;
+    return bikeStats(d).km;
+  }
+  function stBuckets(mode, keys, anchor) {
+    var out = [];
+    if (mode === "year") {
+      var y = +String(anchor).slice(0, 4);
+      for (var m = 0; m < 12; m++) {
+        var ks = [], n = daysIn2(y, m);
+        for (var d = 1; d <= n; d++) ks.push(y + "-" + p22(m + 1) + "-" + p22(d));
+        out.push({ l: String(m + 1), keys: ks, show: true });
+      }
+      return out;
+    }
+    if (mode === "month") {
+      keys.forEach(function(k) {
+        var dn = +String(k).slice(8, 10);
+        out.push({ l: String(dn), keys: [k], show: dn % 5 === 0 || dn === 1 });
+      });
+      return out;
+    }
+    if (mode === "week") {
+      keys.forEach(function(k) {
+        out.push({ l: ST_WD[parse2(k).getDay()], keys: [k], show: true });
+      });
+      return out;
+    }
+    for (var i = 6; i >= 0; i--) {
+      var k2 = addDays2(anchor, -i);
+      out.push({ l: String(+String(k2).slice(8, 10)), keys: [k2], show: true });
+    }
+    return out;
+  }
+  function stChartHtml(mode, buckets, metric) {
+    var col2 = metric === "pray" ? ST_PAL.pray : metric === "task" ? ST_PAL.task : ST_PAL.ride;
+    var tk = todayKey2();
+    var B = buckets.map(function(b) {
+      var s2 = 0, has = false;
+      b.keys.forEach(function(k) {
+        if (k > tk) return;
+        if (days[k]) has = true;
+        s2 += stVal(metric, k);
+      });
+      return { l: b.l, v: r2(s2), has, show: b.show };
+    });
+    var W = 340, H = 170, pb = 26, pt = 14, cw = W - 8, bw = cw / B.length;
+    var mx = 1;
+    B.forEach(function(b) {
+      if (b.v > mx) mx = b.v;
+    });
+    mx = mx * 1.15;
+    var act = B.filter(function(b) {
+      return b.has;
+    }), avg = 0;
+    if (act.length) {
+      var s0 = 0;
+      act.forEach(function(b) {
+        s0 += b.v;
+      });
+      avg = s0 / act.length;
+    }
+    var s = "";
+    var ay = H - pb - avg / mx * (H - pb - pt);
+    B.forEach(function(b, i) {
+      var hh = b.v / mx * (H - pb - pt), w = Math.min(bw * 0.62, 26), x = 4 + (B.length - 1 - i) * bw + (bw - w) / 2;
+      var isSel = mode === "day" && i === B.length - 1;
+      s += '<rect x="' + r2(x) + '" y="' + r2(H - pb - Math.max(hh, 3)) + '" width="' + r2(w) + '" height="' + r2(Math.max(hh, 3)) + '" rx="' + r2(Math.min(6, w / 2)) + '" fill="' + (b.has ? col2 : ST_PAL.empty) + '" opacity="' + (mode === "day" && !isSel ? 0.45 : 1) + '"/>';
+      if (b.show) s += '<text x="' + r2(x + w / 2) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="' + (mode === "week" ? 9.5 : 11) + '" fill="' + (isSel ? ST_PAL.txt : ST_PAL.mute) + '" font-weight="' + (isSel ? 700 : 400) + '">' + b.l + "</text>";
+    });
+    if (avg > 0) s += '<line x1="4" x2="' + (W - 4) + '" y1="' + r2(ay) + '" y2="' + r2(ay) + '" stroke="#eaf0f7" stroke-opacity=".35" stroke-dasharray="4 4"/>';
+    var tot = 0;
+    B.forEach(function(b) {
+      tot += b.v;
+    });
+    var best = null;
+    act.forEach(function(b) {
+      if (!best || b.v > best.v) best = b;
+    });
+    var u = metric === "ride" ? " كم" : "";
+    return '<svg class="st-chart" viewBox="0 0 340 170" role="img" aria-label="رسم الفترة">' + s + '</svg><div class="st-cap"><span>الإجمالي <b>' + num(r2(tot)) + u + "</b></span><span>المتوسط <b>" + num(r2(avg)) + u + "</b></span><span>الأعلى <b>" + (best ? num(r2(best.v)) + u : "—") + "</b></span></div>";
+  }
+  function stEnergyHtml(mode, buckets, keys) {
+    var tk = todayKey2();
+    var B = buckets.map(function(b) {
+      function a(f) {
+        var s2 = 0, n = 0;
+        b.keys.forEach(function(k) {
+          if (k > tk) return;
+          var d = days[k];
+          var v = d && d.rv ? +d.rv[f] : 0;
+          if (v >= 1 && v <= 5) {
+            s2 += v;
+            n++;
+          }
+        });
+        return n ? s2 / n : null;
+      }
+      return { en: a("e"), mo: a("m"), fo: a("f") };
+    });
+    var W = 340, H = 120, p = 8, st2 = (W - 2 * p) / Math.max(1, B.length - 1);
+    var s = "";
+    [1, 3, 5].forEach(function(g) {
+      var y = H - p - (g - 1) / 4 * (H - 2 * p);
+      s += '<line x1="0" x2="' + W + '" y1="' + r2(y) + '" y2="' + r2(y) + '" stroke="' + ST_PAL.line + '"/>';
+    });
+    [["en", ST_PAL.energy], ["mo", ST_PAL.mood], ["fo", ST_PAL.focus]].forEach(function(fc) {
+      var d = "", pen = false;
+      B.forEach(function(b, i) {
+        if (b[fc[0]] == null) {
+          pen = false;
+          return;
+        }
+        var x = W - p - i * st2, y = H - p - (b[fc[0]] - 1) / 4 * (H - 2 * p);
+        d += (pen ? "L" : "M") + r2(x) + " " + r2(y);
+        pen = true;
+      });
+      if (d) s += '<path d="' + d + '" fill="none" stroke="' + fc[1] + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+    });
+    var leg = [["طاقة", "e", ST_PAL.energy], ["مزاج", "m", ST_PAL.mood], ["تركيز", "f", ST_PAL.focus]].map(function(t) {
+      var sum = 0, n = 0;
+      keys.forEach(function(k) {
+        if (k > tk) return;
+        var d = days[k];
+        var v = d && d.rv ? +d.rv[t[1]] : 0;
+        if (v >= 1 && v <= 5) {
+          sum += v;
+          n++;
+        }
+      });
+      return '<div style="--c:' + t[2] + '"><b>' + (n ? (sum / n).toFixed(1) : "—") + "</b>" + t[0] + "</div>";
+    }).join("");
+    return '<div class="st-leg">' + leg + '</div><svg class="st-chart" viewBox="0 0 340 120" role="img" aria-label="الطاقة والمزاج والتركيز">' + s + "</svg>";
+  }
+  function stHeatHtml(mode, fromKey, toKey) {
+    var tk = todayKey2(), start = addDays2(weekStart2(tk), -119), c = "";
+    for (var w = 0; w < 18; w++) for (var k = 0; k < 7; k++) {
+      var d = addDays2(start, w * 7 + k), cls = "";
+      if (d > tk) cls = "fut";
+      else if (days[d]) {
+        var sc = dsc(d);
+        var l = sc <= 0 ? 0 : sc < 0.34 ? 1 : sc < 0.67 ? 2 : sc < 1 ? 3 : 4;
+        if (l) cls = "l" + l;
+      }
+      if (d >= fromKey && d <= toKey && mode !== "year") cls += " sel";
+      c += '<i class="' + cls + '"></i>';
+    }
+    return '<div class="st-heat">' + c + '</div><div class="st-hl">قليل <i style="background:#1c2b3d"></i><i style="background:#1e4a45"></i><i style="background:#23746a"></i><i style="background:#2fa58a"></i><i style="background:#4fd1a5"></i> كتير</div>';
+  }
+  function stRing(pct) {
+    var dash = pct == null ? 0 : r2(264 * pct / 100);
+    return '<div class="st-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#0f1925" stroke-width="10"/><circle cx="50" cy="50" r="42" fill="none" stroke="' + ST_PAL.pray + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + dash + ' 264"/></svg><b>' + (pct == null ? "—" : pct + "%") + "</b></div>";
+  }
   function reviewView() {
     CH = {};
     var mode = ui.eMode, keys = evalKeys(ui.eAnchor, mode), A = agg(keys), W = PW(mode);
@@ -9069,73 +9778,70 @@ function campActions(P) {
     if (ui.eMom) return momsReview2(keys, title);
     var sub = mode === "day" ? ed.getFullYear() + " · " + (A.tracked ? "مسجل" : "مفيش تسجيل") : A.tracked + " من " + A.n + " يوم مسجل";
     var SEG = [["day", "يومي"], ["week", "أسبوعي"], ["month", "شهري"], ["year", "سنوي"]];
-    var h = '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:14px"><div class="seg" role="group" aria-label="الفترة">' + SEG.map(function(s) {
-      return '<button data-act="emode" data-arg="' + s[0] + '" aria-pressed="' + (mode === s[0]) + '">' + s[1] + "</button>";
-    }).join("") + "</div>" + (cur ? "" : '<button class="btn sm" data-act="enow">' + W.now + "</button>") + '</div><div class="datenav"><button class="icon-btn" data-act="eprev" aria-label="الفترة اللي قبلها">›</button><div class="t"><b class="num">' + title + "</b><span>" + sub + '</span></div><button class="icon-btn" data-act="enext" aria-label="الفترة اللي بعدها">‹</button></div></div>';
-    var MET = [["score", "درجة", "--score"], ["pray", "صلاة", "--pc-pray"], ["task", "مهام", "--task"], ["spend", "مصروف", "--spend"], ["fun", "ركوب", "--fun"]];
-    var em = ui.eMetric || "score";
-    var g7 = week7();
-    var it7 = em === "task" ? taskItems(g7) : em === "spend" ? spendItems(g7) : em === "fun" ? funItems(g7) : em === "pray" ? prayItems(g7) : scoreItems(g7);
-    var mx7 = 0;
-    it7.forEach(function(x) {
-      if (x.v > mx7) mx7 = x.v;
+    var h = '<div class="st-card st-top"><div class="st-seg" role="group" aria-label="الفترة">' + SEG.map(function(s) {
+      return '<button data-act="emode" data-arg="' + s[0] + '" aria-pressed="' + (mode === s[0]) + '" class="' + (mode === s[0] ? "on" : "") + '">' + s[1] + "</button>";
+    }).join("") + '</div><div class="st-nav"><button data-act="eprev" aria-label="الفترة اللي قبلها">›</button><div class="t"><b class="num">' + title + "</b><span>" + sub + '</span></div><button data-act="enext" aria-label="الفترة اللي بعدها"' + (cur ? " disabled" : "") + ">‹</button></div></div>";
+    var ne = Math.max(1, elapsedN(keys));
+    var pTot = ne * 5, pDone = A.pray, pct = pTot ? Math.round(pDone / pTot * 100) : 0;
+    var perfect = 0, cnt = {};
+    PR2.forEach(function(x) {
+      cnt[x[0]] = 0;
     });
-    var nm7 = niceMax(mx7, 10), sum7 = 0, cnt7 = 0;
-    it7.forEach(function(x) {
-      if (x.v != null) {
-        sum7 += +x.v || 0;
-        cnt7++;
-      }
+    keys.forEach(function(k) {
+      var d = days[k];
+      if (!d || k > tk) return;
+      if (prayN(d) === 5) perfect++;
+      PR2.forEach(function(x) {
+        if (d.pray && d.pray[x[0]]) cnt[x[0]]++;
+      });
     });
-    var cfg7 = em === "pray" ? { max: 5, ticks: [0, 5], fmt: function(t) {
-      return t;
-    }, color: "--pc-pray", aria: "الصلوات في آخر 7 أيام" } : em === "task" ? { max: 100, ticks: [0, 50, 100], fmt: function(t) {
-      return t + "%";
-    }, color: "--task", aria: "نسبة المهام في آخر 7 أيام" } : em === "spend" ? { max: nm7, ticks: [0, nm7 / 2, nm7], fmt: function(t) {
-      return num(t);
-    }, color: "--spend", aria: "المصروفات في آخر 7 أيام" } : em === "fun" ? { max: nm7, ticks: [0, nm7 / 2, nm7], fmt: function(t) {
-      return num(t);
-    }, color: "--fun", aria: "كيلومترات الرحلات في آخر 7 أيام" } : { max: 100, ticks: [0, 50, 100], fmt: function(t) {
-      return t + "%";
-    }, color: "--score", aria: "درجة اليوم في آخر 7 أيام" };
-    var lab7 = em === "pray" ? Math.round(sum7) + " صلاة" : em === "task" ? cnt7 ? Math.round(sum7 / cnt7) + "% متوسط" : "مفيش مهام" : em === "spend" ? num(r2(sum7)) + " ج" : em === "fun" ? num(r2(sum7)) + " كم" : cnt7 ? Math.round(sum7 / cnt7) + "% متوسط" : "مفيش بيانات";
-    h += '<div class="card chartbox yc-one"><div class="yc-hd"><b>آخر 7 أيام</b><span class="num">' + lab7 + '</span></div><div class="yc-seg" role="group" aria-label="المقياس">' + MET.map(function(m) {
-      return '<button data-act="emetric" data-arg="' + m[0] + '" aria-pressed="' + (em === m[0]) + '" style="--c:var(' + m[2] + ')">' + m[1] + "</button>";
-    }).join("") + "</div>" + proChart("one", it7, { max: cfg7.max, ticks: cfg7.ticks, fmt: cfg7.fmt, color: cfg7.color, aria: cfg7.aria, h: 150, fit: true, sel: defSel(g7, it7, "week", todayKey2()) }) + "</div>";
+    var pDays = mode === "day" ? A.tracked ? "" : "لسه ماسجلتش" : perfect + " يوم كاملة";
+    h += stCard(stH(ST_PAL.pray, "الصلاة") + '<div class="st-prow">' + stRing(A.tracked ? pct : null) + '<div><div class="st-big">' + pDone + " <small>من " + pTot + ' صلاة</small></div><div class="st-sub">' + pDays + '</div></div></div><div class="st-pbars">' + PR2.map(function(x) {
+      var c = cnt[x[0]], ht = ne ? Math.round(c / ne * 100) : 0;
+      return '<div class="st-pb"><div class="tr"><div style="height:' + ht + '%"></div></div>' + x[1] + "<b>" + c + "/" + ne + "</b></div>";
+    }).join("") + "</div>");
+    var tp = A.total ? Math.round(A.done / A.total * 100) : 0;
+    h += stCard(stH(ST_PAL.task, "المهام") + '<div class="st-row2"><div class="st-big">' + A.done + " <small>من " + A.total + ' مهمة</small></div><span class="st-chip">' + (A.tracked ? tp + "% اتنفّذ" : "—") + '</span></div><div class="st-bar"><div style="width:' + tp + '%"></div></div>');
+    var mi = A.bikeMin, rideT = mi >= 60 ? Math.floor(mi / 60) + "س " + mi % 60 + "د" : mi + "د";
+    h += stCard(stH(ST_PAL.ride, "الرحلات") + '<div class="st-tiles">' + [[num(A.bikeKm), "كم"], [A.rides, "رحلة"], [rideT, "وقت الركوب"]].map(function(t) {
+      return '<div class="st-tile"><b>' + t[0] + "</b><span>" + t[1] + "</span></div>";
+    }).join("") + "</div>");
+    var m3 = ui.eMetric === "task" || ui.eMetric === "fun" ? ui.eMetric : "pray";
+    var bks = stBuckets(mode, keys, ui.eAnchor);
+    var CHIPS = [["pray", "صلاة", ST_PAL.pray], ["task", "مهام", ST_PAL.task], ["fun", "ركوب", ST_PAL.ride]];
+    h += stCard(stH(ST_PAL.gold, "الرسم البياني") + '<div class="st-chips" role="group" aria-label="المقياس">' + CHIPS.map(function(c) {
+      return '<button data-act="emetric" data-arg="' + c[0] + '" aria-pressed="' + (m3 === c[0]) + '" class="' + (m3 === c[0] ? "on" : "") + '" style="--c:' + c[2] + '">' + c[1] + "</button>";
+    }).join("") + "</div>" + stChartHtml(mode, bks, m3));
+    h += stCard(stH(ST_PAL.energy, "الطاقة والمزاج والتركيز") + stEnergyHtml(mode, bks, keys));
+    h += stCard(stH(ST_PAL.pray, "الخريطة الحرارية", "آخر 18 أسبوع") + stHeatHtml(mode, keys[0], keys[keys.length - 1]));
+    h += '<div class="st-sep"></div>';
     if (mode === "week") h += wrCard(keys[0]);
     h += carryReview(keys, mode);
     h += sleepReview(keys, evalKeys(shiftAnchor(ui.eAnchor, mode, -1), mode), mode);
-    var delta = "";
-    if (A.avg != null && P.avg != null) {
-      var dd = Math.round(A.avg - P.avg);
-      delta = '<span class="delta ' + (dd >= 0 ? "up" : "down") + ' num">' + (dd === 0 ? "زي " + W.prev : (dd > 0 ? "▲ أحسن بـ " + dd : "▼ أقل بـ " + Math.abs(dd)) + " من " + W.prev) + "</span>";
-    }
-    var tg = 0, pgl = 0;
-    keys.forEach(function(k) {
-      var g = gw(k);
-      pgl += g.pray;
-      tg += g.taskRate;
-    });
-    pgl = Math.round(pgl / keys.length * 10) / 10;
-    tg = Math.round(tg / keys.length);
-    if (mode === "month" || mode === "year") {
-      var MG = gRes(mode, mode === "month" ? ui.eAnchor.slice(0, 7) : ui.eAnchor.slice(0, 4));
-      if (MG.explicit) {
-        pgl = Math.min(5, MG.v.pray);
-        tg = Math.min(100, MG.v.taskRate);
-      }
-    }
-    var PP = prayProg(A, keys, pgl);
-    var tPct = A.total ? A.done / A.total * 100 : 0;
-    h += '<div class="card"><div class="yc-hd"><b>درجة اليوم</b><span>متوسط مهام + صلاة</span></div><div class="yc-big"><b class="num">' + (A.avg == null ? "—" : Math.round(A.avg)) + '%</b><span class="lvl">' + (A.avg == null ? "مفيش بيانات" : lvl(A.avg)) + "</span>" + delta + '</div><div class="yc-2m">' + meter2("المهام", "--task", A.total ? A.done + " من " + A.total + " (هدفك " + tg + "%)" : "مفيش مهام", tPct) + meter2("الصلاة", "--pc-pray", PP.txt, PP.pct) + "</div></div>";
     h += '<button class="card yc-row" data-act="emoms"><b>لحظات مثيرة</b><span class="num">' + momsIn2(keys).length + '</span><i class="chev" aria-hidden="true">‹</i></button>';
-    h += prayReview(A, P, mode);
     h += glowReview(A, P, mode);
     h += spendReview(A, P, mode);
-    h += funReview(A, P, mode);
-    h += moodReview() + heatReview();
     return h;
   }
+  function studyView() {
+    var nat = false;
+    try {
+      var C = window.Capacitor;
+      nat = !!(C && C.isNativePlatform && C.isNativePlatform());
+    } catch (e) {
+    }
+    return '<div class="card"><h2>مذاكرة</h2><div class="muted" style="font-size:13.5px;margin-bottom:12px">' + (nat ? "مذاكرة بتفتح جوه الإدارة على طول. لو قفلتها، اضغط الزرار تحت." : "مذاكرة بتفتح جوه تطبيق الأبك.") + '</div><button class="btn primary" data-act="tab" data-arg="study">افتح مذاكرة</button></div>';
+  }
+  window.yawmiStudyClosed = function() {
+    try {
+      if (ui.tab === "study") {
+        var p = window.__yawmiStudyPrev || "day";
+        window.__yawmiStudyPrev = null;
+        setTab(p);
+      }
+    } catch (e) {
+    }
+  };
   function gShift(a, mode, dir) {
     if (mode === "week") return addDays2(a, 7 * dir);
     if (mode === "month") return shiftAnchor(a, "month", dir);
@@ -9709,7 +10415,9 @@ function campActions(P) {
   }
   var CALPAGE = calendarPage({ get CAL() {
     return CAL;
-  }, MONTHS: MONTHS2, WDS: WDS2, calAll, calCells, calEnsure, get calEvUI() {
+  }, MONTHS: MONTHS2, WDS: WDS2, calAll, calCells, calEnsure, calAsk, syncState: function() {
+    return { s: conn.s, t: conn.t, at: conn.at, lastUp: conn.lastUp };
+  }, agoTxt, get calEvUI() {
     return calEvUI;
   }, set calEvUI(v) {
     calEvUI = v;
@@ -9797,6 +10505,23 @@ function campActions(P) {
   }
   function examsImport(u) {
     return EXAM_STORE.importUrl(u);
+  }
+  function examsFileImport(name, txt) {
+    var n = 0;
+    try {
+      n = EXAM_STORE.importFile(name, txt);
+    } catch (e) {
+      toast("مقدرتش أقرا الملف");
+      return 0;
+    }
+    if (!n) {
+      toast(EXAM_STORE.err() || "الملف مفيهوش امتحانات");
+      render();
+      return 0;
+    }
+    toast(n === 1 ? "امتحان واحد اتستورد" : n + " امتحانات اتستوردوا");
+    render();
+    return n;
   }
   function examsRefresh(m) {
     return EXAM_STORE.refresh(m);
@@ -9906,8 +10631,10 @@ function campActions(P) {
       pillInit = v;
     },
     reviewView,
+    studyView,
     searchView,
     settingsView,
+    wirdPage: wirdPageView,
     get softT() {
       return softT;
     },
@@ -9927,6 +10654,7 @@ function campActions(P) {
     whereView,
     window,
     calView,
+    sessionView,
     syncView,
     usageView: usageView2,
     usagePaint
@@ -10395,15 +11123,18 @@ function campActions(P) {
   Object.assign(A_, EXAMS_ACTIONS);
   var WIRD_ACTIONS = wirdActions({
     commit,
+    gid,
     get goals() {
       return goals;
     },
     render,
+    swap,
     toast,
     todayKey: todayKey2,
     get ui() {
       return ui;
     },
+    uid,
     val,
     weekStart: weekStart2
   });
@@ -10947,6 +11678,21 @@ function campActions(P) {
   }, openEv: evOpenById };
   document.addEventListener("change", function(e) {
     var el = e.target;
+    if (el && el.id === "xFile" && el.files && el.files.length) {
+      var xf = el.files[0], xr = new FileReader();
+      xr.onload = function() {
+        examsFileImport(xf.name, String(xr.result || ""));
+        try {
+          el.value = "";
+        } catch (e2) {
+        }
+      };
+      xr.onerror = function() {
+        toast("مقدرتش أقرا الملف");
+      };
+      xr.readAsText(xf);
+      return;
+    }
     if (!el || el.id !== "fFile" || !el.files || !el.files.length) return;
     var file = el.files[0], fr = new FileReader();
     fr.onload = function() {
@@ -11654,4 +12400,106 @@ function campActions(P) {
       if (st.rideStart && !st.rideEnd && tripNative()) tripStatus();
     }, 6e3);
   })();
+  var SSN_LS = S_LS;
+  var SSN_ST = (function() {
+    try {
+      return ssnNorm(JSON.parse(localStorage.getItem(SSN_LS) || "{}"));
+    } catch (e) {
+      return ssnNorm({});
+    }
+  })();
+  function ssnGet() {
+    return SSN_ST;
+  }
+  function ssnSet(r) {
+    SSN_ST = ssnNorm(r);
+    try {
+      localStorage.setItem(SSN_LS, JSON.stringify(SSN_ST));
+    } catch (e) {
+    }
+  }
+  function ssnAlarmPush(item) {
+    try {
+      window.__ssnAlarm = item || null;
+    } catch (e) {
+    }
+  }
+  var SSN_PAGE = sessionPage({
+    now: function() {
+      return Date.now();
+    },
+    todayKey: todayKey2,
+    uid,
+    key: key2,
+    get: ssnGet,
+    set: ssnSet,
+    editDay: editDay2,
+    commit,
+    render,
+    toast,
+    clock,
+    esc,
+    alarmPush: ssnAlarmPush,
+    syncRem: function() {
+      try {
+        syncRem();
+      } catch (e) {
+      }
+    }
+  });
+  function sessionView() {
+    return SSN_PAGE.sessionView();
+  }
+  function sessionTick() {
+    return SSN_PAGE.tick();
+  }
+  setInterval(function() {
+    try {
+      var r = ssnGet();
+      if (!r.on) return;
+      if (ui.tab === "session") sessionTick();
+    } catch (e) {
+    }
+  }, 1e3);
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState !== "visible") return;
+    try {
+      if (ui.tab === "session") render();
+    } catch (e) {
+    }
+  });
+  (function() {
+    try {
+      var r = ssnGet();
+      if (r.alarmAt) ssnAlarmPush({ id: "ssn-" + r.alarmAt, date: key2(r.alarmAt), time: (new Date(r.alarmAt).getHours() < 10 ? "0" : "") + new Date(r.alarmAt).getHours() + ":" + (new Date(r.alarmAt).getMinutes() < 10 ? "0" : "") + new Date(r.alarmAt).getMinutes(), title: "⏱ سيشن: " + (r.alarmName || "سيشن"), body: "وقت السيشن اللي حددته", ms: r.alarmAt });
+    } catch (e) {
+    }
+  })();
+  Object.assign(A_, {
+    ssnstart: function() {
+      SSN_PAGE.start();
+    },
+    ssnstop: function() {
+      SSN_PAGE.stop();
+    },
+    ssnpause: function() {
+      SSN_PAGE.pause();
+    },
+    ssnresume: function() {
+      SSN_PAGE.resume();
+    },
+    ssnlap: function() {
+      SSN_PAGE.lap();
+    },
+    ssnsavename: function() {
+      var el = gid("ssnN");
+      if (!SSN_PAGE.saveStopped(el ? el.value : "")) toast("اكتب اسم الأول");
+    },
+    ssnsetalarm: function() {
+      SSN_PAGE.setAlarm(val("ssnA"));
+    },
+    ssnclearalarm: function() {
+      SSN_PAGE.clearAlarm();
+    }
+  });
 })();

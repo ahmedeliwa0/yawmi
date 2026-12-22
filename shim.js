@@ -18,6 +18,9 @@ window.addEventListener('error',function(e){sd('err: '+e.message,1)});
 var fb, auth, fs, ready=new Promise(function(ok){
   try{
     fb=firebase; fb.initializeApp(C.firebase); auth=fb.auth(); fs=fb.firestore();
+    /* يوم فيه خانة undefined كان بيخلي كتابة المستند ترفض كلها في السكوت، فتاني جهاز
+       مايلاقيش الأيام. بنخلي فايرستور يتجاهل الخانات الفاضية بدل ما يرمي */
+    try{ fs.settings({ignoreUndefinedProperties:true}) }catch(e){}
     try{fs.settings({experimentalForceLongPolling:true,merge:true})}catch(e){try{console.warn('settings: '+((e&&e.message)||e))}catch(x){}}
     sd('auth: wait');
     /* keep the session on this device: LOCAL persistence survives app restarts, so the
