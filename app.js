@@ -6791,7 +6791,8 @@ function spendActions(D) {
 function studyOpenElsewhere() {
   var C = window.Capacitor;
   var nat = !!(C && C.isNativePlatform && C.isNativePlatform());
-  var u = nat ? window.YawmiStudyLocal || "https://appassets.androidplatform.net/assets/study/index.html" : location.origin + "/Study-preview/";
+  /* مذاكرة على النسخة الحية دايماً — نفس الرابط في التطبيق والويب، ومفيش نسخة جوه الأبك */
+  var u = window.YawmiStudyLocal || "https://ahmedeliwa0.github.io/Study/";
   var S = window.YawmiShell;
   if (S && S.openStudy) {
     try {

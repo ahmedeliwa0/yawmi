@@ -482,7 +482,7 @@
      Capacitor.Plugins.YawmiShell، فالمتغير ده مش موجود لوحده). الأبك بيفتح مذاكرة في تاسك
      أندرويد لوحده فتبان كارت في الريكوتس؛ لو النداء فشل بنرجع للطريقة القديمة. */
   if (SHELL && SHELL.openStudy) {
-    var STUDY_URL = 'https://appassets.androidplatform.net/assets/study/index.html';
+    var STUDY_URL = 'https://ahmedeliwa0.github.io/Study/';
     window.YawmiShell = window.YawmiShell || {};
     window.YawmiShell.openStudy = function (o) {
       var u = (o && o.url) || STUDY_URL;
