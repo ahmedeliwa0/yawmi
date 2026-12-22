@@ -2053,10 +2053,53 @@ function pray(P) {
   function adhItem(t, s, id) {
     return '<li><div class="adht">' + P.esc(t) + "</div>" + (s ? '<div class="adhs">' + P.esc(s) + "</div>" : "") + (id ? '<div class="adhb"><button class="btn sm" data-act="adhedit" data-arg="' + id + '">تعديل</button><button class="btn sm" data-act="adhdel" data-arg="' + id + '" style="color:var(--danger)">حذف</button></div>' : "") + "</li>";
   }
+  /* الأذكار المعتمدة (الصباح/المساء/النوم) بقت قابلة للتعديل والحذف زي اللي هو بيضيفه.
+     الهوية بتتاخد من نص الذكر نفسه، فلو الترتيب اتغيّر في نسخة جديدة التعديل يفضل على ذكره.
+     adhE = التعديلات (نص/مصدر)، adhD = المعتمدة اللي اتحذفت — والاتنين قابلين للرجوع. */
+  function adhHash(t) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h.toString(36);
+  }
+  function adhDefId(x) {
+    return "d" + adhHash(String(x.t || ""));
+  }
+  function adhEdits() {
+    return P.goals.adhE && typeof P.goals.adhE === "object" ? P.goals.adhE : {};
+  }
+  function adhDels() {
+    return P.goals.adhD && typeof P.goals.adhD === "object" ? P.goals.adhD : {};
+  }
+  function adhFindDef(sec, id) {
+    var defs = sec === "sl" ? P.ADH.sl : sec === "quran" ? [] : P.ADH.am, out = null;
+    defs.forEach(function(x) {
+      if (adhDefId(x) === id) out = x;
+    });
+    return out;
+  }
+  function adhItemDef(t, s, id, edited, deleted) {
+    var body = '<div class="adht"' + (deleted ? ' style="opacity:.5;text-decoration:line-through"' : "") + ">" + P.esc(t) + "</div>" + (s ? '<div class="adhs">' + P.esc(s) + "</div>" : "");
+    var b = '<div class="adhb">';
+    if (!deleted) {
+      b += '<button class="btn sm" data-act="adhedit" data-arg="def:' + id + '">تعديل</button>';
+      b += '<button class="btn sm" data-act="adhdel" data-arg="def:' + id + '" style="color:var(--danger)">حذف</button>';
+    }
+    if (edited || deleted) b += '<button class="btn sm" data-act="adhrestore" data-arg="def:' + id + '">رجّع الأصلي</button>';
+    b += "</div>";
+    return "<li>" + body + b + "</li>";
+  }
   function adhForm(sec) {
     sec = sec || "am";
-    var own = adhOwn(sec), ed = null;
-    if (P.ui.adhEdit) own.forEach(function(x) {
+    var own = adhOwn(sec), ed = null, edDef = null;
+    if (P.ui.adhEdit && String(P.ui.adhEdit).indexOf("def:") === 0) {
+      edDef = adhFindDef(sec, String(P.ui.adhEdit).slice(4));
+      var ov = adhEdits()[String(P.ui.adhEdit).slice(4)] || {};
+      if (edDef) ed = { t: ov.t !== void 0 ? ov.t : edDef.t, s: ov.s !== void 0 ? ov.s : edDef.s };
+    }
+    if (!ed && P.ui.adhEdit) own.forEach(function(x) {
       if (x.id === P.ui.adhEdit) ed = x;
     });
     var h = '<div class="card adhf"><h2>' + (ed ? "تعديل الذكر" : "ذكر جديد") + "</h2>";
@@ -2066,15 +2109,17 @@ function pray(P) {
       }).join("") + "</select>";
     }
     h += '<label class="field-label" for="adhT" style="margin-top:12px;display:block">الذكر</label><textarea id="adhT" rows="4" style="width:100%">' + P.esc(ed ? ed.t : "") + "</textarea>";
+    if (edDef) h += '<label class="field-label" for="adhSrc" style="margin-top:12px;display:block">المصدر</label><input id="adhSrc" type="text" style="width:100%" value="' + P.esc(ed && ed.s ? ed.s : "") + '">';
     h += '<div class="row" style="margin-top:12px"><button class="btn primary" data-act="adhsave">' + (ed ? "احفظ" : "أضف") + '</button><button class="btn" data-act="adhcancel">إلغاء</button></div></div>';
     return h;
   }
   function adhPage() {
     var sec = P.ui.adhSec || "am";
     var defs = sec === "quran" ? [] : sec === "sl" ? P.ADH.sl : P.ADH.am;
-    var own = adhOwn(sec), items = "";
+    var own = adhOwn(sec), items = "", ED = adhEdits(), DL = adhDels();
     defs.forEach(function(x) {
-      items += adhItem(x.t, x.s, null);
+      var id = adhDefId(x), ov = ED[id] || null, del = !!DL[id];
+      items += adhItemDef(ov && ov.t !== void 0 ? ov.t : x.t, ov && ov.s !== void 0 ? ov.s : x.s, id, !!ov, del);
     });
     own.forEach(function(x) {
       items += adhItem(x.t, "", x.id);
@@ -7531,7 +7576,23 @@ function wirdActions(D) {
       }
       if (!D.goals.adh || typeof D.goals.adh !== "object") D.goals.adh = {};
       if (!D.goals.adh[sec]) D.goals.adh[sec] = [];
-      var list = D.goals.adh[sec], edit = D.ui.adhEdit, found = null;
+      var edit = D.ui.adhEdit;
+      if (edit && String(edit).indexOf("def:") === 0) {
+        /* تعديل ذكر معتمد: بيتحفظ كنسخة معدّلة فوق الأصل، مش كذكر جديد */
+        var did = String(edit).slice(4);
+        var srcEl = D.gid("adhSrc");
+        var src = srcEl ? String(D.val("adhSrc") || "").trim().slice(0, 400) : "";
+        if (!D.goals.adhE || typeof D.goals.adhE !== "object") D.goals.adhE = {};
+        D.goals.adhE[did] = { t: txt, s: src, at: Date.now() };
+        if (D.goals.adhD) delete D.goals.adhD[did];
+        D.ui.adhSec = sec;
+        D.ui.adhOpen = false;
+        D.ui.adhEdit = null;
+        D.commit("goals");
+        D.toast("اتعدّل الذكر");
+        return;
+      }
+      var list = D.goals.adh[sec], found = null;
       list.forEach(function(x) {
         if (x.id === edit) found = x;
       });
@@ -7546,6 +7607,15 @@ function wirdActions(D) {
     adhdel: function(a) {
       var sec = D.ui.adhSec || "am";
       if (!confirm("تحذف الذكر ده؟")) return;
+      if (String(a).indexOf("def:") === 0) {
+        if (!D.goals.adhD || typeof D.goals.adhD !== "object") D.goals.adhD = {};
+        D.goals.adhD[String(a).slice(4)] = 1;
+        D.ui.adhEdit = null;
+        D.ui.adhOpen = false;
+        D.commit("goals");
+        D.toast("اتحذف — تقدر ترجّعه بـ«رجّع الأصلي»");
+        return;
+      }
       var a2 = D.goals.adh && D.goals.adh[sec] ? D.goals.adh[sec] : [];
       D.goals.adh[sec] = a2.filter(function(x) {
         return x.id !== a;
@@ -7554,6 +7624,15 @@ function wirdActions(D) {
       D.ui.adhOpen = false;
       D.commit("goals");
       D.toast("اتحذف");
+    },
+    adhrestore: function(a) {
+      var id = String(a).indexOf("def:") === 0 ? String(a).slice(4) : String(a);
+      if (D.goals.adhE) delete D.goals.adhE[id];
+      if (D.goals.adhD) delete D.goals.adhD[id];
+      D.ui.adhOpen = false;
+      D.ui.adhEdit = null;
+      D.commit("goals");
+      D.toast("رجّع الأصل");
     },
     adhcancel: function() {
       D.ui.adhOpen = false;
