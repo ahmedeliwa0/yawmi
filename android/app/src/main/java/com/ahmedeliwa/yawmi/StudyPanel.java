@@ -27,8 +27,11 @@ import androidx.webkit.WebViewClientCompat;
  */
 public class StudyPanel {
 
+    /* نفس النسخة الحية اللي StudyActivity بيفتحها — مفيش نسخة مبنية جوه الأبك. */
+    private static final String LIVE_URL = "https://ahmedeliwa0.github.io/Study/";
+    private static final String LIVE_ORIGIN = "https://ahmedeliwa0.github.io";
     private static final String STUDY_ORIGIN = "https://appassets.androidplatform.net";
-    private static final String DEFAULT_URL = STUDY_ORIGIN + "/assets/study/index.html";
+    private static final String DEFAULT_URL = LIVE_URL;
     private static final int MIC_REQ = 4712;
 
     private final Activity act;
@@ -178,6 +181,7 @@ public class StudyPanel {
             private boolean route(Uri u) {
                 String host = u.getHost() == null ? "" : u.getHost();
                 if (host.endsWith("appassets.androidplatform.net")
+                        || host.endsWith("github.io")
                         || host.endsWith("google.com")
                         || host.endsWith("gstatic.com")
                         || host.endsWith("googleapis.com")

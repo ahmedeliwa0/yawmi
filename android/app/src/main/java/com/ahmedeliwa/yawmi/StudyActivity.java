@@ -41,8 +41,13 @@ public class StudyActivity extends Activity {
     /* صفحة مذاكرة بقت جوه الأبك في assets/study، وبتتقدّم من أصل https محلي
        (appassets.androidplatform.net) عشان الـlocalStorage والتسجيل يشتغلوا عادي.
        فالتاب بيفتح من غير نت. */
+    /* مذاكرة بتتفتح من النسخة الحية نفسها اللي على النت، مش من نسخة مبنية جوه الأبك:
+       أي تحديث ينشر على الموقع بيظهر هنا على طول من غير ما نبني يومي من تاني.
+       الموقع شغال كـPWA، فالسيرفس وركر بيخليها تفتح أوفلاين بعد أول مرة. */
+    private static final String LIVE_URL = "https://ahmedeliwa0.github.io/Study/";
+    private static final String LIVE_ORIGIN = "https://ahmedeliwa0.github.io";
     private static final String STUDY_ORIGIN = "https://appassets.androidplatform.net";
-    private static final String DEFAULT_URL = STUDY_ORIGIN + "/assets/study/index.html";
+    private static final String DEFAULT_URL = LIVE_URL;
     private static final int MIC_REQ = 4712;
 
     private WebView web;
@@ -180,6 +185,7 @@ public class StudyActivity extends Activity {
             private boolean route(Uri u) {
                 String host = u.getHost() == null ? "" : u.getHost();
                 if (host.endsWith("appassets.androidplatform.net")
+                        || host.endsWith("github.io")
                         || host.endsWith("google.com")
                         || host.endsWith("gstatic.com")
                         || host.endsWith("googleapis.com")
@@ -225,7 +231,7 @@ public class StudyActivity extends Activity {
         }
 
         String url = getIntent() != null ? getIntent().getStringExtra(EXTRA_URL) : null;
-        if (url == null || !url.startsWith(STUDY_ORIGIN)) url = DEFAULT_URL;
+        if (url == null || !(url.startsWith(LIVE_ORIGIN) || url.startsWith(STUDY_ORIGIN))) url = DEFAULT_URL;
         web.loadUrl(url);
     }
 
