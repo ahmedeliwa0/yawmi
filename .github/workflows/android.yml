@@ -93,11 +93,11 @@ jobs:
       - name: The APK carries the key the phone already trusts
         run: |
           set -euo pipefail
-          grep -qi "6201 04a3" dist/verify.txt || {
+          if ! tr -d " :" < dist/verify.txt | grep -qi "620104a3"; then
             echo "::error::the APK is not signed with yawmi-wrapper.jks (6201:04a3:...)"
             grep -E "certificate SHA-256 digest" dist/verify.txt || true
             exit 1
-          }
+          fi
           grep -E "certificate SHA-256 digest" dist/verify.txt | head -1
 
       - name: Upload APK
