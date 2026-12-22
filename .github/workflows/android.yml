@@ -62,28 +62,43 @@ jobs:
       - name: Install npm packages
         run: npm ci
 
-      # The signing key is a repo secret. Decode it to $RUNNER_TEMP for this job only.
+      # The wrapper's signing key is a repo secret (yawmi-wrapper.jks: alias "yawmi",
+      # CN=Yawmi Wrapper). It is the key the phone already has installed, so every
+      # new APK installs straight over the old one. Decode it to $RUNNER_TEMP for
+      # this job only; it is never printed and never committed.
       - name: Restore signing key
         env:
-          YAWMI_KEYSTORE_B64: ${{ secrets.YAWMI_KEYSTORE_B64 }}
+          YAWMI_WRAPPER_KEYSTORE_B64: ${{ secrets.YAWMI_WRAPPER_KEYSTORE_B64 }}
         run: |
           set -euo pipefail
           umask 077
-          if [ -z "${YAWMI_KEYSTORE_B64:-}" ]; then
-            echo "::error::YAWMI_KEYSTORE_B64 is not set on this repo; the APK cannot be signed."
+          if [ -z "${YAWMI_WRAPPER_KEYSTORE_B64:-}" ]; then
+            echo "::error::YAWMI_WRAPPER_KEYSTORE_B64 is not set on this repo; the APK cannot be signed."
             exit 1
           fi
-          printf '%s' "$YAWMI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yawmi-release.jks"
+          printf '%s' "$YAWMI_WRAPPER_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yawmi-release.jks"
           chmod 600 "$RUNNER_TEMP/yawmi-release.jks"
 
       - name: Build signed APK
         env:
           YAWMI_KEYSTORE: ${{ runner.temp }}/yawmi-release.jks
-          YAWMI_KEYSTORE_PASS: ${{ secrets.YAWMI_KEYSTORE_PASS }}
-          YAWMI_KEY_ALIAS: ${{ secrets.YAWMI_KEY_ALIAS }}
+          YAWMI_KEYSTORE_PASS: ${{ secrets.YAWMI_WRAPPER_KEYSTORE_PASS }}
+          YAWMI_KEY_ALIAS: ${{ secrets.YAWMI_WRAPPER_KEY_ALIAS }}
         run: |
           chmod +x android/gradlew
           bash scripts/build-apk.sh
+
+      # An APK signed with any other key cannot install over the copy on the phone,
+      # so the certificate is checked instead of assumed.
+      - name: The APK carries the key the phone already trusts
+        run: |
+          set -euo pipefail
+          grep -qi "6201 04a3" dist/verify.txt || {
+            echo "::error::the APK is not signed with yawmi-wrapper.jks (6201:04a3:...)"
+            grep -E "certificate SHA-256 digest" dist/verify.txt || true
+            exit 1
+          }
+          grep -E "certificate SHA-256 digest" dist/verify.txt | head -1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
