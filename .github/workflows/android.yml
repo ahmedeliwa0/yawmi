@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'cinematic.css'
+      - 'cinematic-controls.css'
       - 'app.js'
       - 'config.js'
       - 'shim.js'

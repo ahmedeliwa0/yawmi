@@ -137,3 +137,17 @@ button, .rmap-btn {
 /* The current appearance stays visible in Settings and can be changed directly. */
 .appearance select { min-height: 44px; font-size: 16px; }
 .appearance .field-label { font-size: 14px; }
+
+/* The header was the widest thing on the page: its title, the three tab buttons and
+   the date all refused to shrink, so on a narrow phone the whole page grew wider
+   than the screen (405px on a 360px phone). The browser then widens the layout
+   viewport and, on a right-to-left page, sits scrolled to the right edge, which
+   dragged the fixed login card off the left side of the screen.
+   The title and the buttons keep their size, only the date gives way, and anything
+   left over is clipped, so the page stays exactly as wide as the phone. */
+html, body { overflow-x: clip; }
+.brand, .mwrap, .hmeta { min-width: 0; }
+.brand .logo-row { flex: none; }
+.brand h1 { white-space: nowrap; }
+.brand .today { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.brand .sync { flex: none; }
