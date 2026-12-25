@@ -38,6 +38,18 @@ public class MainActivity extends BridgeActivity {
             }
         } catch (Exception ignored) {
         }
+        // الواجهة ثابتة على مقاس الشاشة: مفيش زووم بالصباعين ولا شدّة overscroll
+        // بتكبّر أو تصغّر الصفحة، والصفحة نفسها بتاخد المقاس من viewport-fit + dvh.
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                android.webkit.WebSettings ws = getBridge().getWebView().getSettings();
+                ws.setSupportZoom(false);
+                ws.setBuiltInZoomControls(false);
+                ws.setDisplayZoomControls(false);
+                getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);
+            }
+        } catch (Exception ignored) {
+        }
         // Android 13+ hands back to an OnBackInvokedCallback (and from Android 15 that is the
         // default for apps targeting 35), so register one instead of trusting onBackPressed.
         if (Build.VERSION.SDK_INT >= 33) {

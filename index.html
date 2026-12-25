@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset=utf8><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://yawmi-push.ahmedeliwa2007.workers.dev https://tile.openstreetmap.org https://tiles.openfreemap.org https://cdn.jsdelivr.net https://unpkg.com; worker-src 'self' blob:; frame-src 'self' https://*.firebaseapp.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>الإدارة</title><link rel="stylesheet" href="cinematic.css?v=2"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--ink)}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset=utf8><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://yawmi-push.ahmedeliwa2007.workers.dev https://tile.openstreetmap.org https://tiles.openfreemap.org https://cdn.jsdelivr.net https://unpkg.com; worker-src 'self' blob:; frame-src 'self' https://*.firebaseapp.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>الإدارة</title><link rel="stylesheet" href="cinematic.css?v=2"><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none;scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--ink)}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 /* pro charts */
 .pcw{position:relative}
 .pcw svg{display:block; direction:ltr; width:100%; height:auto; overflow:visible; -webkit-tap-highlight-color:transparent; touch-action:pan-y; user-select:none; -webkit-user-select:none}
@@ -139,7 +139,7 @@ svg.st-chart{width:100%;height:auto;display:block;direction:ltr}
 /* ---------- سيشن: شاشة العدّاد — لونها وحركتها مستقلين عن باقي التطبيق ---------- */
 #view[data-tab="session"]{display:block; padding-top:0}
 .ssn{
-  position:relative; margin:0 -16px; padding:10px 18px 28px; min-height:calc(100vh - 64px);
+  position:relative; margin:0 -16px; padding:10px 18px 28px; min-height:calc(100vh - 64px); min-height:calc(100dvh - 64px);
   background:
     radial-gradient(120% 80% at 82% -12%, #173a4a 0%, rgba(23,58,74,0) 62%),
     radial-gradient(95% 70% at 8% 112%, #2a1b3f 0%, rgba(42,27,63,0) 62%),
@@ -294,6 +294,28 @@ svg.st-chart{width:100%;height:auto;display:block;direction:ltr}
 }
 @media (min-width:1000px){ :root{--cols:3} }
 </style>
+<style id="deviceFit">
+/* ===== الواجهة على مقاس الجهاز اللي بتفتح عليه =====
+   نفس الحل المعتاد للمشكلة: viewport-fit=cover + env(safe-area-*) + وحدات dvh/svh
+   + clamp + ميديا كويري. مفيش أي transform أو scale على الصفحة، فمفيش حاجة "تعوم". */
+html,body{width:100%; max-width:100%; overflow-x:hidden}
+@supports (height:100dvh){
+  body{min-height:100dvh}
+  .ssn{min-height:calc(100dvh - 64px)}
+  .menuP{max-height:calc(100dvh - 150px)}
+  .edb .sh{max-height:calc(100dvh - 12px)}
+}
+/* موبايل بالعرض أو شاشة قصيرة: مسافات وخط الهيدر على قد الشاشة عشان المحتوى يبان كله */
+@media (orientation:landscape) and (max-height:520px){
+  body{padding-block:0 24px}
+  .top{padding-block:4px 3px}
+  .brand{margin-bottom:2px}
+  .brand h1{font-size:clamp(16px,5vh,20px)}
+  .brand .today{font-size:clamp(10px,2.6vh,12px)}
+  main{gap:8px}
+  .pgh{top:calc(env(safe-area-inset-top,0px) + var(--topH,88px))}
+}
+</style>
 </head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -302,11 +324,11 @@ svg.st-chart{width:100%;height:auto;display:block;direction:ltr}
 *{box-sizing:border-box}
 html{direction:rtl}
 body{
-  background:var(--night-gradient),var(--bg); min-height:100vh; color:var(--ink); font-family:var(--font-body); font-size:16px; line-height:1.55;
+  background:var(--night-gradient),var(--bg); min-height:100vh; min-height:100svh; min-height:100dvh; color:var(--ink); font-family:var(--font-body); font-size:16px; line-height:1.55;
   direction:rtl; text-align:right;
   padding-left:max(16px, env(safe-area-inset-left, 0px));
   padding-right:max(16px, env(safe-area-inset-right, 0px));
-  padding-block:0 48px;
+  padding-block:0 48px; overscroll-behavior-y:none;
 }
 body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); z-index:30; background:var(--bg)}
 .wrap{max-width:720px; margin:0 auto}
