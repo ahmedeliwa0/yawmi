@@ -11,7 +11,7 @@ android {
         // Play requires API 36 for new apps since 31 Aug 2026.
         targetSdkVersion (project.hasProperty('yawmiTargetSdk') ? project.property('yawmiTargetSdk') : rootProject.ext.targetSdkVersion)
         versionCode 10031
-        versionName "1.0.29"
+        versionName "1.0.28"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -8379,7 +8379,7 @@ function sessionPage(P) {
     return e && e.target;
   }
   var LS3 = "yawmi.v1";
-  var APP_VER = { name: "1.0.29" };
+  var APP_VER = { name: "1.0.28" };
   var MONTHS2 = MONTHS, WD2 = WD, WDS2 = WDS;
   function p22(n) {
     return p2(n);
