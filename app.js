@@ -2647,32 +2647,212 @@ function campStats(P) {
 
 // src/screens/whereview.ts
 function where(P) {
-  function whereView() {
-    var tk = P.todayKey(), K = function(n, off) {
-      var a = [];
-      for (var i = 0; i < n; i++) a.push(P.addDays(tk, -(i + off)));
-      return a;
-    };
-    var a7 = P.agg(K(7, 0)), p7 = P.agg(K(7, 7)), a30 = P.agg(K(30, 0));
-    var dd = a7.avg != null && p7.avg != null ? Math.round(a7.avg - p7.avg) : null;
-    var row = function(l, v, act) {
-      return (act ? '<button class="row" data-act="' + act + '" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:inherit;justify-content:space-between;padding:9px 0;cursor:pointer">' : '<div class="row" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)">') + '<span class="muted">' + l + '</span><b class="num">' + v + (act ? " ‹" : "") + "</b>" + (act ? "</button>" : "</div>");
-    };
-    var cl = P.carryList().length, ci = P.campInfo(), st = null, sa = 0;
-    (P.goals.g || []).forEach(function(x) {
-      if (P.glowC(x)) return;
-      var a = Math.round((P.parse(tk) - P.parse(x.lt || x.s || tk)) / 864e5);
-      if (a >= 7 && a > sa) {
-        sa = a;
-        st = x;
-      }
-    });
-    var stN = (P.goals.g || []).filter(function(x) {
-      return !P.glowC(x) && Math.round((P.parse(tk) - P.parse(x.lt || x.s || tk)) / 864e5) >= 7;
-    }).length;
-    return '<div class="pg" style="--pc:var(--task)"><div class="card"><h2>أنا فين دلوقتي</h2><div class="score-head"><div class="big num">' + (a7.avg == null ? "—" : Math.round(a7.avg)) + '<small>%</small></div><div><div class="muted" style="font-size:13px">متوسط درجة اليوم (مهام + صلاة) · آخر 7 أيام</div>' + (dd == null ? "" : '<div class="delta ' + (dd >= 0 ? "up" : "down") + ' num">' + (dd === 0 ? "زي الأسبوع اللي قبله" : (dd > 0 ? "▲ أحسن بـ " + dd + " نقطة" : "▼ أقل بـ " + Math.abs(dd) + " نقطة") + " من الأسبوع اللي قبله") + "</div>") + "</div></div>" + row("درجة آخر 30 يوم", (a30.avg == null ? "—" : Math.round(a30.avg) + "%") + " · " + a30.tracked + " من 30 مسجل") + row("المهام (آخر 7 أيام)", a7.done + " من " + a7.total) + row("الصلوات (آخر 7 أيام)", a7.pray + " من " + (P.elapsedN(K(7, 0)) || 7) * 5) + row("مهام متراكمة", cl, "gocarry") + (ci ? row("المعسكر", "يوم " + Math.min(ci.n, ci.c.d) + " من " + ci.c.d, "gocamp") : "") + row("أهداف واقفة من 7+ أيام", stN, "goglow") + (st ? '<div class="muted" style="font-size:13px;margin-top:6px">أقدمهم: ' + P.esc(st.t) + " · من " + sa + " يوم" + (st.nx ? " · الجاية: " + P.esc(st.nx) : "") + "</div>" : "") + "</div></div>";
+  var MP_TMR = null;
+  function mpNow() {
+    return P.weekStart(P.todayKey());
   }
-  return { whereView };
+  function mpWeek() {
+    var cur = mpNow(), w = P.ui.mpWk ? P.weekStart(P.ui.mpWk) : cur;
+    return w > cur ? cur : w;
+  }
+  function mpMap() {
+    var m = P.goals.mp;
+    if (!m || typeof m !== "object" || Array.isArray(m)) m = P.goals.mp = {};
+    return m;
+  }
+  function mpRec(w) {
+    var m = P.goals.mp, r = m && m[w];
+    return r && typeof r === "object" ? r : null;
+  }
+  function mpEdit(w) {
+    var m = mpMap(), r = m[w];
+    if (!r || typeof r !== "object") r = m[w] = { t: "", s: [] };
+    if (typeof r.t !== "string") r.t = "";
+    if (!Array.isArray(r.s)) r.s = [];
+    return r;
+  }
+  function mpInk(c) {
+    if (c && c !== "ink") return c;
+    try {
+      var v = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+      if (v) return v;
+    } catch (e) {
+    }
+    return "#ECE6DC";
+  }
+  function mpColor() {
+    return P.ui.mpC || "ink";
+  }
+  function mpWidth() {
+    return +P.ui.mpW || 3.4;
+  }
+  /* يرسم خط واحد على الكانفس. الإحداثيات مخزّنة 0..1 عشان الرسم يفضل مظبوط على أي شاشة */
+  function mpDraw(ctx, s, W, H) {
+    var q = s && s.p;
+    if (!q || q.length < 2) return;
+    ctx.save();
+    ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over";
+    ctx.strokeStyle = s.e ? "rgba(0,0,0,1)" : mpInk(s.c);
+    ctx.lineWidth = Math.max(0.6, (s.w || 3.4) * W / 360);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(q[0] * W, q[1] * H);
+    if (q.length === 2) ctx.lineTo(q[0] * W + 0.01, q[1] * H + 0.01);
+    else for (var i = 2; i < q.length; i += 2) ctx.lineTo(q[i] * W, q[i + 1] * H);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function whereView() {
+    var cur = mpNow(), w = mpWeek(), rec = mpRec(w), isCur = w === cur;
+    var txt = rec && typeof rec.t === "string" ? rec.t : "";
+    var lbl = P.rangeLabel(w, P.addDays(w, 6));
+    var col = mpColor(), wid = mpWidth(), er = !!P.ui.mpE;
+    var sw = [["ink", "الحبر"], ["#E03131", "أحمر"], ["#1C7ED6", "أزرق"], ["#2F9E44", "أخضر"], ["#F59F00", "برتقالي"]].map(function(c) {
+      var on = !er && col === c[0];
+      return '<button class="mp-sw' + (on ? " on" : "") + '" data-act="mpcol" data-arg="' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '" style="--sw:' + (c[0] === "ink" ? "var(--ink)" : c[0]) + '"></button>';
+    }).join("");
+    var szs = [[2.2, "رفيع"], [3.4, "وسط"], [6.5, "تخين"]].map(function(z) {
+      var on = !er && Math.abs(wid - z[0]) < 0.2;
+      return '<button class="mp-sz' + (on ? " on" : "") + '" data-act="mpsz" data-arg="' + z[0] + '" title="' + z[1] + '" aria-label="' + z[1] + '"><i style="width:' + Math.round(z[0] * 2.3) + "px;height:" + Math.round(z[0] * 2.3) + 'px"></i></button>';
+    }).join("");
+    return '<div class="pg" style="--pc:var(--task)">' + '<div class="card">' + '<div class="mp-hd"><h2>خريطة</h2>' + '<div class="mp-wk">' + '<button class="rd-nb" data-act="mpprev" aria-label="الأسبوع اللي فات">›</button>' + '<span class="mp-wl"><b>' + P.esc(lbl) + "</b><small>" + (isCur ? "الأسبوع الحالي" : "أسبوع فات") + "</small></span>" + '<button class="rd-nb" data-act="mpnext" aria-label="الأسبوع الجاي"' + (isCur ? " disabled" : "") + ">‹</button>" + "</div>" + "</div>" + '<div class="muted mp-hint">اكتب حالك الأسبوع ده: إنت حاسس بإيه؟ إنت كويس؟</div>' + '<textarea id="mpTx-' + w + '" class="mp-tx" rows="6" placeholder="اكتب هنا...">' + P.esc(txt) + "</textarea>" + "</div>" + '<div class="card">' + '<div class="mp-bar">' + sw + '<span class="mp-div"></span>' + szs + "</div>" + '<div class="mp-bar mp-bar2">' + '<button class="mp-tb' + (er ? " on" : "") + '" data-act="mpe" title="ممحاة" aria-label="ممحاة">ممحاة</button>' + '<button class="mp-tb" data-act="mpundo" title="تراجع" aria-label="تراجع">تراجع</button>' + '<button class="mp-tb" data-act="mpclear" title="امسح الرسم" aria-label="امسح الرسم">مسح الرسم</button>' + "</div>" + '<div class="mp-pg"><canvas id="mpCv" class="mp-cv"></canvas></div>' + "</div>" + "</div>";
+  }
+  /* بعد كل رسم للصفحة: الكانفس بيتبني من الأول، فبنرسم الخطوط المحفوظة عليه ونوصّل اللمس */
+  function mapPaint() {
+    var cv = P.gid("mpCv");
+    if (!cv || !cv.getContext) return;
+    var w = mpWeek(), rec = mpRec(w);
+    var strokes = rec && Array.isArray(rec.s) ? rec.s : [];
+    var ctx = cv.getContext("2d");
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var W = 1, H = 1;
+    function size() {
+      var r = cv.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width));
+      H = Math.max(1, Math.round(r.height));
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+        cv.width = Math.round(W * dpr);
+        cv.height = Math.round(H * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function paint() {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      for (var i = 0; i < strokes.length; i++) mpDraw(ctx, strokes[i], W, H);
+      if (!strokes.length) {
+        ctx.save();
+        ctx.fillStyle = "rgba(140,140,140,.38)";
+        ctx.font = "15px -apple-system,BlinkMacSystemFont,sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("ارسم هنا", W / 2, H / 2);
+        ctx.restore();
+      }
+    }
+    size();
+    paint();
+    if (window.ResizeObserver) {
+      try {
+        new ResizeObserver(function() {
+          size();
+          paint();
+        }).observe(cv);
+      } catch (e) {
+      }
+    }
+    var cur = null;
+    function pt(e) {
+      var r = cv.getBoundingClientRect();
+      return [(e.clientX - r.left) / Math.max(1, r.width), (e.clientY - r.top) / Math.max(1, r.height)];
+    }
+    cv.addEventListener("pointerdown", function(e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch (x) {
+      }
+      var q = pt(e);
+      cur = { c: mpColor(), w: mpWidth(), e: P.ui.mpE ? 1 : 0, p: [q[0], q[1]] };
+      mpDraw(ctx, cur, W, H);
+    });
+    cv.addEventListener("pointermove", function(e) {
+      if (!cur) return;
+      e.preventDefault();
+      var q = pt(e), n = cur.p.length, lx = cur.p[n - 2], ly = cur.p[n - 1];
+      if (Math.abs(q[0] - lx) * W < 1.1 && Math.abs(q[1] - ly) * H < 1.1) return;
+      cur.p.push(q[0], q[1]);
+      mpDraw(ctx, { c: cur.c, w: cur.w, e: cur.e, p: [lx, ly, q[0], q[1]] }, W, H);
+    });
+    function end() {
+      if (!cur) return;
+      var s = cur;
+      cur = null;
+      if (s.p.length < 2) return;
+      var r2 = mpEdit(w);
+      while (r2.s.length > 600) r2.s.shift();
+      r2.s.push(s);
+      P.touch("goals");
+    }
+    cv.addEventListener("pointerup", end);
+    cv.addEventListener("pointercancel", end);
+  }
+  function mpGo(d) {
+    var n = P.addDays(mpWeek(), d), cur = mpNow();
+    if (n > cur) n = cur;
+    P.ui.mpWk = n;
+    P.ui.mpArm = 0;
+    P.render();
+  }
+  function mpCol(c) {
+    P.ui.mpC = c || "ink";
+    P.ui.mpE = false;
+    P.render();
+  }
+  function mpSize(z) {
+    P.ui.mpW = +z || 3.4;
+    P.ui.mpE = false;
+    P.render();
+  }
+  function mpEraser() {
+    P.ui.mpE = !P.ui.mpE;
+    P.render();
+  }
+  function mpUndo() {
+    var r = mpRec(mpWeek());
+    if (!r || !Array.isArray(r.s) || !r.s.length) {
+      P.toast("مفيش حاجة تترجع");
+      return;
+    }
+    r.s.pop();
+    P.touch("goals");
+    P.render();
+  }
+  function mpClear() {
+    var now = Date.now();
+    if (P.ui.mpArm && now - P.ui.mpArm < 4000) {
+      P.ui.mpArm = 0;
+      var r = mpEdit(mpWeek());
+      r.s = [];
+      P.touch("goals");
+      P.render();
+      P.toast("الرسم اتمسح");
+      return;
+    }
+    P.ui.mpArm = now;
+    P.toast("دوس «مسح» تاني عشان تمسح الرسم");
+  }
+  function mpText(w, v) {
+    var r = mpEdit(w);
+    r.t = String(v == null ? "" : v);
+    clearTimeout(MP_TMR);
+    MP_TMR = setTimeout(function() {
+      P.touch("goals");
+    }, 600);
+  }
+  return { whereView: whereView, mapPaint: mapPaint, mpGo: mpGo, mpCol: mpCol, mpSize: mpSize, mpEraser: mpEraser, mpUndo: mpUndo, mpClear: mpClear, mpText: mpText };
 }
 
 // src/screens/search.ts
@@ -4476,6 +4656,12 @@ function renderer(D) {
       } catch (e) {
       }
     }, 60);
+    if (D.ui.tab === "where") setTimeout(function() {
+      try {
+        D.mapPaint();
+      } catch (e) {
+      }
+    }, 40);
     try {
       if (D.habLeft) D.habLeft(D.ui.tab === "habsx" || D.ui.tab === "admin" || D.ui.tab === "day" && (D.ui.dsub || "pray") === "habits" && !D.ui.page);
     } catch (e) {
@@ -10007,21 +10193,30 @@ function sessionPage(P) {
   function carryReview(...a) {
     return CARRY.carryReview(...a);
   }
-  var WHERE = where({ todayKey: todayKey2, addDays: addDays2, agg: function(k) {
-    return agg(k);
-  }, carryList: function() {
-    return carryList2();
-  }, campInfo: function() {
-    return campInfo2();
-  }, get goals() {
+  var WHERE = where({ todayKey: todayKey2, addDays: addDays2, weekStart: weekStart2, rangeLabel: rangeLabel2, esc, gid, get goals() {
     return goals;
-  }, glowC: function(x) {
-    return glowC(x);
-  }, parse: parse2, elapsedN: function(k) {
-    return elapsedN(k);
-  }, esc });
+  }, get ui() {
+    return ui;
+  }, get render() {
+    return render;
+  }, get toast() {
+    return toast;
+  }, touch: mpTouch });
+  /* حفظ خريطة الأسبوع: نفس مسار الحفظ بتاع goals (جهاز + سحابة) من غير إعادة رسم الصفحة */
+  function mpTouch(k) {
+    if (k !== "goals") return;
+    goals.u = Date.now();
+    ver.goals = (ver.goals || 0) + 1;
+    dirty.goals = true;
+    saveLocal(function() {
+    });
+    queue("goals");
+  }
   function whereView() {
     return WHERE.whereView();
+  }
+  function mapPaint() {
+    return WHERE.mapPaint();
   }
   var GOALSX2 = goalsViewFactory({
     addDays: addDays2,
@@ -10732,6 +10927,7 @@ function sessionPage(P) {
       viewAnim = v;
     },
     whereView,
+    mapPaint,
     window,
     calView,
     sessionView,
@@ -10959,6 +11155,29 @@ function sessionPage(P) {
     return el ? el.value : "";
   }
   var A_ = {};
+  Object.assign(A_, {
+    mpprev: function() {
+      WHERE.mpGo(-7);
+    },
+    mpnext: function() {
+      WHERE.mpGo(7);
+    },
+    mpcol: function(a) {
+      WHERE.mpCol(a);
+    },
+    mpsz: function(a) {
+      WHERE.mpSize(a);
+    },
+    mpe: function() {
+      WHERE.mpEraser();
+    },
+    mpundo: function() {
+      WHERE.mpUndo();
+    },
+    mpclear: function() {
+      WHERE.mpClear();
+    }
+  });
   Object.assign(A_, CAL_ACTIONS);
   Object.assign(A_, {
     usageopen: function() {
@@ -11574,6 +11793,11 @@ function sessionPage(P) {
     if (!t) return;
     if (t.id === "wrW") ui.wrW = t.value;
     else if (t.id === "wrN") ui.wrN = t.value;
+    if (t.id && t.id.indexOf("mpTx-") === 0) {
+      t.style.height = "auto";
+      t.style.height = Math.min(t.scrollHeight + 2, 460) + "px";
+      WHERE.mpText(t.id.slice(5), t.value);
+    }
     if (t.id === "momTx") growMom();
     else if (t.id === "tkTx" || t.id === "ntTx") {
       t.style.height = "auto";

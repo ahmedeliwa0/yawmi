@@ -114,6 +114,28 @@ svg.st-chart{width:100%;height:auto;display:block;direction:ltr}
 .st-sp-r b{color:#eaf0f7}
 .st-sp .st-bar{margin-top:6px;height:9px}
 .st-sp .st-bar div{background:#e9b45f}
+/* ---- خريطة: مساحة كتابة ورسم أسبوعية ---- */
+.mp-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 2px}
+.mp-hd h2{margin:0}
+.mp-wk{display:flex;align-items:center;gap:8px}
+.mp-wl{display:flex;flex-direction:column;align-items:center;line-height:1.25;font-size:13px;min-width:96px}
+.mp-wl b{font-weight:600}
+.mp-wl small{font-size:11px;color:var(--muted)}
+.mp-hint{font-size:12.5px;margin:2px 0 8px}
+.mp-tx{width:100%;box-sizing:border-box;min-height:150px;resize:vertical;border:1px solid var(--line);border-radius:14px;background:var(--sunk);color:var(--ink);font:inherit;font-size:15px;line-height:1.75;padding:12px 14px;outline:none}
+.mp-tx:focus{border-color:color-mix(in srgb,var(--ink) 34%,var(--line))}
+.mp-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.mp-bar2{gap:8px;margin-bottom:10px}
+.mp-bar2 .mp-tb{flex:1;height:32px;font-size:13.5px}
+.mp-sw{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--sw);padding:0;cursor:pointer}
+.mp-sw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--sw)}
+.mp-div{width:1px;height:20px;background:var(--line);margin:0 2px}
+.mp-sz{width:28px;height:28px;border-radius:9px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.mp-sz i{display:block;border-radius:50%;background:var(--ink)}
+.mp-sz.on,.mp-tb.on{border-color:color-mix(in srgb,var(--ink) 40%,var(--line));background:var(--accent-soft)}
+.mp-tb{height:28px;min-width:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:0 8px;cursor:pointer}
+.mp-pg{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--sunk)}
+.mp-cv{display:block;width:100%;height:auto;aspect-ratio:4/5;touch-action:none;cursor:crosshair}
 </style><meta name="theme-color" content="#0F1720"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 <script>
 (function(){
@@ -888,7 +910,7 @@ label.btn{display:inline-block; cursor:pointer}
         </div>
         <div class="menuP" id="menuP" hidden>
           <button data-act="tab" data-arg="session">سيشن</button>
-          <button data-act="tab" data-arg="where">أنا فين</button>
+          <button data-act="tab" data-arg="where">خريطة</button>
           <button data-act="tab" data-arg="review">إحصاء</button>
           <button data-act="tab" data-arg="admin">الإدارة العليا</button>
           <button data-act="gospend">المصروفات</button>
@@ -965,7 +987,7 @@ label.btn{display:inline-block; cursor:pointer}
 .yc-pc .daysrow .dc{padding:4px 0 3px}
 .yc-pc .daysrow .d{font-size:15px}
 .yc-pc .wrt{height:28px;width:92px;font-size:12px}
-</style><link rel="stylesheet" href="cinematic-controls.css?v=2"><script src="app.js?v=100"></script>
+</style><link rel="stylesheet" href="cinematic-controls.css?v=2"><script src="app.js?v=101"></script>
 <script>
 /* الهيدر: يصغر مع السكرول، ويختفي لما تنزل لتحت ويرجع لما تطلع */
 (function(){
