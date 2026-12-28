@@ -2680,6 +2680,28 @@ function where(P) {
     }
     return "#ECE6DC";
   }
+  /* الرسم بيتخزن في نفس مستند goals المتزامن، وله سقف 1 ميجا في السحابة.
+     لو قربنا منه بنشيل رسومات الأقدم الأول، والكلام بيفضل زي ما هو. */
+  function mpSize() {
+    try {
+      return JSON.stringify(P.goals.mp || {}).length;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function mpPrune(keep) {
+    var m = P.goals.mp;
+    if (!m || typeof m !== "object") return false;
+    var ks = Object.keys(m).filter(function(k) {
+      return k !== keep && m[k] && Array.isArray(m[k].s) && m[k].s.length;
+    }).sort();
+    var pruned = false;
+    while (mpSize() > 6e5 && ks.length) {
+      m[ks.shift()].s = [];
+      pruned = true;
+    }
+    return pruned;
+  }
   function mpColor() {
     return P.ui.mpC || "ink";
   }
@@ -2765,7 +2787,8 @@ function where(P) {
     var cur = null;
     function pt(e) {
       var r = cv.getBoundingClientRect();
-      return [(e.clientX - r.left) / Math.max(1, r.width), (e.clientY - r.top) / Math.max(1, r.height)];
+      var x = (e.clientX - r.left) / Math.max(1, r.width), y = (e.clientY - r.top) / Math.max(1, r.height);
+      return [Math.round(x * 1e3) / 1e3, Math.round(y * 1e3) / 1e3];
     }
     cv.addEventListener("pointerdown", function(e) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -2794,6 +2817,7 @@ function where(P) {
       var r2 = mpEdit(w);
       while (r2.s.length > 600) r2.s.shift();
       r2.s.push(s);
+      if (mpPrune(w)) P.toast("مساحة الرسم اتملّت، رسومات الأسابيع القديمة اتشالت والكلام لسه موجود");
       P.touch("goals");
     }
     cv.addEventListener("pointerup", end);
