@@ -9891,12 +9891,7 @@ function sessionPage(P) {
     h += stCard(stH(ST_PAL.ride, "الرحلات") + '<div class="st-tiles">' + [[num(A.bikeKm), "كم"], [A.rides, "رحلة"], [rideT, "وقت الركوب"]].map(function(t) {
       return '<div class="st-tile"><b>' + t[0] + "</b><span>" + t[1] + "</span></div>";
     }).join("") + "</div>");
-    var m3 = ui.eMetric === "task" || ui.eMetric === "fun" ? ui.eMetric : "pray";
     var bks = stBuckets(mode, keys, ui.eAnchor);
-    var CHIPS = [["pray", "صلاة", ST_PAL.pray], ["task", "مهام", ST_PAL.task], ["fun", "ركوب", ST_PAL.ride]];
-    h += stCard(stH(ST_PAL.gold, "الرسم البياني") + '<div class="st-chips" role="group" aria-label="المقياس">' + CHIPS.map(function(c) {
-      return '<button data-act="emetric" data-arg="' + c[0] + '" aria-pressed="' + (m3 === c[0]) + '" class="' + (m3 === c[0] ? "on" : "") + '" style="--c:' + c[2] + '">' + c[1] + "</button>";
-    }).join("") + "</div>" + stChartHtml(mode, bks, m3));
     h += stCard(stH(ST_PAL.energy, "الطاقة والمزاج والتركيز") + stEnergyHtml(mode, bks, keys));
     h += stCard(stH(ST_PAL.pray, "الخريطة الحرارية", "آخر 18 أسبوع") + stHeatHtml(mode, keys[0], keys[keys.length - 1]));
     h += '<div class="st-sep"></div>';
